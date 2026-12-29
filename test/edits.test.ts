@@ -561,3 +561,17 @@ test("DOC-11: reserved IDs are never given out, by any operation that allocates"
   assert.deepEqual(after.document.rules.map((r) => r.id), ["B-02", "C-03", "A-05"]);
   assert.equal(refused(applyOperation(content, { op: "add", id: "C-02", label: "observed", text: "X." }, { reservedIds })).reason, "duplicate-id");
 });
+
+test("paths and links can be given to a document that has none, whatever else its front matter holds", () => {
+  const own = "links:\n  - {rel: related_to, target: c.d}\n";
+  const tags = "rule_tags:\n  A-01: { feature: [x, y] }\n";
+  for (const eol of ["\n", "\r\n"]) {
+    for (const more of ["", own, tags, own + tags]) {
+      const text = `---\nschema: 1\nid: a.b\nkind: behavior\nstatus: draft\ntitle: T\n${more}---\n\n## Intent\nx\n`.replaceAll("\n", eol);
+      const result = applyOperations(new TextEncoder().encode(text), [{ op: "set-meta", paths: ["src/a.ts", "src/b/**"], links: [{ rel: "depends_on", target: "e.f" }] }]);
+      assert.ok(result.ok, `${JSON.stringify(more)}: ${result.ok ? "" : result.error.message}`);
+      const { meta } = parseDocument(result.bytes, "specs/a.md");
+      assert.deepEqual([meta?.paths, meta?.links], [["src/a.ts", "src/b/**"], [{ rel: "depends_on", target: "e.f" }]]);
+    }
+  }
+});

@@ -133,7 +133,8 @@ const nested = (rest: readonly string[], value: string): string => (rest.length 
 /**
  * Writes `value`, already YAML, at `path`, creating what is missing on the
  * way: `tags:` and `rule_tags:` as blocks at the end of the front matter, a
- * rule's own entry as `{ key: value }` on one line.
+ * rule's own entry as `{ key: value }` on one line, and a field of the front
+ * matter itself, such as `paths`, beside its key.
  */
 function put(draft: Draft, path: readonly string[], value: string): void {
   const place = new Place(draft.doc);
@@ -193,7 +194,7 @@ function insertPair(draft: Draft, place: Place, map: YAMLMap, path: readonly str
   }
   const line = src.lineEnd(at);
   const { eol } = line;
-  const body = depth === 0 ? `${eol}${indent}  ${rest[0]}: ${nested(rest.slice(1), value)}` : ` ${nested(rest, value)}`;
+  const body = depth === 0 && rest.length > 0 ? `${eol}${indent}  ${rest[0]}: ${nested(rest.slice(1), value)}` : ` ${nested(rest, value)}`;
   splice(draft, src, line.end, line.end, `${indent}${key}:${body}${eol}`);
 }
 
