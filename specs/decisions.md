@@ -258,3 +258,33 @@ It must contain:
 - **Question:** Should a changed rule also trigger a recheck of rules that depend on it, or only of its own tests?
 - **Today:** Documents can link to each other as depends_on, and a changed rule triggers nothing in linked documents. The recheck rules cover tests only.
 - **Rules:** keeper.checks#CHECK-01, keeper.checks#CHECK-02
+
+### What git checkout specs restores
+
+- **Question:** Should the example of APP-04 name the evidence folder as well?
+- **Today:** The example says that checking out the spec folder restores every file a run changed. A sync also changes the evidence files, which stay modified.
+- **Rules:** keeper.apply#APP-04
+
+### Writes without Git by adopt and by agents
+
+- **Question:** Should adopting edits, and the tools an agent calls, show the diff and ask first in a folder without Git, as other commands do?
+- **Today:** Both write without asking, and `speckeeper adopt` has no flag to say yes.
+- **Rules:** keeper.apply#APP-04
+
+### Redaction in the documentation job
+
+- **Question:** Should the rule on redaction name the documentation job as an exception?
+- **Today:** `speckeeper describe` lets an agent read files itself, so what it reads is not redacted, and it says so before it starts. With very many ignored files it does not withhold all of them.
+- **Rules:** keeper.privacy#PRV-06
+
+### Commands that end without the common summary
+
+- **Question:** Should every writing command end with the same summary, and show its diff in a dry run?
+- **Today:** adopt, renew, review and describe print reports of their own. A dry run of the first three shows no diff, and describe prints neither the summary nor a diff.
+- **Rules:** keeper.review#REV-04
+
+### Advice kept as a rule
+
+- **Question:** Should the advice on when to split a document move to the playbook, leaving a rule only for what can be checked?
+- **Today:** The rule asks authors to split by independently changing behavior, which no code can carry out, so it can never show as implemented.
+- **Rules:** keeper.format#DOC-09

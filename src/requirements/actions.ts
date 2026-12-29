@@ -19,6 +19,7 @@ import { findQuote } from "../model/verify.ts";
 import { normalizeRuleText } from "../pipeline/match.ts";
 import { STATE_DIR, isExcluded } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
+import { createRedactor } from "../redact/index.ts";
 import type { ActionOptions } from "../review/actions.ts";
 import { applyAsRun } from "../runs/index.ts";
 import { writeFailed } from "../write/index.ts";
@@ -233,9 +234,10 @@ interface CitedSource {
  * from the working tree, where an agent has usually just written it.
  *
  * A file project.toml excludes or Git ignores cannot be cited (PRV-01), nor
- * one outside the project or under `.speckeeper/`.
+ * one outside the project or under `.speckeeper/`. Nor can text the project
+ * redacts: a quote is kept in the evidence, which is committed (PRV-06).
  */
-export async function checkCitations(project: Pick<Project, "projectRoot" | "exclude">, code: readonly CitedSource[], tests: readonly TestReference[]): Promise<CheckedCitations> {
+export async function checkCitations(project: Pick<Project, "projectRoot" | "exclude" | "redact">, code: readonly CitedSource[], tests: readonly TestReference[]): Promise<CheckedCitations> {
   const paths = [...new Set([...code.map((c) => c.path), ...tests.map((t) => t.path)])];
   const repository = paths.length > 0 ? await openRepository(project.projectRoot) : null;
   const head = await headCommit(repository);
@@ -265,6 +267,7 @@ export async function checkCitations(project: Pick<Project, "projectRoot" | "exc
 
   const problems: CitationProblem[] = [];
   const sources: SourceReference[] = [];
+  const redactor = createRedactor(project.redact);
   for (const c of code) {
     const reference = at(c);
     const text = texts.get(c.path);
@@ -284,6 +287,12 @@ export async function checkCitations(project: Pick<Project, "projectRoot" | "exc
     }
     const found = findQuote(cited.replace(/\r\n?/g, "\n"), c.quote);
     if (found !== null) {
+      // Compared in the whole file, redacted: a secret of several lines is not recognizable by one of them.
+      const shown = sourceLines(redactor.text(text), c.lines);
+      if (shown === null || findQuote(shown.replace(/\r\n?/g, "\n"), found) === null) {
+        problems.push({ reference, kind: "quote", reason: "the quote holds a secret this project redacts, and quotes are committed with the evidence; quote other text from these lines" });
+        continue;
+      }
       sources.push({ path: c.path, lines: [c.lines[0], c.lines[1]], quote: found });
       continue;
     }

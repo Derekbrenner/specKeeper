@@ -13,7 +13,7 @@
  * | confirmed, not implemented  | left alone and reported         | left alone         | marked implemented   |
  *
  * The last row is a requirement entered ahead of its code (`speckeeper add`,
- * an agent's tool call or `speckeeper copy`) that cites no code yet. Code
+ * an agent's tool call, `speckeeper copy` or by hand) that cites no code yet. Code
  * that is not there cannot have changed or gone, so no dispute is raised.
  * When the model reports that the code does what the rule says and cites
  * lines this very change wrote, those lines are recorded and the rule is
@@ -162,17 +162,17 @@ export async function decideOutcomes(document: SpecDocument, file: EvidenceFile 
     };
 
     /**
-     * A requirement entered ahead of its code, which cites none yet. Only
-     * one a tool entered counts: a rule typed into the Markdown has no such
-     * record, and is treated as describing code that exists, as before.
+     * A confirmed rule that cites no code yet, however it was entered: one
+     * typed into the Markdown may have no evidence at all. A change cannot
+     * have broken what is not known to be built (REQ-07).
      */
-    const awaited = rule.label === "confirmed" && entry !== null && entry.entered !== undefined && entry.sources.length === 0;
+    const awaited = rule.label === "confirmed" && (entry?.sources.length ?? 0) === 0;
     /** The model says the code does what an awaited rule says: believed when it cites lines this change wrote. */
     const implement = (): boolean => {
       if (!awaited || finding.sources.length === 0 || finding.sources.every((s) => isTest(s.path))) return false;
       if (attribute(finding.sources, "after", context.hunks)?.attributable !== true) return false;
       out.evidence[id] = (current): EvidenceDraft => {
-        const { digest: _, ...rest } = current!;
+        const { digest: _, ...rest } = current ?? { origin: "hand" as const, time: context.time, model: null, digest: undefined };
         return {
           ...rest,
           commit: context.commit,

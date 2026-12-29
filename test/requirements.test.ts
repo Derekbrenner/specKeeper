@@ -501,3 +501,51 @@ test("sync does not dispute a requirement that is not implemented yet, and marks
   assert.deepEqual(third.documents[0]!.disputed.map((d) => d.address), [OVERHEAT]);
   rmSync(join(dir, ".speckeeper/local"), { recursive: true, force: true });
 });
+
+test("REQ-07: a rule typed into the Markdown that cites no code is not disputed, and sync cites the change that builds it", async () => {
+  const dir = folder();
+  cpSync(fixture("repo"), dir, { recursive: true });
+  git(dir, "init", "-q", "-b", "main");
+  commitAll(dir);
+  assert.equal((await run(dir, "init")).code, 0);
+  assert.equal((await replay(fixture("document/response.json"), dir, "document", "src/combat", "--yes")).code, 0);
+  const typed = (id: string, text: string): string => `- [${id}] ${text}\n`;
+  writeFileSync(join(dir, SPEC), readText(dir, SPEC).replace("## Requirements\n", `## Requirements\n${typed("OVERHEAT-01", OVERHEAT_TEXT)}`).replace("## Examples\n", `## Examples\n${typed("OVERHEAT-01", OVERHEAT_EXAMPLE)}`));
+  assert.equal(entry(dir, "OVERHEAT-01"), undefined);
+  commitAll(dir);
+  assert.equal((await run(dir, "sync")).code, 0);
+
+  git(dir, "apply", fixture("drift/change.patch"));
+  commitAll(dir);
+  const removed = { doc: "combat.weapons", rule: "OVERHEAT-01", kind: "behavior_removed", before: "Lasers fired without limit.", after: null, evidence: [{ path: "src/combat/weapons.ts", lines: [16, 16], quote: QUOTE }], tests: [], proposed: null };
+  const first = JSON.parse((await replay(answers({ findings: [removed] }), dir, "sync", "--yes", "--json")).out) as SyncReport;
+  assert.deepEqual([first.documents[0]!.disputed, first.documents[0]!.leftAlone.map((l) => l.address)], [[], [OVERHEAT]]);
+  assert.ok(readText(dir, SPEC).includes(typed("OVERHEAT-01", OVERHEAT_TEXT)));
+  // The other rules had no finding, so the checkpoint may stay; the range then covers both commits.
+  commitAll(dir);
+
+  writeFileSync(join(dir, "src/combat/weapons.ts"), readText(dir, "src/combat/weapons.ts") + "\nexport const OVERHEAT_SHOTS = 5;\nexport const overheated = (shots: number): boolean => shots >= OVERHEAT_SHOTS;\n");
+  const head = commitAll(dir);
+  const total = readText(dir, "src/combat/weapons.ts").split("\n").length - 1;
+  const built = { doc: "combat.weapons", rule: "OVERHEAT-01", kind: "behavior_unchanged", before: null, after: null, evidence: [{ path: "src/combat/weapons.ts", lines: [total, total], quote: "shots >= OVERHEAT_SHOTS" }], tests: [], proposed: null };
+  const second = JSON.parse((await replay(answers({ findings: [built] }), dir, "sync", "--yes", "--json")).out) as SyncReport;
+  assert.deepEqual(second.documents[0]!.implemented, [OVERHEAT]);
+  const recorded = entry(dir, "OVERHEAT-01")!;
+  assert.deepEqual([recorded.origin, recorded.model, recorded.commit, recorded.sources.length, recorded.implemented!.by], ["hand", null, head, 1, "sync"]);
+});
+
+test("PRV-06: a quote that holds a secret the project redacts is refused and written nowhere", async () => {
+  const secret = "canary-4711-abcdef";
+  const key = ["-----BEGIN PRIVATE KEY-----", "MIICanaryCanaryCanary", "-----END PRIVATE KEY-----"];
+  const dir = repository({ "src/a.js": [`export const token = "${secret}"; connect(token);`, "const pem = `", ...key, "`;", ""].join("\n"), ".speckeeper/project.toml": `schema = 1\nid = "game"\n[redact]\npatterns = ["canary-[0-9]+-[a-z]+"]\n`, ".gitignore": "" });
+  const found = await resolveProject(dir);
+  const { address } = await addRequirement(found, { document: "app.net", prefix: "NET", text: "The app connects.", examples: ["It connects at start."] });
+  for (const [line, quote] of [[1, `token = "${secret}"`], [4, "MIICanaryCanaryCanary"]] as const) {
+    const report = await markImplemented(found, { address: address!, code: [{ path: "src/a.js", lines: [line, line], quote }] });
+    assert.deepEqual([report.ok, report.problems[0]?.kind], [false, "quote"]);
+    assert.match(report.problems[0]!.reason, /holds a secret/);
+    assert.ok(!JSON.stringify(report).includes(quote));
+  }
+  assert.equal((await markImplemented(found, { address: address!, code: [{ path: "src/a.js", lines: [1, 1], quote: "connect(token);" }] })).ok, true);
+  for (const [path, text] of Object.entries(tree(dir))) if (path !== "src/a.js") assert.ok(!text.includes(secret) && !text.includes("MIICanary"), path);
+});

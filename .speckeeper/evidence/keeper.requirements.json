@@ -861,6 +861,56 @@
         "client": "claude-code 2.1.358"
       }
     },
+    "REQ-07": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:53:06.710Z",
+      "model": null,
+      "digest": "sha256:b94fdee52de0f37d636ad84f7f0976ab61757655f14bef3b865aa06ec1a5eda0",
+      "sources": [
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            169,
+            169
+          ],
+          "quote": "const awaited = rule.label === \"confirmed\" && (entry?.sources.length ?? 0) === 0;"
+        },
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            184,
+            184
+          ],
+          "quote": "out.implemented.push(address);"
+        },
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            203,
+            203
+          ],
+          "quote": "the requirement is not implemented yet: it cites no code"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "sync does not dispute a requirement that is not implemented yet, and marks it implemented when the commit that builds it arrives"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "REQ-07: a rule typed into the Markdown that cites no code is not disputed, and sync cites the change that builds it"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:53:06.710Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
     "REQ-08": {
       "origin": "hand",
       "commit": "unknown",
