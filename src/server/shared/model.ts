@@ -1582,6 +1582,76 @@ export const TagResponseSchema = z.object({
 export type TagResponse = z.infer<typeof TagResponseSchema>;
 
 // ---------------------------------------------------------------------------
+// Plans: the dated files in plans/ (src/plans/). Not to be confused with
+// `GET API.plan`, which is what a run of `document` would do.
+
+/** Over the distinct rules a plan names; the four counts add up to `total`. Worked out for each answer, never stored. */
+export const PlanProgressSchema = z.object({
+  total: z.int().min(0),
+  implemented: z.int().min(0),
+  unimplemented: z.int().min(0),
+  stale: z.int().min(0),
+  /** No longer in force, or not known. */
+  missing: z.int().min(0),
+});
+export type PlanProgress = z.infer<typeof PlanProgressSchema>;
+
+export const PlanSummarySchema = z.object({
+  /** The file's name without `.md`. */
+  name: z.string(),
+  path: z.string(),
+  title: z.string(),
+  status: z.enum(["draft", "approved", "done"]).nullable(),
+  written: z.string().nullable(),
+  finished: z.string().nullable(),
+  sliceCount: z.int().min(0),
+  progress: PlanProgressSchema,
+  /** What is not as a plan has it, in words. */
+  problems: z.array(z.string()),
+});
+export type PlanSummary = z.infer<typeof PlanSummarySchema>;
+
+/** `GET API.plans`. */
+export const PlanListResponseSchema = z.object({ revision: z.string(), plans: z.array(PlanSummarySchema), notes: z.array(z.string()) });
+export type PlanListResponse = z.infer<typeof PlanListResponseSchema>;
+
+const planLink = z.object({ docKey: z.string(), ruleKey: z.string() }).nullable();
+
+/** A rule a plan names, as the specification has it now. */
+export const PlanRuleSchema = z.object({
+  address: z.string(),
+  state: z.enum(["in-force", "superseded", "retired", "unknown"]),
+  text: z.string().nullable(),
+  /** Null unless the rule is in force, as are `status` and `phrase`. */
+  label: RequirementSchema.shape.label.nullable(),
+  status: z.string().nullable(),
+  phrase: z.string().nullable(),
+  supersededBy: z.string().nullable(),
+  problem: z.string().nullable(),
+  /** Where it is in the reader, and where the rule that replaced it is. */
+  link: planLink,
+  supersededByLink: planLink,
+});
+export type PlanRule = z.infer<typeof PlanRuleSchema>;
+
+export const PlanSliceSchema = z.object({
+  number: z.int().min(0).nullable(),
+  title: z.string(),
+  rules: z.array(PlanRuleSchema),
+  /** Its other lines, such as Files and Approach. `name` null: text that names nothing. */
+  details: z.array(z.object({ name: z.string().nullable(), rich: RichSchema })),
+});
+export type PlanSlice = z.infer<typeof PlanSliceSchema>;
+
+/** `GET API.planDetail`. */
+export const PlanDetailResponseSchema = z.object({
+  revision: z.string(),
+  plan: PlanSummarySchema.extend({ slices: z.array(PlanSliceSchema), /** The whole file; null when it could not be read. */ rich: RichSchema.nullable() }),
+  notes: z.array(z.string()),
+});
+export type PlanDetailResponse = z.infer<typeof PlanDetailResponseSchema>;
+
+// ---------------------------------------------------------------------------
 // Files that may be cited. A path comes from the page, so it is checked like
 // any citation: inside the project, not excluded, not ignored, not state.
 

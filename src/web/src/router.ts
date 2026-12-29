@@ -22,6 +22,8 @@
  *   /inbox[?run=<run>]        the inbox, optionally only what one run produced
  *   /activity[?command=&outcome=&trigger=&before=<run>]   every run, filtered, from a run on back
  *   /activity/<run>           one run
+ *   /plans                    the plans in plans/, newest first
+ *   /plans/<name>             one plan, by its file's name
  *   /requirements[?status=&label=&origin=&document=&tag=<key>=<value>&untagged=<key>&text=&rule=<address>&do=implement]
  *                             the work list: by default what is not implemented; `status=all` for everything
  *   /requirements/board[?by=<tag key>&...]   counts per value of one tag, over every status by default
@@ -39,6 +41,8 @@ export type Route =
   | { readonly page: "reader"; readonly view: "search"; readonly q: string }
   | { readonly page: "inbox"; readonly run: string | null }
   | { readonly page: "start" }
+  /** One plan by name; null for the list. */
+  | { readonly page: "plans"; readonly name: string | null }
   | RequirementsRoute
   | {
       readonly page: "activity";
@@ -78,6 +82,7 @@ export interface RequirementsRoute {
 export type ActivityRoute = Extract<Route, { page: "activity" }>;
 
 export const OVERVIEW: Route = { page: "reader", view: "overview" };
+export const PLANS: Route = { page: "plans", name: null };
 export const START: Route = { page: "start" };
 export const INBOX: Route = { page: "inbox", run: null };
 export const ACTIVITY: ActivityRoute = { page: "activity", runId: null, command: null, outcome: null, trigger: null, before: null };
@@ -122,6 +127,8 @@ export function parseRoute(hash: string): Route {
       return { page: "reader", view: "search", q: query.get("q") ?? "" };
     case "start":
       return START;
+    case "plans":
+      return { page: "plans", name: decode(parts[1]) };
     case "requirements": {
       const view = REQUIREMENT_VIEWS.find((v) => v === parts[1]) ?? "list";
       const list = (key: string): string[] => query.getAll(key).flatMap((v) => v.split(",")).map((v) => v.trim()).filter((v) => v !== "");
@@ -199,6 +206,7 @@ export function formatRoute(route: Route): string {
 
 function formatInner(route: Route): string {
   if (route.page === "start") return "#/start";
+  if (route.page === "plans") return route.name === null ? "#/plans" : `#/plans/${encodeURIComponent(route.name)}`;
   if (route.page === "requirements") {
     const query = new URLSearchParams();
     const byDefault = route.view === "list" ? "unimplemented" : "";

@@ -5,35 +5,41 @@
     "GIT-01": {
       "origin": "hand",
       "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T06:30:00.720Z",
+      "time": "2026-12-29T17:59:09.317Z",
       "model": null,
-      "digest": "sha256:f6be70ec8c598d82b71c97c4e12f3abde0735d97ac0189e51873207645cb97ac",
-      "sources": [
-        {
-          "path": "src/pipeline/sync.ts",
-          "lines": [
-            360,
-            400
-          ],
-          "quote": "if (start.kind === \"none\") return baseline();"
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/sync.test.ts",
-          "name": "GIT-01: the first run records HEAD as the baseline and writes nothing; uncommitted code is ignored"
-        },
-        {
-          "path": "test/server/sync.test.ts",
-          "name": "GIT-01, GIT-07: the first sync records a baseline and analyzes nothing; an up-to-date one records no run; `from` backfills"
-        }
-      ],
-      "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:30:00.720Z",
+      "digest": "sha256:9c38fa160709fff981a71415d4e84045ea92178f5c3b3badf5136898592d1122",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T17:59:09.317Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "GIT-01",
+        "text": "`speckeeper sync` analyzes the checked-out branch from its last synced commit to HEAD, reading committed trees only. The first run records HEAD as the baseline and analyzes nothing. Offer `--from <commit>` for backfill. Never fetch, switch branches, install hooks or commit.",
+        "sources": [
+          {
+            "path": "src/pipeline/sync.ts",
+            "lines": [
+              360,
+              400
+            ],
+            "quote": "if (start.kind === \"none\") return baseline();"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/sync.test.ts",
+            "name": "GIT-01: the first run records HEAD as the baseline and writes nothing; uncommitted code is ignored"
+          },
+          {
+            "path": "test/server/sync.test.ts",
+            "name": "GIT-01, GIT-07: the first sync records a baseline and analyzes nothing; an up-to-date one records no run; `from` backfills"
+          }
+        ],
+        "time": "2026-12-29T17:59:09.317Z"
       }
     },
     "GIT-02": {

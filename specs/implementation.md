@@ -80,5 +80,5 @@ Each request starts `claude -p` once. The prompt goes to standard input and noth
 | `.speckeeper/local/` | Run records under `runs/`, checkpoints, the lock, caches, imported sessions | No |
 | User-level folder (HOME-01) | `projects.json`, `secret`, `automatic-sync.json`; the folder is owner-only and the files are mode 0600 | Never in a project |
 
-Other values: automatic sync looks at HEAD every 10 seconds. `speckeeper init` excludes `**/node_modules/**`, `**/.env`, `**/.env.*`, `**/*.pem` and `**/*.key`. The older read-only `speckeeper view` listens on port 4517. An agent's run is named `mcp.<tool>`.
+Other values: automatic sync looks at HEAD every 10 seconds. `speckeeper init` excludes `**/node_modules/**`, `plans/**`, `**/.env`, `**/.env.*`, `**/*.pem` and `**/*.key`. The older read-only `speckeeper view` listens on port 4517. An agent's run is named `mcp.<tool>`.
 

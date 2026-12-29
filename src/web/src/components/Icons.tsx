@@ -35,7 +35,8 @@ export type IconName =
   | "tested"
   | "tag"
   | "plus"
-  | "board";
+  | "board"
+  | "plan";
 
 const PATHS: Record<IconName, ReactNode> = {
   check: (
@@ -167,6 +168,7 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   plus: <path d="M10 4v12M4 10h12" />,
+  plan: <path d="M4.5 3.5h11v13.5h-11zM7.5 2.2h5v2.6h-5zM7.2 8.6l.9.9 1.5-1.7M11.5 8.8h1.8M7.2 12.7l.9.9 1.5-1.7M11.5 12.9h1.8" />,
   board: <path d="M3 3.5h4v13H3zM8.5 3.5h4v8h-4zM14 3.5h3.5v10.5H14z" />,
 };
 

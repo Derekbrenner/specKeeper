@@ -1,0 +1,75 @@
+---
+name: spec-build
+description: Build an approved plan from plans/ slice by slice in a project that uses SpecKeeper, using subagents for large slices, and keep the spec true along the way. Use when the user asks to execute, implement, continue or close a plan, or to build requirements from the SpecKeeper work list.
+---
+
+# Building a plan with SpecKeeper
+
+You are the main agent. You hand out slices, review them, and answer for the spec being true when you finish. Subagents build large slices and cite their own rules.
+
+SpecKeeper's MCP tools are named `mcp__speckeeper__<tool>`. If they are deferred, load the ones you need in one ToolSearch call. Never edit anything under `.speckeeper/`.
+
+## Before you start
+
+1. Read the plan. If there is none, or it is not approved, use the `spec-plan` skill first.
+2. Read its rules live with `list_requirements` or `get_requirement`. The spec wins over the plan. If a rule was changed or built since, adjust the slices and say so.
+3. Run `git status`. Changes that are not yours belong to the user: do not stash, revert or commit them.
+4. Run the tests once, so that you know what failed before you began.
+5. Note which rules are stale already: `list_requirements` with status `["stale"]`.
+6. Commit only if the user asked for commits. If they did not say, leave the work uncommitted and tell them so at the end.
+
+## Each slice
+
+1. Call `get_context` with the slice's paths and read the rules that already hold there.
+2. Write the code and its tests.
+3. Run the slice's tests. Go on only when they pass.
+4. Call `mark_implemented` for each rule of the slice: the smallest range that shows the behavior, a quote copied exactly from inside it, and the test by name. Do it now, not at the end.
+5. Review it, as below.
+
+Cite only what is finished. When half a rule is built, leave it unimplemented and say what is missing.
+
+## Subagents
+
+Use one for each slice the plan marks for a subagent. Do small slices yourself.
+
+All of them work on the same branch in the same checkout, without worktrees. Start two together only when their file lists have nothing in common; otherwise run one after the other. Send those that can run together in one message.
+
+Give each one this brief, filled in:
+
+> Build slice N of `plans/<file>.md`. Read that slice, then call `get_context` for its files and read its rules: <addresses>.
+> Edit only these files: <list>. Others are working in the same checkout. If you need another file, or see a failure that is not yours, stop and report it instead of fixing it.
+> Do not commit, stash, reset, switch branches or run a formatter over the whole project.
+> Run only your own tests: <command>.
+> When they pass, call `mark_implemented` for your rules and no others, with an exact quote and the test's name. If it says the project is locked, another agent is writing: wait a few seconds and try again.
+> Do not change the spec: no new, reworded or removed rules and no decisions. If a rule looks wrong or cannot be built as written, leave it unmarked and report why.
+> Report: files changed, rules marked, rules not marked and why, tests run with their result, choices worth recording, anything unexpected.
+
+You are notified when a subagent finishes. Do not poll. To see progress in between, call `list_requirements`.
+
+## Review each slice
+
+A citation proves that the quoted text exists, not that the code does what the rule says. "Verified" means that a test of that name exists, not that it passes. So for each slice, your own included:
+
+1. Read the diff. Check that only the slice's files changed.
+2. For each rule marked, compare the rule and its example with the cited code and with what the test asserts.
+3. Run the slice's tests yourself. After a group that ran in parallel, run the whole suite once.
+4. Correct a wrong citation by calling `mark_implemented` again. If the rule is not met at all, get it fixed; if it stays unmet, clear the mark with `speckeeper implement <address> --clear`.
+5. List the stale rules again and compare with those you noted at the start. For each new one, read the code. If it still does what the rule says, cite it again. If it does not, that is a bug or a question for the user, never a citation to patch. An observed rule cannot be cited again with `mark_implemented`: list it for the user, or run `speckeeper renew` where the project has it.
+6. If the user asked for commits, commit the slice's code together with its spec and evidence files.
+
+## When a rule turns out wrong
+
+Stop the slices it affects; the others can go on. Tell the user what the rule says, what you found and what you suggest, and wait for the answer. Confirmed rules are their decisions.
+
+Once they agree, change the spec before the code: edit the sentence in the spec file and call `adopt_edits`. The rule is then unimplemented again and is cited like any other. Record the reason with `record_decisions` when it would otherwise be lost.
+
+## Close the plan
+
+1. Run the whole test suite and the type checks.
+2. `list_requirements`, all pages: none of the plan's rules is unimplemented, and none is newly stale.
+3. `record_decisions` for choices that someone would otherwise have to rediscover. Take out open questions the user has answered.
+4. `check_spec`, and fix its errors.
+5. In the plan, set `Status: done` and add a `Finished: <date>` line below it. Add one line on anything that went differently. Do not edit it after that.
+6. Tell the user what was built, what the tests showed, what is not done, and what waits for them: disputes, observed rules to confirm, open questions.
+
+If a planned rule is still open, the plan is not done. Leave its status, name the rule and say what is missing.

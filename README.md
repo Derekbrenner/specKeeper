@@ -53,6 +53,8 @@ speckeeper review [exceptions|all]   # show or set how much waits for review
 speckeeper requirements              # every rule with its implementation status
 speckeeper add <document> --text <rule> --example <text>   # a confirmed, unimplemented rule
 speckeeper implement <address> --code <path>:<from>-<to> --quote <text>   # cite the code that implements a rule
+speckeeper plans [<name>]            # the plans in plans/ and how far their rules are built
+speckeeper renew [<address>]          # renew stale citations with Sonnet, where the code still does what the rule says
 speckeeper tag <targets> <key>=<value>   # tag rules or documents; alone, list the tags in use
 speckeeper copy --to <folder>        # carry the requirements into a new project
 speckeeper book                      # print every document as one read-only text

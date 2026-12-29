@@ -19,10 +19,12 @@ import type { CliIo, Command } from "./io.ts";
 import { mcpCommand } from "./mcp.ts";
 import { moveCommand } from "./move.ts";
 import { newCommand } from "./new.ts";
+import { plansCommand } from "./plans.ts";
 import { projectsCommand } from "./projects.ts";
 import { purgeCommand } from "./purge.ts";
 import { rejectCommand } from "./reject.ts";
 import { removeCommand } from "./remove.ts";
+import { renewCommand } from "./renew.ts";
 import { requirementsCommand } from "./requirements.ts";
 import { resolveCommand } from "./resolve.ts";
 import { reviewCommand } from "./review.ts";
@@ -49,6 +51,8 @@ export const COMMANDS: readonly Command[] = [
   rejectCommand,
   reviewCommand,
   syncCommand,
+  plansCommand,
+  renewCommand,
   resolveCommand,
   sessionCommand,
   contextCommand,

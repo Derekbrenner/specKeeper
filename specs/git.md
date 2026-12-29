@@ -21,7 +21,7 @@ Specs follow the code as it lands. The developer hears about a change only when 
 
 ## Requirements
 
-- [GIT-01] `speckeeper sync` analyzes the checked-out branch from its last synced commit to HEAD, reading committed trees only. The first run records HEAD as the baseline and analyzes nothing. Offer `--from <commit>` for backfill. Never fetch, switch branches, install hooks or commit.
+- [GIT-01] `speckeeper sync` analyzes the checked-out branch from its last synced commit to HEAD, reading committed trees only. The first run records HEAD as the baseline and analyzes nothing. Offer `--from <commit>` for backfill. Sync itself never fetches, switches branches, installs hooks or commits; only upkeep, once a person has turned it on, fetches and commits around it (keeper.upkeep).
 - [GIT-02] Decide findings from the net diff across the range. Use individual commits for attribution and message hints only. A merge, squash, rebase or fast-forward that produces the same trees gives the same findings.
 - [GIT-03] Select candidate rules from documents whose `paths` match changed files and from rule addresses named in commit messages or code comments. Report changed paths that no document covers and offer to document them. Skip spec-only changes and excluded paths.
 - [GIT-04] Ask the model to report, per candidate rule, behavior unchanged, changed or removed, and any new behavior, each with evidence verified as in keeper.document#NEW-04. The model never chooses a label or edits a confirmed rule.

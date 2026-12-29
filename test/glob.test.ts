@@ -39,3 +39,9 @@ test("PRV-01: the default exclusions cover secrets and dependencies", () => {
   for (const path of [".env", "app/.env.local", "a/node_modules/b/c.js", "k.pem"]) assert.equal(isExcluded(project, path), true, path);
   assert.equal(isExcluded(project, "src/environment.ts"), false);
 });
+
+test("DRAFT-02: plans are not read as source unless a project says otherwise", () => {
+  const project = { exclude: DEFAULT_EXCLUDE };
+  assert.equal(isExcluded(project, "plans/2026-12-29-overheat.md"), true);
+  assert.equal(isExcluded(project, "src/plans/read.ts"), false);
+});

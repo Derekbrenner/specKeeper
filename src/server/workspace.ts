@@ -4,7 +4,7 @@
  * the same functions the CLI uses and never writes.
  *
  * Two things change, and they are told apart. A snapshot's revision covers
- * the spec files, the evidence, project.toml, the code the evidence cites
+ * the spec files, the evidence, project.toml, the plans, the code the evidence cites
  * (a rule's implementation status is read from it) and which run touched
  * which rule (`Rule.runs`); a change to it is `specs-changed`. A run moving on changes
  * no snapshot: `watchRuns` reports it, per run.
@@ -16,6 +16,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { loadSpecSet } from "../documents/index.ts";
 import { loadEvidence } from "../evidence/index.ts";
+import { PLANS_DIR } from "../plans/index.ts";
 import { CONFIG_PATH, EVIDENCE_DIR, relativePathProblem } from "../project/index.ts";
 import { citedPaths } from "../requirements/index.ts";
 import { SESSIONS_DIR } from "../sessions/index.ts";
@@ -30,7 +31,8 @@ import type { Snapshot } from "./snapshot.ts";
 
 /**
  * A fingerprint of everything a snapshot is read from: the spec files, the
- * evidence files and project.toml, by name, size and modification time. Cheap
+ * evidence files and project.toml, and the plans in plans/, which pages show
+ * beside it, by name, size and modification time. Cheap
  * enough to take on every request; it changes when one of them is edited,
  * added, removed or renamed. Run records are not part of it: a snapshot's
  * revision adds `RunHistory.revision` (runs.ts), which leaves a run's
@@ -65,6 +67,7 @@ export async function specRevision(location: SpecLocation): Promise<string> {
   await walk(location.specRoot.replace(/\/+$/, ""), ".md", true);
   await walk(EVIDENCE_DIR, ".json", false);
   await file(CONFIG_PATH);
+  await walk(PLANS_DIR, ".md", false);
   return hash.digest("hex").slice(0, 16);
 }
 
@@ -134,7 +137,7 @@ export interface Workspace {
    * process runs it. Await `ready`, then list the runs, and nothing is missed.
    */
   readonly watchRuns: (listener: (event: RunEvent) => void) => RunWatch;
-  /** Calls `listener` with the new revision whenever spec files, evidence, project.toml or the rules' run history change. Returns how to stop. */
+  /** Calls `listener` with the new revision whenever spec files, evidence, project.toml, plans or the rules' run history change. Returns how to stop. */
   readonly subscribe: (listener: (revision: string) => void) => () => void;
   /** Looks for a change now instead of at the next poll. Called after an action that wrote. */
   readonly refresh: () => void;

@@ -11,9 +11,10 @@ import { AddProject } from "./pages/AddProject.tsx";
 import { Inbox } from "./pages/Inbox.tsx";
 import { Projects, useProjects } from "./pages/Projects.tsx";
 import { Start } from "./pages/Start.tsx";
+import { Plans } from "./plans/Plans.tsx";
 import { Reader } from "./reader/Reader.tsx";
 import { Requirements } from "./requirements/Requirements.tsx";
-import { ACTIVITY, ADD, INBOX, OVERVIEW, PROJECTS, REQUIREMENTS, formatAppRoute, formatRoute, launchLink, projectHref, runRoute } from "./router.ts";
+import { ACTIVITY, ADD, INBOX, OVERVIEW, PLANS, PROJECTS, REQUIREMENTS, formatAppRoute, formatRoute, launchLink, projectHref, runRoute } from "./router.ts";
 import type { Route } from "./router.ts";
 import { asked } from "./runs/format.ts";
 import { useLiveRuns } from "./runs/live.ts";
@@ -131,6 +132,7 @@ function Locked({ reason, onSession }: { reason: string | null; onSession: (sess
 const AREAS: readonly { page: Route["page"]; label: string; icon: IconName; route: Route }[] = [
   { page: "reader", label: "Reader", icon: "book", route: OVERVIEW },
   { page: "requirements", label: "Requirements", icon: "list", route: REQUIREMENTS },
+  { page: "plans", label: "Plans", icon: "plan", route: PLANS },
   { page: "inbox", label: "Inbox", icon: "inbox", route: INBOX },
   { page: "activity", label: "Activity", icon: "activity", route: ACTIVITY },
 ];
@@ -279,7 +281,8 @@ function ProjectShell({ id, route, capabilities }: { id: string; route: Route; c
                   className={`flex shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm no-underline sm:px-3 ${active ? "border-ink font-semibold text-ink" : "border-transparent text-muted hover:text-ink"}`}
                 >
                   <Icon name={area.icon} />
-                  <span className={active ? "" : "hidden sm:inline"}>{area.label}</span>
+                  {/* Five areas and a name do not fit a small phone: there the icon and its underline say which one is open. */}
+                  <span className={active ? "sr-only min-[400px]:not-sr-only" : "hidden sm:inline"}>{area.label}</span>
                 </a>
               );
             })}
@@ -291,7 +294,7 @@ function ProjectShell({ id, route, capabilities }: { id: string; route: Route; c
           {!unknown ? (
             <span
               className="inline-flex items-center gap-1.5 text-xs text-muted"
-              title={live ? "This page updates when spec files, evidence or settings change on disk, and as runs progress" : "Not connected to the server; the page may be out of date"}
+              title={live ? "This page updates when spec files, evidence, plans or settings change on disk, and as runs progress" : "Not connected to the server; the page may be out of date"}
             >
               <span className={`size-2 rounded-full ${live ? "bg-confirmed" : "border border-faint"}`} />
               <span className="hidden lg:inline">{live ? "Live" : "Reconnecting…"}</span>
@@ -309,6 +312,8 @@ function ProjectShell({ id, route, capabilities }: { id: string; route: Route; c
         <Reader route={route} revision={revision} capabilities={capabilities} />
       ) : route.page === "requirements" ? (
         <Requirements route={route} revision={revision} id={id} project={entry?.name ?? "this project"} folderDialog={data?.folderDialog ?? false} />
+      ) : route.page === "plans" ? (
+        <Plans route={route} revision={revision} />
       ) : route.page === "inbox" ? (
         <Inbox revision={revision} route={route} />
       ) : (

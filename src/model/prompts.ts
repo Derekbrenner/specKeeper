@@ -64,7 +64,7 @@ Every citation is checked by a program and a rule with a wrong one is thrown awa
 - tests: tests in the material that cover the behavior, each with its name exactly as written in the test file; an empty list when there is none.`;
 
 /** `  14| code`, so the model reads line numbers instead of counting. */
-function numbered(item: OutboundItem): string {
+export function numbered(item: OutboundItem): string {
   const lines = item.text.split(/\r\n|\r|\n/);
   if (lines.at(-1) === "") lines.pop();
   const first = item.lines?.[0] ?? 1;

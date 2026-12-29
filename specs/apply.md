@@ -19,7 +19,7 @@ A developer can always see what the tool changed and undo it with Git.
 
 ## Requirements
 
-- [APP-01] Write only under the spec root and `.speckeeper/`. Reject paths or symlinks that escape them. Never stage, commit or touch source code.
+- [APP-01] Write only under the spec root and `.speckeeper/`. Reject paths or symlinks that escape them. Never touch source code. Never stage or commit, except that upkeep, once a person has turned it on, commits spec and evidence files from its own worktree and may fast-forward the developer's branch.
 - [APP-02] Edit by local span and place edits deterministically. An add appends the rule after the last item in Requirements and each example after the last item in Examples, copying the list marker and line ending of the preceding item. A rewrite replaces only the bytes of its own item. A move to History creates the section at the end of the document when absent. Identical inputs produce identical bytes.
 - [APP-03] Validate the candidate document before writing. Write a sibling temporary file and rename it over the target. Reread the target immediately before the rename. If it changed, reapply the edit to the new bytes or skip the file and report it.
 - [APP-04] Rely on Git for undo. Skip a spec file that has uncommitted changes and report it, unless `--allow-dirty` is given. Continue with other files. Without Git, show the diff and require confirmation or `--yes`.

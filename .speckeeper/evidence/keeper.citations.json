@@ -1,0 +1,284 @@
+{
+  "schema": 1,
+  "document": "keeper.citations",
+  "rules": {
+    "RENEW-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.200Z",
+      "model": null,
+      "digest": "sha256:012f09b2da41e95717a461fa718e3fa5a8040a659f760e04750c1fab68a0719d",
+      "sources": [
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            174,
+            174
+          ],
+          "quote": "r.status === \"stale\" && r.label !== \"disputed\""
+        },
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            195,
+            195
+          ],
+          "quote": "if (stale.length === 0) {"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-01: with nothing stale no run starts, and only stale rules are looked at"
+        },
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-01: a disputed rule is left to the person"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.200Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citation renewal as a headless Sonnet job"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:29.890Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "RENEW-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.200Z",
+      "model": null,
+      "digest": "sha256:bfeec1a737a81f7f8fc78d1de05104201bb37194f1feff9c79ce28aefb18b064",
+      "sources": [
+        {
+          "path": "src/model/renew.ts",
+          "lines": [
+            13,
+            13
+          ],
+          "quote": "export const RENEW_VERDICTS = [\"holds\", \"no-longer\", \"cannot-tell\"] as const;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-02, RENEW-03: a rename is renewed for a confirmed and an observed rule, and only the evidence changes"
+        },
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-02: when the cited file is gone, the other code its document covers is sent"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.200Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citation renewal as a headless Sonnet job"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:30.035Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "RENEW-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.200Z",
+      "model": null,
+      "digest": "sha256:53867891e42955c04e9e48987add9a151e6488ea0a35e4cd5458fb03e2dfbff3",
+      "sources": [
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            306,
+            306
+          ],
+          "quote": "const checked = checkEvidence(sent, e);"
+        },
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            317,
+            317
+          ],
+          "quote": "const now = await checkCitations(project, sources, []);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-03: an answer that quotes a line that is not there is dropped and the rule stays stale"
+        },
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-02, RENEW-03: a rename is renewed for a confirmed and an observed rule, and only the evidence changes"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.200Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citation renewal as a headless Sonnet job"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:30.187Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "RENEW-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.200Z",
+      "model": null,
+      "digest": "sha256:8ca6279d475230196cba2ee94598c2547c673c54dd7ee1ad4faac250220e1d86",
+      "sources": [
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            295,
+            296
+          ],
+          "quote": "settle(rule.address, answer.verdict, answer.reason);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-04: a rule the code no longer follows, or that was not answered, stays stale with the reason"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.200Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citation renewal as a headless Sonnet job"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:30.338Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "RENEW-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.200Z",
+      "model": null,
+      "digest": "sha256:4657ed5b599f35d106f4089e81efa831e9112b0fad3ebd9f0d1e41b819318f7a",
+      "sources": [
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            192,
+            192
+          ],
+          "quote": "model: options.model ?? RENEW_MODEL"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-05: the model is sonnet whatever the project names, unless the run names another"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.200Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citation renewal as a headless Sonnet job"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:30.470Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "RENEW-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.200Z",
+      "model": null,
+      "digest": "sha256:a2b5d582b8b158e3ad57fb00d178b592503a4448361840e09e0adc525066d34c",
+      "sources": [
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            235,
+            237
+          ],
+          "quote": "approval(\"declined\");"
+        },
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            140,
+            140
+          ],
+          "quote": "cannot be read: ${explainUnreadable(file.reason)}"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-06: the preview comes first, nothing goes out without consent, and the run is recorded"
+        },
+        {
+          "path": "test/renew.test.ts",
+          "name": "RENEW-06: an excluded file is not read, and its rule is reported as not looked at"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.200Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citation renewal as a headless Sonnet job"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:30.604Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "RENEW-07": {
+      "origin": "hand",
+      "commit": "cef1cad448342ee07f400900886c8bc8e7d1a3ec",
+      "time": "2026-12-29T18:22:14.200Z",
+      "model": null,
+      "digest": "sha256:db59ae94fdf7086931f78329aba245e4e570605189111bab13ab15c215aa6fab",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.200Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citation renewal as a headless Sonnet job"
+      }
+    }
+  }
+}

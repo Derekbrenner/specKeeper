@@ -119,6 +119,54 @@ It must contain:
 - trust: what is read in code is observed, a README is a claim, only a person confirms;
 - a short worked example.
 
+### Upkeep audits main and pushes straight to it
+
+- **Choice today:** Every code change that reaches the followed branch is audited after it lands, and spec updates are pushed to that branch as spec-only commits, with no pull request. This is the one exception to SpecKeeper never committing.
+- **Why:** The owner sees it as documentation catching up with code, which needs no review step. Observed rules only describe what the code does, and a contradiction with a confirmed rule becomes a dispute instead of a rewrite.
+- **Depends on it:** Observed rules change on main unreviewed. Local copies of main fall behind by upkeep's commits, so upkeep fast-forwards them when safe. A protected main has to allow the push.
+- **Change it in:** Not built yet. The rules are in keeper.upkeep.
+- **Rules:** keeper.upkeep#UPKEEP-01, keeper.upkeep#UPKEEP-04, keeper.upkeep#UPKEEP-08, keeper.product#FLOW-01, keeper.apply#APP-01
+
+### Upkeep runs on the developer's machine first
+
+- **Choice today:** Upkeep runs from the workspace, a local scheduler or by hand. Hosted CI is left for later, with the same command.
+- **Why:** Hosted CI would need a Claude token stored as a secret, against the rule that SpecKeeper holds no credential. A late run loses nothing, because it covers everything since the last audit.
+- **Depends on it:** Commits made while the machine is off are audited when it is next on.
+- **Change it in:** Not built yet. The rules are in keeper.upkeep.
+- **Rules:** keeper.upkeep#UPKEEP-02, keeper.upkeep#UPKEEP-07, keeper.privacy#PRV-09
+
+### The spec stays in Git with the code
+
+- **Choice today:** The specification lives in the project's repository and moves with its branches.
+- **Why:** A feature branch can hold the spec of the feature it builds, and merging brings code and spec together. Outside Git, branching, history, undo and matching spec to code versions would have to be rebuilt.
+- **Depends on it:** Sync by commit range, Git as the undo, and occasional merge conflicts in spec files.
+- **Change it in:** The whole design; there is no single place.
+- **Rules:** keeper.product#GIT-01, keeper.apply#APP-04
+
+### Plans live beside the spec, not in it
+
+- **Choice today:** A plan is a dated Markdown file in plans/ at the project root. It names rules by address, and its progress is worked out from their status.
+- **Why:** Everything in the spec folder claims to be true now and is served to agents as such. A plan is a snapshot that is allowed to go out of date, so it holds nothing that would mislead when it does.
+- **Depends on it:** The Plans section of the workspace, the exclusion of plans/ from what runs read, and the fixed lines a plan needs: status, date, slices and their rules.
+- **Change it in:** The template in .claude/skills/spec-plan/SKILL.md and the plan reader in src/plans/, together.
+- **Rules:** keeper.workflow#DRAFT-02, keeper.workflow#DRAFT-03, keeper.workflow#VIEW-03
+
+### Subagents share one checkout and cite their own rules
+
+- **Choice today:** Subagents work on one branch in one checkout, side by side only when they edit different files. Each cites the rules of its slice; the main agent reviews, and only it changes rules, with the person's agreement.
+- **Why:** It is how the owner works. Evidence files then need no merging, and the agent that wrote the code knows best which lines to cite. A citation proves only that a quote exists, so a second look stays necessary.
+- **Depends on it:** Plans must list the files of each slice, and shared files must be given to one slice.
+- **Change it in:** .claude/skills/spec-build/SKILL.md
+- **Rules:** keeper.workflow#BUILD-02, keeper.workflow#BUILD-03
+
+### Sonnet renews citations
+
+- **Choice today:** Renewing a stale citation runs headless on Sonnet, apart from the project's own model setting. Doubtful cases stay stale; there is no second model.
+- **Why:** The question is small, and the quote it answers with is checked mechanically, so the owner judged a larger model unnecessary.
+- **Depends on it:** The cost of upkeep after refactoring, and how many stale rules are left for a person.
+- **Change it in:** The default model in src/pipeline/renew.ts.
+- **Rules:** keeper.citations#RENEW-05, keeper.citations#RENEW-04
+
 ## Open questions
 
 ### Uncommitted spec edits and a person's own commands
@@ -204,30 +252,6 @@ It must contain:
 - **Question:** Should `speckeeper extract` become a command that writes rules, stay a report, or go?
 - **Today:** It is an experiment that writes nothing. Writing would need a place in the format for a rule's link to the prose it came from, and for a dispute about a sentence instead of a rule.
 - **Rules:** keeper.document#EXTRACT-03
-
-### Upkeep commits against the no-commit rules
-
-- **Question:** Should the rules that say SpecKeeper never commits, and needs no network beyond the model provider, be reworded to except upkeep on its own branch once a person has turned it on?
-- **Today:** Nothing commits, pushes or makes a worktree, as those confirmed rules require. The upkeep rules contradict them as written. Proposed: keep the ban for every other command and name upkeep as the one exception.
-- **Rules:** keeper.git#GIT-01, keeper.product#FLOW-01, keeper.product#LOCAL-01, keeper.apply#APP-01, keeper.workspace#UI-09, keeper.upkeep#UPKEEP-04, keeper.upkeep#UPKEEP-05
-
-### Pull request or straight to the followed branch
-
-- **Question:** Should upkeep always go through a branch and pull request, or may a project let it commit straight to the followed branch when nothing is disputed?
-- **Today:** Not built. The upkeep rules say always a branch of its own, never merged by upkeep.
-- **Rules:** keeper.upkeep#UPKEEP-04, keeper.upkeep#UPKEEP-05
-
-### Where upkeep runs when the workspace is closed
-
-- **Question:** Is a run on the developer's machine enough, or must upkeep also run in hosted CI for commits made while the machine is off?
-- **Today:** Automatic sync runs only while the workspace is open. Model requests use the developer's own Claude Code sign-in, so hosted CI would need a decision about sign-in there. The upkeep rules assume the developer's machine.
-- **Rules:** keeper.upkeep#UPKEEP-02, keeper.privacy#PRV-09
-
-### An upkeep pull request closed without merging
-
-- **Question:** When a person closes the upkeep pull request unmerged, should the next run propose the same changes again, or treat them as rejected?
-- **Today:** Not built, and the upkeep rules do not say.
-- **Rules:** keeper.upkeep#UPKEEP-07
 
 ### Rules that depend on other rules
 

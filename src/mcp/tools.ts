@@ -18,6 +18,8 @@ import type { PathInput } from "../context/index.ts";
 import { MAX_TAG_KEY_CHARS, MAX_TAG_VALUE_CHARS, TAG_KEY_PATTERN } from "../documents/index.ts";
 import { relativePathProblem } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
+import { PLANS_DIR, loadPlan, loadPlans } from "../plans/index.ts";
+import type { PlanSummary } from "../plans/index.ts";
 import { knownProjects, projectOverviews, realPath } from "../projects/index.ts";
 import type { KnownProject, Launch } from "../projects/index.ts";
 import { PLAYBOOK_TOOL } from "../guide/index.ts";
@@ -105,6 +107,12 @@ const ContextInput = z
   })
   .refine((v) => (v.paths?.length ?? 0) > 0 || (v.query ?? "").trim() !== "", { error: "give paths, a query, or both" });
 
+const PlansInput = z.strictObject({
+  plan: z.string().min(1).max(300).optional().describe("One plan by its name, the file's name without .md, such as 2026-01-31-search: returns its slices with every rule they name. Leave it out for the list."),
+  limit: z.int().min(1).max(200).optional().describe("How many plans to list at most. Default 50."),
+  cursor: z.string().max(20).regex(/^\d+$/).optional().describe("The next_cursor of the previous page, to get the one after it."),
+});
+
 const text = (what: string) => z.string().max(MAX_TEXT_CHARS).describe(what);
 const AddInput = z.strictObject({
   document: z.string().max(100).describe("The ID of the document to add to, such as combat.weapons: lower case words joined by dots. If no document has this ID one is created, at specs/combat/weapons.md for this example. Use list_requirements or get_context first to find the document that already covers the subject."),
@@ -190,6 +198,9 @@ function compactRemoved(r: RemovedRequirement): JsonObject {
     ...(r.removed.note === undefined ? {} : { note: r.removed.note }),
   };
 }
+
+const planFacts = (p: PlanSummary): JsonObject =>
+  plain({ name: p.name, path: p.path, title: p.title, status: p.status, written: p.written, ...(p.finished === null ? {} : { finished: p.finished }), slices: p.sliceCount, rules: p.progress, ...(p.problems.length > 0 ? { problems: p.problems } : {}) });
 
 /** One page may be about this long as JSON, so that it fits in an agent's context. */
 const MAX_PAGE_CHARS = 40_000;
@@ -344,6 +355,43 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
         })),
         notes: report.notes,
       });
+    },
+  },
+  {
+    name: "list_plans",
+    title: "List plans and their progress",
+    description:
+      `Lists the plans in the project's ${PLANS_DIR}/ folder, newest first: title, status (draft, approved or done), date, and how many of the rules each names are implemented. With plan, returns that plan's slices in order, each with its rules, their wording, label and implementation status, and the slice's files, approach and tests. ` +
+      "A plan says how and in what order rules are built. It is not a rule itself, and nobody maintains it once it is done. The counts are worked out from the specification at every call: implemented counts rules with code cited that is still there, stale and missing (replaced, retired or unknown) rules are counted apart. " +
+      "What is not as a plan should be is in problems. Read-only: to build a plan, mark each rule with mark_implemented and leave the plan's file to say what was planned.",
+    input: PlansInput,
+    annotations: READ,
+    call: async (input: z.infer<typeof PlansInput>, context) => {
+      const found = await project(context, false);
+      if (input.plan !== undefined) {
+        const report = await loadPlan(found, input.plan);
+        if (report === null) throw new ToolError("not-found", `there is no plan ${JSON.stringify(input.plan)} in ${PLANS_DIR}/; list_plans without plan shows the names`);
+        const { plan, notes } = report;
+        return plain({
+          plan: {
+            ...planFacts(plan),
+            slices: plan.slices.map((s) => ({
+              number: s.number,
+              title: s.title,
+              rules: s.rules.map((r) => (r.state === "in-force" ? { address: r.address, label: r.label, status: r.status, text: r.text } : { address: r.address, status: null, no_longer_in_force: r.problem, ...(r.supersededBy === null ? {} : { superseded_by: r.supersededBy }) })),
+              details: s.details.map((d) => (d.name === null ? d.text : `${d.name}: ${d.text}`)),
+            })),
+            // Without slices the text is all there is to show.
+            ...(plan.slices.length === 0 && plan.text !== null ? { text: plan.text.slice(0, MAX_PAGE_CHARS) } : {}),
+          },
+          ...(notes.length > 0 ? { notes } : {}),
+        });
+      }
+      const { plans, notes } = await loadPlans(found);
+      const from = Number(input.cursor ?? "0");
+      const page = plans.slice(from, from + (input.limit ?? 50));
+      const next = from + page.length;
+      return plain({ total: plans.length, returned: page.length, next_cursor: next < plans.length ? String(next) : null, plans: page.map(planFacts), ...(notes.length > 0 ? { notes } : {}) });
     },
   },
   {

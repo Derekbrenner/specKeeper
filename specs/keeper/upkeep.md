@@ -21,42 +21,46 @@ rule_tags:
   UPKEEP-07: { feature: upkeep }
   UPKEEP-08: { feature: upkeep }
   UPKEEP-09: { feature: upkeep }
+  UPKEEP-10: { feature: upkeep }
 ---
 
 ## Intent
-Work that goes through the spec tools keeps the spec current by itself. Commits made without them, by a person or an agent, do not. Upkeep notices those commits, updates the spec from them away from the developer's checkout, and proposes the result as commits of its own. A person is needed only where code and a human decision disagree.
+Every code change that reaches the main branch is audited against the spec. Often a person or agent has already updated the spec, and the audit only verifies it. When they have not, the audit writes the update and pushes it to the same branch. A person is needed only where code and a human decision disagree.
 
 ## Requirements
-- [UPKEEP-01] Once a person has turned upkeep on for a project and chosen the branch it follows, every new commit on that branch is taken up without asking, whoever or whatever made it.
-- [UPKEEP-02] `speckeeper upkeep` does the upkeep that is due for one project and exits, so the running workspace, a scheduler or a person can start it with the same result.
-- [UPKEEP-03] Upkeep works in a separate worktree that it removes afterwards, and never changes the developer's checked-out files, staged changes or current branch.
-- [UPKEEP-04] Upkeep commits its result to a branch of its own, never to the branch it follows, and each commit holds only spec and evidence files and names the commit range and the run that produced it.
-- [UPKEEP-05] Publishing is a separate opt-in: when it is on, upkeep pushes its branch and keeps one open pull request up to date, using the Git and GitHub sign-in already on the machine, and it stores no credential, never force-pushes and never merges.
-- [UPKEEP-06] Upkeep rewrites, adds and retires observed rules on its own, but a commit that contradicts a confirmed rule only marks that rule disputed, and the pull request lists each dispute with what the code did before and after.
-- [UPKEEP-07] Commits that arrive together are handled as one range by their net change, and while an earlier upkeep result is not merged yet, the next run builds on it.
-- [UPKEEP-08] Upkeep makes no commit when the spec already says what the code does, and its own commits and other spec-only commits never cause a model request.
-- [UPKEEP-09] Turning upkeep on shows what it will send and do and sets a daily spend limit; a run that reaches the limit, fails or is paused leaves its commits due, says so, and is never shown as up to date.
+- [UPKEEP-01] Once a person has turned upkeep on for a project and chosen the branch it follows, such as main, every code change that reaches that branch on the Git remote is audited against the spec without asking, whether it was committed directly or merged and whoever made it; a project without a remote cannot turn it on.
+- [UPKEEP-02] `speckeeper upkeep` fetches the followed branch, does the audit that is due for one project and exits, so the running workspace, a scheduler or a person can start it with the same result.
+- [UPKEEP-03] Upkeep works in a separate worktree that it removes afterwards, and apart from the fast-forward of UPKEEP-10 never changes the developer's checked-out files, staged changes or branches.
+- [UPKEEP-04] When an audit changes the spec, upkeep pushes one commit straight to the followed branch, with no pull request; the commit holds only spec and evidence files, and its message names the commit range, the run and any dispute.
+- [UPKEEP-05] Upkeep pushes with the Git sign-in already on the machine and stores no credential; when the branch moved in the meantime it fetches and audits what was added before it tries again, it never force-pushes, and a push that fails leaves the commits due with the reason.
+- [UPKEEP-06] Upkeep rewrites, adds and retires observed rules on its own, but a code change that contradicts a confirmed rule only marks that rule disputed, and the dispute waits in the inbox for a person.
+- [UPKEEP-07] Commits that arrive together, or while the machine was off, are audited as one range by their net change.
+- [UPKEEP-08] A code change that comes with its own spec change is audited like any other; when the spec already says what the code does, the run is recorded as verified and nothing is committed except citations it renewed, and a commit that changes only spec files, upkeep's own included, is never audited.
+- [UPKEEP-09] Turning upkeep on shows what it will send, commit and push and sets a daily spend limit; a run that reaches the limit, fails or is paused leaves its commits due, says so, and is never shown as up to date.
+- [UPKEEP-10] When the followed branch has new commits, upkeep fast-forwards the developer's local copy of it when no local commit or edit would be lost; otherwise it leaves the copy alone and says what to run to catch up.
 
 ## Examples
-- [UPKEEP-01] A teammate commits a laser damage change by hand and never opens SpecKeeper: the next upkeep run covers that commit. In a project where upkeep is off, nothing runs.
-- [UPKEEP-02] With three new commits and the workspace closed, a scheduled `speckeeper upkeep` handles them and exits. Run again at once, it reports nothing due and sends nothing to a model.
-- [UPKEEP-03] The developer has weapons.md half edited and two files staged while upkeep updates the same document: afterwards their edits, staged files and branch are exactly as they were.
-- [UPKEEP-04] Following main, a run over commits a1 to c3 adds one commit to the upkeep branch with weapons.md and its evidence file, and its message names a1..c3 and the run. main has not moved.
-- [UPKEEP-05] Two runs in one day leave one pull request with two commits. With publishing off, the commits stay local. With GitHub signed out, the local commit is kept and the run says the push failed and why.
-- [UPKEEP-06] A commit delays laser damage by a tick. Observed AUTOCANNON-01 is rewritten where it changed; confirmed LASER-01 keeps its text, is marked disputed and is listed first in the pull request.
-- [UPKEEP-07] Five commits land in a minute, the last undoing the first: one run covers all five and reports nothing for the undone change. A run the next day adds its commit on top of the unmerged one and does not repeat its findings.
-- [UPKEEP-08] An agent changed laser damage and updated LASER-01 in the same commit: upkeep finds nothing to change and commits nothing. Merging the upkeep pull request starts no analysis.
+- [UPKEEP-01] A teammate merges a feature branch into main on GitHub and never opens SpecKeeper: the next upkeep run audits that merge. A commit on local main is audited once it is pushed. Where upkeep is off, nothing runs.
+- [UPKEEP-02] With three new commits on main and the workspace closed, a scheduled `speckeeper upkeep` fetches and audits them and exits. Run again at once, it reports nothing due and sends nothing to a model.
+- [UPKEEP-03] The developer is on a feature branch with weapons.md half edited and two files staged while upkeep updates the same document: afterwards their edits, staged files and branch are exactly as they were.
+- [UPKEEP-04] An audit of a1 to c3 adds one commit to main with weapons.md and its evidence file, and its message names a1..c3, the run and the dispute on LASER-01.
+- [UPKEEP-05] A teammate pushes d4 during the audit of a1 to c3: the push is refused, d4 is audited too, and the result is pushed on top of d4. Where main is protected and refuses the push, status shows the commits as due and says why.
+- [UPKEEP-06] A commit delays laser damage by a tick. Observed AUTOCANNON-01 is rewritten where it changed; confirmed LASER-01 keeps its text, is marked disputed on main and appears in the inbox.
+- [UPKEEP-07] Five commits land overnight, the last undoing the first: one run in the morning covers all five and reports nothing for the undone change.
+- [UPKEEP-08] An agent changed laser damage and updated LASER-01 but missed AUTOCANNON-01, which the same commit changed: the audit updates AUTOCANNON-01. Had both been updated, the run would read verified and main would not move. Upkeep's own commit starts no audit.
 - [UPKEEP-09] The limit is reached at noon with two commits left: status shows two commits due and the reason, and the first run the next day covers them.
+- [UPKEEP-10] Local main has no commits of its own and no edits to the files that changed: it moves to the audited commit. With one unpushed commit on local main, nothing moves and the workspace and the command suggest `git pull --rebase`.
 
 ## Flow
+1. The running workspace, a scheduler or a person starts upkeep. It fetches and sees that the followed branch moved.
+2. It takes the commits since the last audit as one range and makes a separate worktree.
+3. Sync compares the net change with the spec there. Tests whose rule or content changed are rechecked (keeper.checks).
+4. Citations that are stale after that are renewed (keeper.citations).
+5. Nothing to change: the range is recorded as verified. Otherwise the spec and evidence files are committed and pushed to the followed branch.
+6. The worktree is removed, and the developer's local copy of the branch is fast-forwarded when that is safe.
+7. The developer settles any dispute from the inbox.
 
-1. A trigger starts upkeep: the running workspace sees a new commit, or a scheduler or a person runs the command.
-2. Upkeep takes the commits since the last upkeep as one range and makes a separate worktree.
-3. Sync analyzes the net change there. Tests whose rule or content changed are rechecked (keeper.checks).
-4. Changed spec and evidence files are committed to the upkeep branch, and the worktree is removed.
-5. When publishing is on, the branch is pushed and its pull request opened or updated.
-6. The developer merges it, and settles any dispute it lists.
+A feature branch carries its own spec changes and is audited when it reaches the followed branch. It gets upkeep's commits at its next merge or rebase.
 
 ## Boundaries
-
-Upkeep never changes source code or tests, never merges, and never settles a dispute. It does not replace writing the spec first: planned work still starts from the spec, where a conflict is cheapest to find.
+Upkeep never changes source code or tests, never opens a pull request, never touches a feature branch and never settles a dispute. It does not replace writing the spec first: planned work still starts from the spec, where a conflict is cheapest to find.

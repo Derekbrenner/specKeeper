@@ -14,6 +14,8 @@ export const DEFAULT_SPEC_ROOT = "specs";
 /** What `init` excludes: dependencies and files that usually hold secrets. .gitignore applies as well (PRV-01). */
 export const DEFAULT_EXCLUDE: readonly string[] = [
   "**/node_modules/**",
+  // Plans go out of date by design: they are never read as source (DRAFT-02).
+  "plans/**",
   "**/.env",
   "**/.env.*",
   "**/*.pem",

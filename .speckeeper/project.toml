@@ -8,6 +8,7 @@ spec_root = "specs"
 # Globs never read as source, in addition to .gitignore.
 exclude = [
   "**/node_modules/**",
+  "plans/**",
   "**/.env",
   "**/.env.*",
   "**/*.pem",

@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p src/web/tsconfig.json",
     "speckeeper": "node src/cli/main.ts",
     "build:web": "vite build --config src/web/vite.config.ts",
+    "dev": "node scripts/dev.js",
     "dev:server": "SPECKEEPER_DEV_ORIGIN=http://localhost:5173 node src/cli/main.ts serve --no-open --port 4747",
     "dev:web": "vite --config src/web/vite.config.ts"
   },

@@ -57,3 +57,9 @@ test("requirements routes: the work list opens on what is not implemented, and e
   // Nothing in a fragment becomes anything but a filter value.
   assert.deepEqual((parseRoute("#/requirements/nonsense?tag=novalue&do=implement") as typeof list), { ...list });
 });
+
+test("plans routes: the list, and one plan by its file's name, whatever is in it", () => {
+  assert.deepEqual(parseRoute("#/plans"), { page: "plans", name: null });
+  assert.equal(formatRoute({ page: "plans", name: "2026-12-29-overheat" }), "#/plans/2026-12-29-overheat");
+  for (const name of [null, "2026-12-29-overheat", "a b/c?d#e & ü"]) assert.deepEqual(parseRoute(formatRoute({ page: "plans", name })), { page: "plans", name });
+});

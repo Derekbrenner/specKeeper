@@ -282,51 +282,57 @@
     "UI-09": {
       "origin": "hand",
       "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T06:31:34.170Z",
+      "time": "2026-12-29T17:59:09.317Z",
       "model": null,
-      "digest": "sha256:93314475f6e78563fc4faf49d889495e280bbd764d9f9f3c17bffd6836f01477",
-      "sources": [
-        {
-          "path": "src/server/automatic.ts",
-          "lines": [
-            309,
-            352
-          ],
-          "quote": "if (spent >= limit) return { pause:"
-        },
-        {
-          "path": "src/server/automatic.ts",
-          "lines": [
-            354,
-            400
-          ],
-          "quote": "const moved = last === null || last.head !== head || last.branch !== branch;"
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/server/sync.test.ts",
-          "name": "UI-09: automatic sync is off until it is turned on with the digest of what was shown, and says exactly what it would send"
-        },
-        {
-          "path": "test/server/sync.test.ts",
-          "name": "gate 2 step 5: with automatic sync on, committing the patch gives an automatic run in activity and the dispute in the inbox, and resolving it through the API clears it"
-        },
-        {
-          "path": "test/server/sync.test.ts",
-          "name": "UI-09: with the daily limit reached the run is recorded as paused with the reason and sends nothing; a new day or a higher limit lets it run"
-        },
-        {
-          "path": "test/server/sync.test.ts",
-          "name": "UI-09: paused, it looks at nothing; resumed, it takes up what was committed meanwhile; turned off, it forgets"
-        }
-      ],
-      "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:31:34.170Z",
+      "digest": "sha256:9a3a17dd463d0ead9fde30ca7a9e00f93eb74d703dc2befd474fd74b82f05e3c",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T17:59:09.317Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "UI-09",
+        "text": "Offer opt-in automatic sync while the workspace is running. Poll HEAD, run sync when it moves and record the run as automatic. Respect a daily spend limit and a pause control. Never commit.",
+        "sources": [
+          {
+            "path": "src/server/automatic.ts",
+            "lines": [
+              309,
+              352
+            ],
+            "quote": "if (spent >= limit) return { pause:"
+          },
+          {
+            "path": "src/server/automatic.ts",
+            "lines": [
+              354,
+              400
+            ],
+            "quote": "const moved = last === null || last.head !== head || last.branch !== branch;"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/server/sync.test.ts",
+            "name": "UI-09: automatic sync is off until it is turned on with the digest of what was shown, and says exactly what it would send"
+          },
+          {
+            "path": "test/server/sync.test.ts",
+            "name": "gate 2 step 5: with automatic sync on, committing the patch gives an automatic run in activity and the dispute in the inbox, and resolving it through the API clears it"
+          },
+          {
+            "path": "test/server/sync.test.ts",
+            "name": "UI-09: with the daily limit reached the run is recorded as paused with the reason and sends nothing; a new day or a higher limit lets it run"
+          },
+          {
+            "path": "test/server/sync.test.ts",
+            "name": "UI-09: paused, it looks at nothing; resumed, it takes up what was committed meanwhile; turned off, it forgets"
+          }
+        ],
+        "time": "2026-12-29T17:59:09.317Z"
       }
     },
     "UI-10": {

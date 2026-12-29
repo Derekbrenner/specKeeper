@@ -55,6 +55,7 @@ The names an agent sees. Each takes an optional `project`, except `list_projects
 | `list_projects` | reads | Every tracked project with its state and totals, and which is the default |
 | `add_requirement` | writes | One confirmed, unimplemented rule with its examples (keeper.requirements#REQ-05) |
 | `tag_requirements` | writes | Sets or removes tags (keeper.requirements#REQ-10) |
+| `list_plans` | reads | The plans in plans/ with status, date and how many of their rules are implemented, or one plan's slices with the status of each rule (keeper.workflow#VIEW-05) |
 | `mark_implemented` | writes | Cites code and tests for a confirmed rule (keeper.requirements#REQ-02) |
 | `document_project` | reads | The playbook and what the project has already (keeper.authoring#GUIDE-02) |
 | `list_documents` | reads | Every document with its kind, paths, links, sections and rule counts |

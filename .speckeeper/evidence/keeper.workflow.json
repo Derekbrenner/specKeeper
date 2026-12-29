@@ -1,0 +1,640 @@
+{
+  "schema": 1,
+  "document": "keeper.workflow",
+  "rules": {
+    "BUILD-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:9036661a634ba1de4713c40f76f80520b54e38886ea4c5a19b061cf8fcc988b9",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            26,
+            26
+          ],
+          "quote": "Do it now, not at the end."
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.275Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:94634394867883249eccf9503d10bacd3a5b32333b23addcf9b33fabb58567b1",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            35,
+            35
+          ],
+          "quote": "All of them work on the same branch in the same checkout, without worktrees."
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.403Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:6afb3a5b6bd0c25f2ce3b255591ef5554781e9261bc5b6c1cb25c4d12755a550",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            54,
+            54
+          ],
+          "quote": "compare the rule and its example with the cited code and with what the test asserts"
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.532Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:7d03e64927c42f9cad0842e34ae2778c1a642e946adf73a1d831656a81abd708",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            64,
+            64
+          ],
+          "quote": "Once they agree, change the spec before the code"
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.662Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:fed6b417ff91473daf6b8ca8906ca443765ac5712ac1d5b2cbed74c440584e00",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            57,
+            57
+          ],
+          "quote": "If it still does what the rule says, cite it again."
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.794Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:29ec702ebf4a72608e05269b0f65e2c1262406ec32eae8e46102775db1e37325",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            69,
+            69
+          ],
+          "quote": "none of the plan's rules is unimplemented, and none is newly stale"
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.929Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DRAFT-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:7f0dd6025a1aa45aec6f0ff219f209a3c96c8183f3f52d9ab089e4d2fae28a58",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-plan/SKILL.md",
+          "lines": [
+            41,
+            41
+          ],
+          "quote": "Never record a guess as a rule."
+        },
+        {
+          "path": ".claude/skills/spec-plan/SKILL.md",
+          "lines": [
+            91,
+            91
+          ],
+          "quote": "Do not start building until they approve."
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:30.880Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DRAFT-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:fbb9f88387b2565503e3aaf9e7ae68e67097459d37eb583658fb0afe082bd15c",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-plan/SKILL.md",
+          "lines": [
+            57,
+            57
+          ],
+          "quote": "at the project root, never in the spec folder"
+        },
+        {
+          "path": "src/project/config.ts",
+          "lines": [
+            18,
+            18
+          ],
+          "quote": "\"plans/**\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/glob.test.ts",
+          "name": "DRAFT-02: plans are not read as source unless a project says otherwise"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.013Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DRAFT-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:ab52c1fb1cc91c27e8a0737e7ebbf5c7d50f2eae20ca8948465e4825bf84974f",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-plan/SKILL.md",
+          "lines": [
+            83,
+            83
+          ],
+          "quote": "Name rules by address. Do not copy their text or note their status"
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:31.144Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "SKILL-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:3c7c43d3ec581448605d7a8554d361b6b38e6e509e095bff79c97ed6aaf13237",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-plan/SKILL.md",
+          "lines": [
+            93,
+            93
+          ],
+          "quote": "here or in a new session given the plan's path"
+        },
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            14,
+            14
+          ],
+          "quote": "If there is none, or it is not approved, use the `spec-plan` skill first."
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:29:30.738Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "SKILL-02": {
+      "origin": "hand",
+      "commit": "cef1cad448342ee07f400900886c8bc8e7d1a3ec",
+      "time": "2026-12-29T18:22:14.029Z",
+      "model": null,
+      "digest": "sha256:f6b94ae80b445444dbec6c964848dc814fa6bddf02c1d9ccf08836b123713155",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:22:14.029Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      }
+    },
+    "VIEW-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:23:20.277Z",
+      "model": null,
+      "digest": "sha256:699ba968ed6b093cab837cc608ab023d91328a29eadf9cf8283fcae06ce70f31",
+      "sources": [
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            190,
+            196
+          ],
+          "quote": "const plans = found.plans.sort((a, b) => (key(a) < key(b) ? 1 : -1))"
+        },
+        {
+          "path": "src/web/src/plans/Plans.tsx",
+          "lines": [
+            103,
+            117
+          ],
+          "quote": "<Progress progress={plan.progress} />"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/plans.test.ts",
+          "name": "the plans are listed newest first with title, date, status and progress, and a project without any gives an empty list"
+        },
+        {
+          "path": "test/plans.test.ts",
+          "name": "plans are listed newest first, a file that is no plan with them, and nothing outside the folder is read"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:23:20.277Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a UI for plans"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:32:07.601Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "VIEW-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:23:20.277Z",
+      "model": null,
+      "digest": "sha256:5427d6535d2b47a5b6f88880db5094422f0674f45f6396cef000796673535cf7",
+      "sources": [
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            157,
+            174
+          ],
+          "quote": "rules: addresses.map(find)"
+        },
+        {
+          "path": "src/web/src/plans/Plans.tsx",
+          "lines": [
+            138,
+            143
+          ],
+          "quote": "<a href={formatRoute(targetRoute(false, r.link.docKey, r.link.ruleKey))}"
+        },
+        {
+          "path": "src/web/src/plans/Plans.tsx",
+          "lines": [
+            208,
+            208
+          ],
+          "quote": "<RichBody rich={plan.rich} className=\"mt-4 text-[15px]\" />"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/plans.test.ts",
+          "name": "one plan has its slices with the rules' wording, status and page, and its text as nodes, never as HTML"
+        },
+        {
+          "path": "test/plans.test.ts",
+          "name": "a plan is read as the template has it: title, status, dates, slices in order with their rules and other lines"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:23:20.277Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a UI for plans"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:32:19.375Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "VIEW-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:23:20.277Z",
+      "model": null,
+      "digest": "sha256:df90c3194ada67e21deca312b7313e349afe5bab7f61fa229bb88b6fa10479c6",
+      "sources": [
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            148,
+            155
+          ],
+          "quote": "const implemented = having(\"implemented\", \"verified\");"
+        },
+        {
+          "path": "src/server/workspace.ts",
+          "lines": [
+            70,
+            70
+          ],
+          "quote": "await walk(PLANS_DIR, \".md\", false);"
+        },
+        {
+          "path": "src/web/src/plans/Plans.tsx",
+          "lines": [
+            83,
+            83
+          ],
+          "quote": "useResource(scoped(API.plans), PlanListResponseSchema, revision)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/plans.test.ts",
+          "name": "progress is worked out from the rules each time: distinct rules, stale apart, and the plan's file unchanged"
+        },
+        {
+          "path": "test/server/plans.test.ts",
+          "name": "an open page hears of a change to a plan and of a rule marked implemented, and then reads the new progress"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:23:20.277Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a UI for plans"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:32:19.515Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "VIEW-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:23:20.277Z",
+      "model": null,
+      "digest": "sha256:aaa310bf65121b53d485c87d6e67e9d2f4468ea77dbe3feec27b54f34fe82e02",
+      "sources": [
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            137,
+            143
+          ],
+          "quote": "state: \"superseded\", text: old.text, supersededBy: by, problem: `${address} was replaced by ${by}.`"
+        },
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            116,
+            122
+          ],
+          "quote": "slices: [], problems: [problem]"
+        },
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            170,
+            172
+          ],
+          "quote": "problems: [...parsed.problems, ...new Set(rules.flatMap((r) => (r.problem === null ? [] : [r.problem])))]"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/plans.test.ts",
+          "name": "a rule that is no longer in force says so: replaced and by which, retired, or not known"
+        },
+        {
+          "path": "test/plans.test.ts",
+          "name": "what is not as a plan has it is a problem in words, and the rest is still read"
+        },
+        {
+          "path": "test/server/plans.test.ts",
+          "name": "a plan whose rule was replaced links to both, and a file that is no plan is shown with what is wrong"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:23:20.277Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a UI for plans"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:32:19.658Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "VIEW-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:23:20.277Z",
+      "model": null,
+      "digest": "sha256:a0f696d427d4990d9e0425ec2351527e55e13788b2140199501242d14361c289",
+      "sources": [
+        {
+          "path": "src/cli/plans.ts",
+          "lines": [
+            47,
+            47
+          ],
+          "quote": "const list = await loadPlans(project);"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            390,
+            390
+          ],
+          "quote": "const { plans, notes } = await loadPlans(found);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/plans.test.ts",
+          "name": "the command and the agent tool give the same plans and progress, and change no file"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T18:23:20.277Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a UI for plans"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:37:00.252Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

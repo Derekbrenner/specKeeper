@@ -93,6 +93,10 @@ export const API = {
   markUncited: "/api/requirements/mark",
   /** POST {targets, set?, remove?, inherit?}: `speckeeper tag`. */
   tagRequirements: "/api/requirements/tag",
+  /** GET: the plans in plans/, newest first, each with how many of its rules are implemented. `speckeeper plans --json` prints the same. */
+  plans: "/api/plans",
+  /** GET ?name=: one of them in full: its slices with their rules as the specification has them now, and its text. */
+  planDetail: "/api/plan-detail",
   /** GET ?q=&limit=: the project's files that may be cited, by name. Opens no file. */
   files: "/api/files",
   /** GET ?path=: the lines of one file that may be cited, as it is in the working tree. */

@@ -14,10 +14,10 @@ paths:
 Keep a project's specification true to its code. The model does the writing. The developer decides only what the model cannot. A future engineer or agent can tell, for every rule, whether it records observed behavior or a human decision.
 
 ## Requirements
-- [LOCAL-01] Support one developer through a local browser workspace and a CLI over the same files. The workspace is the main place to see activity and review. The core flows need no database, hook or network access beyond the configured model provider.
+- [LOCAL-01] Support one developer through a local browser workspace and a CLI over the same files. The workspace is the main place to see activity and review. The core flows need no database, hook or network access beyond the configured model provider. Upkeep, which is opt-in, also reaches the project's Git remote.
 - [ENTRY-01] Offer three independent starting points. Document an existing codebase. Write a new spec by hand or with any agent. Keep specs current from commits.
 - [GIT-01] Treat commits as the primary evidence of change. Treat session transcripts as optional supporting evidence attached to commits. A session alone never adds a rule.
-- [FLOW-01] Never block the developer. Install no hooks, require no approvals and make no commits. Write changes to the working tree for review with ordinary Git tools. Ask for attention only for disputes and a short confirmation list.
+- [FLOW-01] Never block the developer. Install no hooks and require no approvals. Make no commits and write changes to the working tree for review with ordinary Git tools, except in upkeep: once a person has turned it on, it commits and pushes spec updates to the branch it follows. Ask for attention only for disputes and a short confirmation list.
 - [REVIEW-01] Let the developer choose how much to review. In exceptions mode, the default, only disputes and a short confirmation list ask for attention. In full review mode every observed rule waits in the inbox, and a fully reviewed spec has none left.
 - [SEE-01] Record every run and show what it read, what it changed and what it cost. No change to a spec file is ever unattributed.
 - [READ-01] Serve specs to coding agents. Given paths or a query, return the applicable rules with their labels.
@@ -50,6 +50,10 @@ Exclude remote collaboration, prompt orchestration, a login-time background serv
 | keeper.git | How does the spec follow commits, and what is a dispute? | Yes |
 | keeper.review | What asks for attention, and what does every command report? | Yes |
 | keeper.requirements | What is left to build, who added each rule, how are rules tagged and copied? | Yes |
+| keeper.workflow | How does a request become agreed rules, a plan and finished code, and how is a plan followed? | Yes |
+| keeper.citations | How do citations stay true when code is refactored? | Yes |
+| keeper.upkeep | How does the spec follow the main branch without being asked? | Yes |
+| keeper.checks | How is a test noticed that no longer matches its rule? | Yes |
 | keeper.agents | What can a coding agent read and write, and what can it not? | Yes |
 | keeper.workspace | What does the developer see and do in the browser? | Yes |
 | keeper.apply | How are files changed safely? | Yes |

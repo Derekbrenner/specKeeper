@@ -93,40 +93,45 @@
     "FLOW-01": {
       "origin": "hand",
       "commit": "unknown",
-      "time": "2026-12-29T06:30:44.753Z",
+      "time": "2026-12-29T17:59:09.317Z",
       "model": null,
-      "digest": "sha256:c50f2ca3fed86b3a9361e20504e539b95e0360ea92cdef11c6dbdaa640ccdb7a",
-      "sources": [
-        {
-          "path": "src/write/apply.ts",
-          "lines": [
-            222,
-            252
-          ],
-          "quote": "if (replaceFile(project, plan.path, \"spec\", plan.base, plan.next, observe) === \"written\") {"
-        },
-        {
-          "path": "src/review/model.ts",
-          "lines": [
-            160,
-            180
-          ],
-          "quote": "slice(0, MAX_WORTH_CONFIRMING);"
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/document.test.ts",
-          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
-        }
-      ],
-      "implemented": {
-        "commit": null,
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:30:44.753Z",
-        "client": "claude-code 2.1.358",
-        "note": "The test asserts that HEAD does not move. No test asserts that no Git hook is installed."
+      "digest": "sha256:2f9f2cdd7bfa9d9d2c226f1ceaef1cf09a52cea038fb5c040be9ee5e625dbb4a",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "FLOW-01",
+        "text": "Never block the developer. Install no hooks, require no approvals and make no commits. Write changes to the working tree for review with ordinary Git tools. Ask for attention only for disputes and a short confirmation list.",
+        "sources": [
+          {
+            "path": "src/write/apply.ts",
+            "lines": [
+              222,
+              252
+            ],
+            "quote": "if (replaceFile(project, plan.path, \"spec\", plan.base, plan.next, observe) === \"written\") {"
+          },
+          {
+            "path": "src/review/model.ts",
+            "lines": [
+              160,
+              180
+            ],
+            "quote": "slice(0, MAX_WORTH_CONFIRMING);"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/document.test.ts",
+            "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+          }
+        ],
+        "time": "2026-12-29T17:59:09.317Z"
       }
     },
     "GIT-01": {
@@ -174,39 +179,45 @@
     "LOCAL-01": {
       "origin": "hand",
       "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T06:30:44.220Z",
+      "time": "2026-12-29T17:59:09.317Z",
       "model": null,
-      "digest": "sha256:12566f6ef71c1ef40188d1ac534815937fbf896108308a4533fc53eba68c33e9",
-      "sources": [
-        {
-          "path": "src/server/inbox.ts",
-          "lines": [
-            141,
-            149
-          ],
-          "quote": "const report = await confirmRules(project, targets, { yes: body.acceptNoUndo === true });"
-        },
-        {
-          "path": "src/cli/confirm.ts",
-          "lines": [
-            24,
-            41
-          ],
-          "quote": "const report = await confirmRules(await resolveProject(io.cwd), positionals.map((address) => ({ address })), options);"
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/server/inbox.test.ts",
-          "name": "UI-01, NEW-08: a confirm request for LASER-01 gives expected-confirmed.md byte for byte, as the CLI does"
-        }
-      ],
-      "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:30:44.220Z",
+      "digest": "sha256:dd5082821d71235e6881962caf384b2da0b0a0af3dad3dbfb9408b6ad6a8b96b",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T17:59:09.317Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "LOCAL-01",
+        "text": "Support one developer through a local browser workspace and a CLI over the same files. The workspace is the main place to see activity and review. The core flows need no database, hook or network access beyond the configured model provider.",
+        "sources": [
+          {
+            "path": "src/server/inbox.ts",
+            "lines": [
+              141,
+              149
+            ],
+            "quote": "const report = await confirmRules(project, targets, { yes: body.acceptNoUndo === true });"
+          },
+          {
+            "path": "src/cli/confirm.ts",
+            "lines": [
+              24,
+              41
+            ],
+            "quote": "const report = await confirmRules(await resolveProject(io.cwd), positionals.map((address) => ({ address })), options);"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/server/inbox.test.ts",
+            "name": "UI-01, NEW-08: a confirm request for LASER-01 gives expected-confirmed.md byte for byte, as the CLI does"
+          }
+        ],
+        "time": "2026-12-29T17:59:09.317Z"
       }
     },
     "READ-01": {

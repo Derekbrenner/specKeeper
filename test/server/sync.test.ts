@@ -471,7 +471,7 @@ test("UI-09: automatic sync is off until it is turned on with the digest of what
 
   assert.deepEqual([disclosure.provider, disclosure.configured, disclosure.blocked, disclosure.pendingCommits], ["replay", true, null, 0]);
   assert.equal(AutomaticSyncResponseSchema.parse((await t.get(API.automaticSync)).body).disclosure.pendingCommits, 1, "the commits it would start with are counted");
-  assert.deepEqual(disclosure.exclude, ["**/node_modules/**", "**/.env", "**/.env.*", "**/*.pem", "**/*.key"]);
+  assert.deepEqual(disclosure.exclude, ["**/node_modules/**", "plans/**", "**/.env", "**/.env.*", "**/*.pem", "**/*.key"]);
   assert.match(disclosure.account, /SPECKEEPER_REPLAY is set/);
   assert.match(disclosure.sends.join(" "), /diff of those files.*Committed content only.*Never: spec files/s);
 

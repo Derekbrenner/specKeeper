@@ -5,47 +5,53 @@
     "APP-01": {
       "origin": "hand",
       "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T06:22:50.962Z",
+      "time": "2026-12-29T17:59:09.317Z",
       "model": null,
-      "digest": "sha256:6de7ea8433bc509c6fd18e8646f8cb60d67148662ce65635c24065f2b112ffc6",
-      "sources": [
-        {
-          "path": "src/write/paths.ts",
-          "lines": [
-            36,
-            75
-          ],
-          "quote": "if (!path.startsWith(`${root}/`)) reject(`it is not under ${root}/`);"
-        },
-        {
-          "path": "src/write/paths.ts",
-          "lines": [
-            60,
-            75
-          ],
-          "quote": "if (stat.isSymbolicLink()) reject(\"it passes through a symbolic link\");"
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/write.test.ts",
-          "name": "APP-01: paths that escape, by name or by symbolic link, are rejected and nothing is written"
-        },
-        {
-          "path": "test/write.test.ts",
-          "name": "APP-01: a spec root or evidence folder that links out of the project is rejected"
-        },
-        {
-          "path": "test/document.test.ts",
-          "name": "a response that names a target outside the spec root, or one that exists, writes nothing"
-        }
-      ],
-      "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:22:50.962Z",
+      "digest": "sha256:9d8956c62a10310ebd677a6d52dc113e05a8bda12135ea6215c8a74e7872c18c",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T17:59:09.317Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "APP-01",
+        "text": "Write only under the spec root and `.speckeeper/`. Reject paths or symlinks that escape them. Never stage, commit or touch source code.",
+        "sources": [
+          {
+            "path": "src/write/paths.ts",
+            "lines": [
+              36,
+              75
+            ],
+            "quote": "if (!path.startsWith(`${root}/`)) reject(`it is not under ${root}/`);"
+          },
+          {
+            "path": "src/write/paths.ts",
+            "lines": [
+              60,
+              75
+            ],
+            "quote": "if (stat.isSymbolicLink()) reject(\"it passes through a symbolic link\");"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/write.test.ts",
+            "name": "APP-01: paths that escape, by name or by symbolic link, are rejected and nothing is written"
+          },
+          {
+            "path": "test/write.test.ts",
+            "name": "APP-01: a spec root or evidence folder that links out of the project is rejected"
+          },
+          {
+            "path": "test/document.test.ts",
+            "name": "a response that names a target outside the spec root, or one that exists, writes nothing"
+          }
+        ],
+        "time": "2026-12-29T17:59:09.317Z"
       }
     },
     "APP-02": {

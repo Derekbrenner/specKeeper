@@ -25,6 +25,7 @@ import type { AutomaticController } from "./automatic.ts";
 import { registerInbox } from "./inbox.ts";
 import { ProjectHost, registerProjects, systemFolderDialog, writeEvent } from "./projects.ts";
 import type { ChooseFolder } from "./projects.ts";
+import { registerPlans } from "./plans.ts";
 import { registerRequirements, systemFileDialog } from "./requirements.ts";
 import type { ChooseFile } from "./requirements.ts";
 import { registerRuns } from "./runs.ts";
@@ -315,6 +316,10 @@ export function buildApp(options: AppOptions): FastifyInstance {
   // --- Requirements ----------------------------------------------------------
 
   registerRequirements(app, host, { chooseFile: options.chooseFile === undefined ? systemFileDialog() : options.chooseFile });
+
+  // --- Plans ---------------------------------------------------------------
+
+  registerPlans(app, host);
 
   // --- Mutations -----------------------------------------------------------
 
