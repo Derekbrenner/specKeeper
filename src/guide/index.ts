@@ -8,11 +8,26 @@
  * - the prompt of the headless job, `speckeeper describe`.
  *
  * The MCP `instructions` are the short form: they say when to fetch it.
+ *
+ * The planning and building skills are served the same way (SKILL-02), by the
+ * tool `get_workflow` and `speckeeper guide plan` or `build`. Their one source
+ * is `.claude/skills/`, where Claude Code finds them in this repository and
+ * where `src/connect` links to.
  */
 import { readFileSync } from "node:fs";
 
+const read = (path: string): string => readFileSync(new URL(path, import.meta.url), "utf8").replace(/\r\n?/g, "\n").replace(/\s*$/, "\n");
+
 /** The whole playbook, as Markdown, ending in one newline. */
-export const PLAYBOOK: string = readFileSync(new URL("./playbook.md", import.meta.url), "utf8").replace(/\r\n?/g, "\n").replace(/\s*$/, "\n");
+export const PLAYBOOK: string = read("./playbook.md");
+
+export const WORKFLOWS = ["plan", "build"] as const;
+export type Workflow = (typeof WORKFLOWS)[number];
+/** The tool that returns a skill. */
+export const WORKFLOW_TOOL = "get_workflow";
+
+/** The skill for planning or building, front matter included, so that saved as SKILL.md it is that skill. Read when asked for: most sessions need neither. */
+export const workflowText = (workflow: Workflow): string => read(`../../.claude/skills/spec-${workflow}/SKILL.md`);
 
 /** The tool and the prompt that return the playbook. One name, so that either leads to the other. */
 export const PLAYBOOK_TOOL = "document_project";
@@ -22,6 +37,10 @@ export const PLAYBOOK_POINTER =
   `When asked to document, describe or specify a project or application with SpecKeeper, or to restructure its specification, call ${PLAYBOOK_TOOL} first and follow the playbook it returns: ` +
   "which documents to write (product, one per feature area, architecture, implementation, decisions), at what level, and with which tools. " +
   "Spec documents are Markdown: write prose and reword rules with your ordinary file edits if you like, use these tools for rules with citations, moves, decisions, queries and checks, and call adopt_edits after editing files. Never edit .speckeeper/ yourself.";
+
+/** The same for planning and building. */
+export const WORKFLOW_POINTER =
+  `When asked to plan a change to such a project, or to build a plan from plans/, use the skill spec-plan or spec-build; when your session does not have it, call ${WORKFLOW_TOOL} and follow the text it returns.`;
 
 /** What the user's turn says when the playbook is the whole task: the MCP prompt and the headless job. */
 export function playbookTask(more = ""): string {

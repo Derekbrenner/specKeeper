@@ -79,7 +79,15 @@
             54,
             54
           ],
-          "quote": "compare the rule and its example with the cited code and with what the test asserts"
+          "quote": "compare every clause of the rule and its example with the cited code and with what the test asserts"
+        },
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            55,
+            56
+          ],
+          "quote": "Run the slice's tests yourself."
         }
       ],
       "tests": [],
@@ -94,7 +102,7 @@
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T18:29:31.532Z",
+        "time": "2026-12-29T19:40:14.513Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -353,18 +361,55 @@
     },
     "SKILL-02": {
       "origin": "hand",
-      "commit": "cef1cad448342ee07f400900886c8bc8e7d1a3ec",
+      "commit": "unknown",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:f6b94ae80b445444dbec6c964848dc814fa6bddf02c1d9ccf08836b123713155",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/guide/index.ts",
+          "lines": [
+            30,
+            30
+          ],
+          "quote": "export const workflowText = (workflow: Workflow): string => read(`../../.claude/skills/spec-${workflow}/SKILL.md`);"
+        },
+        {
+          "path": "src/cli/guide.ts",
+          "lines": [
+            18,
+            19
+          ],
+          "quote": "const text = workflowText(workflow);"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            601,
+            601
+          ],
+          "quote": "text: workflowText(workflow)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "SKILL-02: an agent and the command line get the planning and building skills word for word, in a project that has no skill files"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T18:22:14.029Z",
         "client": "claude-code 2.1.358",
         "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:38:33.946Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "VIEW-01": {

@@ -50,7 +50,7 @@ Call `list_requirements` for the feature, then once more without the tag filter:
 - **changed**: `was` holds the old wording and the code that implements it, which is what to change.
 - **to_remove**: a removed rule whose code is still there.
 
-An old rule that shows as unimplemented may be built and never cited. Check the code before you plan to build it.
+An old rule that shows as unimplemented may be built and never cited, or built except for one clause. Compare each clause with the code before you put it in a slice. A rule that waits for a decision of the user goes under "Rules left out" with that question: in a slice it would keep the plan open.
 
 ## 4. Write the plan
 
@@ -90,4 +90,4 @@ Two or three sentences.
 
 Show the user the slices, the risks and any open question, with the plan's path. Do not start building until they approve. If they already told you to go on and build, that is the approval.
 
-Then set `Status: approved` and continue with the `spec-build` skill, here or in a new session given the plan's path.
+Then set `Status: approved` and continue with the `spec-build` skill, here or in a new session given the plan's path. Where there are no skills, the tool `get_workflow` returns its text.

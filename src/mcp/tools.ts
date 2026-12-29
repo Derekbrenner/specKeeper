@@ -22,7 +22,7 @@ import { PLANS_DIR, loadPlan, loadPlans } from "../plans/index.ts";
 import type { PlanSummary } from "../plans/index.ts";
 import { knownProjects, projectOverviews, realPath } from "../projects/index.ts";
 import type { KnownProject, Launch } from "../projects/index.ts";
-import { PLAYBOOK_TOOL } from "../guide/index.ts";
+import { PLAYBOOK_TOOL, WORKFLOWS, WORKFLOW_TOOL, workflowText } from "../guide/index.ts";
 import { basename } from "node:path";
 import {
   MAX_EXAMPLES,
@@ -566,7 +566,7 @@ function inProject(tool: ProjectTool): Tool {
     description: tool.description + (tool.annotations.readOnlyHint ? WHICH_READ : WHICH_WRITE),
     input: tool.input.safeExtend({ project: PROJECT }),
     call: async ({ project: given, ...input }: { readonly project?: string }, context) => {
-      const selected = tool.name === PLAYBOOK_TOOL && given === undefined ? (startingPoint(context.launch) ?? selectProject(given, context.launch)) : selectProject(given, context.launch);
+      const selected = (tool.name === PLAYBOOK_TOOL || tool.name === WORKFLOW_TOOL) && given === undefined ? (startingPoint(context.launch) ?? selectProject(given, context.launch)) : selectProject(given, context.launch);
       try {
         return { ...(await tool.call(input as never, { ...context, selected })), in_project: named(selected) };
       } catch (e) {
@@ -584,6 +584,22 @@ const ProjectsInput = z.strictObject({
   limit: z.int().min(1).max(50).optional().describe("How many projects to return at most. Default 20."),
   cursor: z.string().max(20).regex(/^\d+$/).optional().describe("The next_cursor of the previous page, to get the one after it."),
 });
+
+const WorkflowInput = z.strictObject({
+  workflow: z.enum(WORKFLOWS).describe("plan: from a request to agreed rules and a written plan. build: from an approved plan to code, tests and a spec that is still true."),
+});
+
+/** The same text for every project, set up or not. */
+const GET_WORKFLOW: ProjectTool = {
+  name: WORKFLOW_TOOL,
+  title: "How to plan or build a change",
+  description:
+    "Use it when asked to plan a change to a project that uses SpecKeeper, or to build a plan from its plans/ folder, and your session does not have the skill spec-plan or spec-build. " +
+    "Returns the text of that skill, the same `speckeeper guide plan` and `speckeeper guide build` print: which steps to take, which tool does each, how to give slices to subagents and what to check. Follow it as you would the skill. Read-only.",
+  input: WorkflowInput,
+  annotations: READ,
+  call: async ({ workflow }: z.infer<typeof WorkflowInput>) => ({ workflow, skill: `spec-${workflow}`, text: workflowText(workflow) }),
+};
 
 const LIST_PROJECTS: Tool = {
   name: "list_projects",
@@ -624,7 +640,7 @@ const LIST_PROJECTS: Tool = {
 };
 
 /** The playbook's tool first: it is what an agent asked to document a project should see first. */
-export const TOOLS: readonly Tool[] = [...AUTHORING_TOOLS.slice(0, 1).map(inProject), ...PROJECT_TOOLS.map(inProject), ...AUTHORING_TOOLS.slice(1).map(inProject), LIST_PROJECTS];
+export const TOOLS: readonly Tool[] = [...AUTHORING_TOOLS.slice(0, 1).map(inProject), ...PROJECT_TOOLS.map(inProject), ...AUTHORING_TOOLS.slice(1).map(inProject), inProject(GET_WORKFLOW), LIST_PROJECTS];
 
 /** A tool error out of whatever a tool threw. A held lock is one the agent can wait out. */
 export function asToolError(e: unknown): ToolError {

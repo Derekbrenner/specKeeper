@@ -21,7 +21,7 @@
  * - No tool calls a model (PRV-02) or executes anything it is given (PRV-03).
  */
 import { z } from "zod";
-import { PLAYBOOK_POINTER, PLAYBOOK_TOOL, playbookTask } from "../guide/index.ts";
+import { PLAYBOOK_POINTER, PLAYBOOK_TOOL, WORKFLOW_POINTER, playbookTask } from "../guide/index.ts";
 import { INVALID_PARAMS, METHOD_NOT_FOUND, McpEndpoint, ProtocolError, serveStdio } from "./protocol.ts";
 import type { Json, JsonObject, RequestContext, StdioStreams } from "./protocol.ts";
 import { knownProjects } from "../projects/index.ts";
@@ -37,7 +37,7 @@ export const SERVER_NAME = "speckeeper";
 export const SERVER_VERSION = "0.7.0";
 
 export const INSTRUCTIONS =
-  `${PLAYBOOK_POINTER} ` +
+  `${PLAYBOOK_POINTER} ${WORKFLOW_POINTER} ` +
   "SpecKeeper keeps the specification of each of the user's projects: rules with examples, each labeled confirmed (a person's decision), observed (what the code did) or disputed, and each with an implementation status. " +
   "Call list_requirements to see what is not implemented yet, and get_context before changing code to read the rules that cover it. " +
   "Call add_requirement only for a requirement the user asked for or agreed to, and mark_implemented once the code (and ideally a test) is written. " +

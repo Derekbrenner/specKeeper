@@ -7,13 +7,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { appendFileSync, existsSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterEach, test } from "node:test";
 import { main } from "../src/cli/main.ts";
 import { resolveProject } from "../src/cli/project.ts";
-import { PLAYBOOK, PLAYBOOK_POINTER, PLAYBOOK_TOOL, playbookTask } from "../src/guide/index.ts";
+import { PLAYBOOK, PLAYBOOK_POINTER, PLAYBOOK_TOOL, WORKFLOWS, WORKFLOW_TOOL, playbookTask } from "../src/guide/index.ts";
 import { describePrompt } from "../src/describe/index.ts";
 import { listRuns } from "../src/runs/index.ts";
 import { PROJECT_ROOT } from "./helpers.ts";
@@ -423,4 +423,27 @@ test("an agent edits spec files with its own file tools, then adopt_edits reconc
   assert.deepEqual([(await ok(client, "adopt_edits")).clean, (await ok(client, "check_spec")).counts.errors], [true, 0]);
   const { runs } = await listRuns(await resolveProject(dir), { limit: 50 });
   assert.equal(runs.filter((r) => r.command === "mcp.adopt_edits").length, 1, "one run for the whole reconciliation, none when there was nothing to do");
+});
+
+test("SKILL-02: an agent and the command line get the planning and building skills word for word, in a project that has no skill files", async () => {
+  // Not even set up: nothing about the text depends on the project.
+  const dir = repository({ "a.js": "export const a = 1;\n" });
+  const client = await connect(dir);
+  assert.match(client.init.instructions, /spec-plan or spec-build; when your session does not have it, call get_workflow/);
+  const print = async (...args: string[]): Promise<{ code: number; out: string }> => {
+    let out = "";
+    const code = await main(["guide", ...args], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} });
+    return { code, out };
+  };
+  for (const workflow of WORKFLOWS) {
+    const skill = readFileSync(new URL(`../.claude/skills/spec-${workflow}/SKILL.md`, import.meta.url), "utf8");
+    assert.match(skill, new RegExp(`^---\\nname: spec-${workflow}\\n`));
+    const told = await ok(client, WORKFLOW_TOOL, { workflow });
+    assert.deepEqual([told.text, told.skill], [skill, `spec-${workflow}`]);
+    assert.deepEqual(await print(workflow), { code: 0, out: skill });
+    assert.equal(JSON.parse((await print(workflow, "--json")).out).text, skill);
+  }
+  assert.equal((await client.call(WORKFLOW_TOOL, { workflow: "deploy" })).isError, true);
+  assert.notEqual((await print("deploy")).code, 0);
+  assert.deepEqual(readdirSync(dir).sort(), [".git", "a.js"]);
 });

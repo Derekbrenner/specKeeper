@@ -52,6 +52,7 @@ The names an agent sees. Each takes an optional `project`, except `list_projects
 | `summarize_requirements` | reads | Counts per value of a tag, by status and label |
 | `get_requirement` | reads | One rule with its evidence |
 | `get_context` | reads | The rules covering paths or matching a text, as `speckeeper context` prints them |
+| `get_workflow` | reads | The text of the planning or the building skill, for a session that does not have it (keeper.workflow#SKILL-02) |
 | `list_projects` | reads | Every tracked project with its state and totals, and which is the default |
 | `add_requirement` | writes | One confirmed, unimplemented rule with its examples (keeper.requirements#REQ-05) |
 | `tag_requirements` | writes | Sets or removes tags (keeper.requirements#REQ-10) |
