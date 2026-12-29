@@ -49,6 +49,10 @@ export const API = {
   reject: "/api/inbox/reject",
   /** POST {address, expectText, resolution}: settle a dispute as a regression, as intended, or dismiss it (`speckeeper resolve`). */
   resolve: "/api/inbox/resolve",
+  /** POST {address, path, name, reason, expect}: dismiss a finding about a test (`speckeeper recheck <address> --dismiss`). */
+  dismissTestCheck: "/api/inbox/dismiss-test",
+  /** GET ?address=: how each test a rule cites compares with it: still checks it, needs a recheck, was never checked. Asks no model and runs no test. */
+  testChecks: "/api/test-checks",
   /** POST {mode}: set the review mode in project.toml. */
   reviewMode: "/api/review-mode",
   /** GET ?limit=&before=&command=&outcome=a,b&trigger=&document=&rule=: runs, newest first. */

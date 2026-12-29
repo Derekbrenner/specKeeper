@@ -8,6 +8,7 @@ import {
   mayRewrite,
   parseEvidence,
   repairEvidence,
+  supplant,
   ruleProvenance,
   serializeEvidence,
 } from "../src/evidence/index.ts";
@@ -131,4 +132,23 @@ test("repair follows the Markdown, keeps a hand edit protected and is settled af
   assert.equal(fixed.rules["HAND-01"], undefined);
   assert.equal(mayRewrite(findRule(DOC, "OWN-01")!, fixed.rules["OWN-01"]), false);
   assert.deepEqual(repairEvidence(DOC, fixed, context).repairs, []);
+});
+
+test("CHECK-01: comparisons are optional, have one serialization, and stay when a rule is reworded", () => {
+  const plain = serializeEvidence(file({ "A-01": entry("A.") }));
+  assert.equal(plain.includes("checks"), false);
+  const check: NonNullable<RuleEvidence["checks"]>[number] = {
+    path: "src/a.test.ts", name: "a", rule: digestText("A."), examples: digestText("[]"), test: digestText("t"), day: "2026-01-02", model: "test-model",
+    result: "no-longer", reason: "It expects 12.", quotes: [{ lines: [3, 3], quote: "equal(12)" }], agreed: digestText("s"), dismissed: { reason: "noise", day: "2026-01-03" },
+  };
+  const reversed = Object.fromEntries(Object.entries({ ...check, quotes: [{ quote: "equal(12)", lines: [3, 3] }] }).reverse()) as typeof check;
+  const one = serializeEvidence(file({ "A-01": entry("A.", { checks: [check] }) }));
+  assert.equal(serializeEvidence(file({ "A-01": entry("A.", { checks: [reversed] }) })), one);
+  assert.deepEqual(parseEvidence(one, "combat.weapons"), { ok: true, file: file({ "A-01": entry("A.", { checks: [check] }) }) });
+  // No other field, no path outside the project, and nothing but a day.
+  for (const bad of [{ ...check, passes: true }, { ...check, path: "/Users/x/a.test.ts" }, { ...check, day: "2026-01-02T03:04:05Z" }]) {
+    assert.equal(EvidenceFileSchema.safeParse(file({ "A-01": entry("A.", { checks: [bad] }) })).success, false);
+  }
+  const reworded = supplant(entry("A.", { checks: [check] }), { id: "A-01", text: "A.", time: context.time });
+  assert.deepEqual([reworded.tests, reworded.checks], [[], [check]]);
 });

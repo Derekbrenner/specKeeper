@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { recheckTests } from "../../src/checks/index.ts";
+import { resolveProject } from "../../src/cli/project.ts";
 import { digestText, serializeEvidence } from "../../src/evidence/index.ts";
+import { REPLAY_VARIABLE } from "../../src/model/index.ts";
 import { ReviewModelSchema } from "../../src/review/index.ts";
 import { listRuns } from "../../src/runs/index.ts";
 import { API, CSRF_HEADER } from "../../src/server/shared/api.ts";
 import {
   ApiErrorSchema,
   ConfirmResponseSchema,
+  DismissTestCheckResponseSchema,
   DocumentResponseSchema,
   EditResponseSchema,
   InboxResponseSchema,
@@ -16,6 +20,7 @@ import {
   RejectResponseSchema,
   ReviewModeResponseSchema,
   SessionSchema,
+  TestChecksResponseSchema,
 } from "../../src/server/shared/model.ts";
 import type { InboxResponse, Rule } from "../../src/server/shared/model.ts";
 import { specRevision } from "../../src/server/workspace.ts";
@@ -505,4 +510,68 @@ test("a project with no evidence and no settings still has an inbox", async () =
   const t = testApp(folder({ "specs/a.md": spec({ body: "## Requirements\n- [A-01] {observed} One.\n- [A-02] Two.\n" }) }));
   const body = await inbox(t);
   assert.deepEqual(body.items.map((i) => [i.id, i.reason, i.rule?.evidence ?? null]), [["worth-confirming:combat.weapons#A-01", "No covering test is recorded.", null]]);
+});
+
+const TEST_FILE = "src/combat/weapons.test.ts";
+const LASER_TEST = "laser damages on the firing tick";
+
+/** The fixture with LASER-01's test compared, then changed and found to check the rule no longer. */
+async function withFinding(): Promise<{ dir: string; before: string }> {
+  const dir = documented();
+  commitAll(dir);
+  const project = await resolveProject(dir);
+  const recheck = async (verdict: string, quote: string): Promise<void> => {
+    const line = readText(dir, TEST_FILE).split("\n").findIndex((l) => l.includes(quote)) + 1;
+    const recording = join(folder({ "a.json": JSON.stringify({ answers: [{ pair: 1, verdict, evidence: [{ lines: [line, line], quote }], reason: "It expects 12 damage." }] }) }), "a.json");
+    const report = await recheckTests(project, { targets: [LASER], yes: true, env: { ...process.env, [REPLAY_VARIABLE]: recording } });
+    assert.equal(report.results[0]!.result, verdict, JSON.stringify(report));
+  };
+  const before = readText(dir, TEST_FILE);
+  const assertion = before.slice(before.indexOf(LASER_TEST)).split("\n").find((l) => l.includes("assert") || l.includes("expect"))!;
+  await recheck("still-checks", assertion.trim());
+  writeFileSync(join(dir, TEST_FILE), before.replace(assertion, `${assertion.replace(/\S.*/, "")}assert.equal(12, 12);`));
+  await recheck("no-longer", "assert.equal(12, 12);");
+  return { dir, before: assertion };
+}
+
+test("CHECK-04, CHECK-05: a test that no longer checks its rule waits in the inbox with the test before and now, beside the rule's own item", async () => {
+  const { dir, before } = await withFinding();
+  const t = testApp(dir);
+  const { items, review } = await inbox(t);
+  assert.deepEqual(items.map((i) => i.kind), ["test-check", "worth-confirming", "worth-confirming"]);
+  assert.deepEqual(review, JSON.parse((await run(dir, "status", "--json")).out));
+  const [item] = items;
+  assert.equal(item!.id, `test-check:${LASER}:${TEST_FILE}::${LASER_TEST}`);
+  const finding = item!.test!;
+  assert.deepEqual([finding.result, finding.reason, finding.wholeFile, finding.testUnchanged, finding.beforeMissing], ["no-longer", "It expects 12 damage.", false, false, null]);
+  assert.ok(finding.before!.lines.includes(before));
+  assert.match(finding.before!.commit!, /^[0-9a-f]{40}$/);
+  assert.equal(finding.now.lines.includes(before), false);
+  assert.equal(finding.now.lines[finding.quotedLines[0]! - finding.now.startLine]!.trim(), "assert.equal(12, 12);");
+  assert.equal(finding.phrase, "test no longer checks this rule (not run)");
+  const checks = TestChecksResponseSchema.parse((await t.get(`${API.testChecks}?address=${encodeURIComponent(LASER)}`)).body).checks;
+  assert.deepEqual(checks, item!.testChecks);
+  assert.deepEqual(checks.map((c) => c.state), ["no-longer"]);
+  assert.deepEqual((await inbox(t)).items.find((i) => i.address === HIT || i.address === AUTOCANNON)!.testChecks.every((c) => c.state === "never-checked"), true);
+
+  // Changing the test again takes it off the list without a decision.
+  writeFileSync(join(dir, TEST_FILE), readText(dir, TEST_FILE).replace("assert.equal(12, 12);", "assert.equal(11, 11);"));
+  assert.equal((await inbox(t)).items.some((i) => i.kind === "test-check"), false);
+});
+
+test("CHECK-04: a finding about a test is dismissed with a reason, and only the one the person saw", async () => {
+  const { dir } = await withFinding();
+  const t = testApp(dir);
+  const { path, name, digests } = (await inbox(t)).items[0]!.test!;
+  const body = { address: LASER, path, name, reason: "the amount is checked elsewhere", expect: digests };
+  assert.equal((await post(t, API.dismissTestCheck, body, { [CSRF_HEADER]: undefined })).status, 403);
+  assert.equal((await post(t, API.dismissTestCheck, { ...body, reason: "" })).status, 400);
+  const other = DismissTestCheckResponseSchema.parse((await post(t, API.dismissTestCheck, { ...body, expect: { ...digests, test: digestText("x") } })).body);
+  assert.deepEqual([other.dismissed, other.filesWritten], [false, []]);
+  const spec = readText(dir, SPEC);
+  const done = DismissTestCheckResponseSchema.parse((await post(t, API.dismissTestCheck, body)).body);
+  assert.deepEqual([done.ok, done.dismissed, done.filesWritten], [true, true, [EVIDENCE]]);
+  assert.equal(readText(dir, SPEC), spec);
+  assert.equal(evidenceOf(dir).rules["LASER-01"]!.checks![0]!.dismissed!.reason, "the amount is checked elsewhere");
+  assert.deepEqual((await inbox(t)).items.map((i) => i.kind), ["worth-confirming", "worth-confirming"]);
 });

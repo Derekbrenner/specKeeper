@@ -9,6 +9,7 @@ import { LabelChip } from "./Label.tsx";
 import { DisputeView, EvidenceView } from "./Evidence.tsx";
 import { Address, CopyButton, DiagnosticLine } from "./RuleCard.tsx";
 import { StatusChip, TagChips } from "./Status.tsx";
+import { useTestChecks } from "./TestChecks.tsx";
 
 function Panel({ title, children, hint }: { title: string; children: ReactNode; hint?: string }): ReactNode {
   return (
@@ -57,6 +58,7 @@ export interface RuleDetailProps {
  */
 export function RuleDetail({ docKey, docTitle, rule, combined, capabilities, copied, onCopy, onClose }: RuleDetailProps): ReactNode {
   const style = LABELS[rule.label];
+  const checks = useTestChecks(rule.section === "history" ? null : rule.address, rule.evidence);
   const link = `${window.location.origin}/${formatRoute(targetRoute(false, docKey, rule.key))}`;
   const lines = rule.endLine > rule.line ? `${rule.line}–${rule.endLine}` : String(rule.line);
   return (
@@ -124,7 +126,7 @@ export function RuleDetail({ docKey, docTitle, rule, combined, capabilities, cop
             {rule.evidence.confirmHint !== null && rule.label === "observed" ? (
               <p className="mb-3 text-[13px] leading-relaxed"><span className="font-semibold">Worth confirming.</span> {rule.evidence.confirmHint}</p>
             ) : null}
-            <EvidenceView evidence={rule.evidence} />
+            <EvidenceView evidence={rule.evidence} checks={checks} />
           </>
         ) : (
           <Empty>

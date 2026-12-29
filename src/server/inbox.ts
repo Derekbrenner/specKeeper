@@ -5,6 +5,8 @@
  * write. What is added here is what only a page needs.
  */
 import type { FastifyInstance } from "fastify";
+import { agreedBlock, dismissCheck, isWaiting, loadTestPairs, pairPhrase } from "../checks/index.ts";
+import type { TestBlock, TestPair } from "../checks/index.ts";
 import { fileStates, openRepository } from "../git/index.ts";
 import { ConfigError } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
@@ -13,12 +15,14 @@ import type { ReviewModel, ReviewRule } from "../review/index.ts";
 import { LockHeldError } from "../write/index.ts";
 import type { WriteSummary } from "../write/index.ts";
 import { HttpError, mutation, read, scoped } from "./app.ts";
-import { currentProject } from "./extras.ts";
+import { MAX_EXCERPT_LINES, MAX_EXCERPT_LINE_LENGTH, currentProject } from "./extras.ts";
 import { disputingRun, writingRun } from "./run-history.ts";
 import { API } from "./shared/api.ts";
 import {
   ConfirmRequestSchema,
   ConfirmResponseSchema,
+  DismissTestCheckRequestSchema,
+  DismissTestCheckResponseSchema,
   EditRequestSchema,
   EditResponseSchema,
   InboxResponseSchema,
@@ -28,8 +32,9 @@ import {
   ResolveResponseSchema,
   ReviewModeRequestSchema,
   ReviewModeResponseSchema,
+  TestChecksResponseSchema,
 } from "./shared/model.ts";
-import type { InboxItem, InboxKind, InboxResponse, Review, Undo } from "./shared/model.ts";
+import type { Document, InboxItem, InboxKind, InboxResponse, Review, TestCheck, TestExcerpt, TestFinding, TestChecksResponse, Undo } from "./shared/model.ts";
 import type { Snapshot } from "./snapshot.ts";
 import type { FastifyRequest } from "fastify";
 import type { ProjectHost } from "./projects.ts";
@@ -45,8 +50,10 @@ void _sameReview;
  * The items of the inbox in the order of REV-01: disputes, known regressions,
  * rules worth confirming, hand-edited rules, and in review mode `all` the
  * other observed rules. A rule on several lists is an item of the first.
+ * Findings about tests come after the regressions, one item for each.
  */
-export function inboxItems(review: ReviewModel, snapshot: Snapshot): InboxItem[] {
+export function inboxItems(review: ReviewModel, snapshot: Snapshot, pairs: readonly TestPair[] = [], findings: ReadonlyMap<TestPair, TestFinding> = new Map()): InboxItem[] {
+  const checksOf = (address: string): TestCheck[] => pairs.filter((p) => p.address === address).map(wireCheck);
   const lists: readonly [InboxKind, readonly ReviewRule[]][] = [
     ["dispute", review.disputes],
     ["regression", review.regressions],
@@ -57,7 +64,33 @@ export function inboxItems(review: ReviewModel, snapshot: Snapshot): InboxItem[]
   const candidates = new Map(review.worthConfirming.map((c) => [c.address, c]));
   const seen = new Set<string>();
   const items: InboxItem[] = [];
+  const blockedBy = (document: Document | undefined): string | null => (document && !document.writable ? `${document.path} has problems that make it read-only; \`speckeeper check\` names them` : null);
+  const addFindings = (): void => {
+    for (const [pair, test] of findings) {
+      const document = snapshot.byKey.get(pair.documentId);
+      items.push({
+        id: `test-check:${pair.address}:${pair.path}::${pair.name}`,
+        kind: "test-check",
+        address: pair.address,
+        documentId: pair.documentId,
+        docKey: document?.key ?? pair.documentId,
+        docTitle: document?.title ?? pair.documentId,
+        text: pair.text,
+        reason: null,
+        signals: [],
+        rule: document?.rules.find((x) => x.address === pair.address) ?? null,
+        runId: null,
+        rewrite: null,
+        // The rule itself is not decided on here. A finding is dismissed, or goes when the rule or the test changes.
+        actions: { confirm: false, edit: false, reject: false, resolve: false },
+        blocked: blockedBy(document),
+        test,
+        testChecks: checksOf(pair.address),
+      });
+    }
+  };
   for (const [kind, rules] of lists) {
+    if (kind === "worth-confirming") addFindings();
     for (const r of rules) {
       if (seen.has(r.address)) continue;
       seen.add(r.address);
@@ -65,7 +98,7 @@ export function inboxItems(review: ReviewModel, snapshot: Snapshot): InboxItem[]
       const document = snapshot.byKey.get(r.documentId);
       const rule = document?.rules.find((x) => x.address === r.address) ?? null;
       const decided = kind === "dispute" || kind === "regression";
-      const blocked = document && !document.writable ? `${document.path} has problems that make it read-only; \`speckeeper check\` names them` : null;
+      const blocked = blockedBy(document);
       const open = !decided && blocked === null;
       const candidate = candidates.get(r.address);
       items.push({
@@ -84,10 +117,50 @@ export function inboxItems(review: ReviewModel, snapshot: Snapshot): InboxItem[]
         rewrite: null,
         actions: { confirm: open, edit: open, reject: open, resolve: decided && blocked === null },
         blocked,
+        test: null,
+        testChecks: checksOf(r.address),
       });
     }
   }
   return items;
+}
+
+function wireCheck(pair: TestPair): TestCheck {
+  return { path: pair.path, name: pair.name, state: pair.state, phrase: pairPhrase(pair), checkedOn: pair.record?.day ?? null, wholeFile: pair.block?.wholeFile ?? false };
+}
+
+/** A test as the page shows it. Of one that stands in several places only the first is shown, and said to be shortened. */
+function excerpt(block: TestBlock, commit: string | null): TestExcerpt {
+  const [from, to] = block.ranges[0]!;
+  const all = block.text.split("\n").slice(0, to - from + 1);
+  const lines = all.slice(0, MAX_EXCERPT_LINES).map((l) => l.slice(0, MAX_EXCERPT_LINE_LENGTH));
+  return { startLine: from, lines, commit, truncated: block.ranges.length > 1 || all.length > MAX_EXCERPT_LINES || all.some((l) => l.length > MAX_EXCERPT_LINE_LENGTH) };
+}
+
+/** The findings that wait for a person, each with the test when it last checked the rule, from Git, and as it is now (CHECK-04). */
+async function waitingFindings(project: Project, pairs: readonly TestPair[]): Promise<Map<TestPair, TestFinding>> {
+  const found = new Map<TestPair, TestFinding>();
+  for (const pair of pairs.filter(isWaiting)) {
+    const record = pair.record!;
+    const before = await agreedBlock(project, pair);
+    found.set(pair, {
+      path: pair.path,
+      name: pair.name,
+      result: record.result === "no-longer" ? "no-longer" : "cannot-tell",
+      phrase: pairPhrase(pair),
+      reason: record.reason ?? "",
+      day: record.day,
+      model: record.model,
+      quotedLines: [...new Set((record.quotes ?? []).flatMap((q) => Array.from({ length: q.lines[1] - q.lines[0] + 1 }, (_, i) => q.lines[0] + i)))],
+      wholeFile: pair.block!.wholeFile,
+      before: before === null ? null : excerpt(before.block, before.commit),
+      beforeMissing: before !== null ? null : record.agreed === undefined ? "first-comparison" : "not-in-git",
+      testUnchanged: record.agreed === record.test,
+      now: excerpt(pair.block!, null),
+      digests: { rule: record.rule, examples: record.examples, test: record.test },
+    });
+  }
+  return found;
 }
 
 /** Which of the files an action wrote Git can bring back. */
@@ -129,13 +202,24 @@ export function registerInbox(app: FastifyInstance, host: ProjectHost): void {
     const snapshot = await workspace.snapshot();
     if (!snapshot.review) throw new HttpError(409, "failed", snapshot.problem ?? "the review lists could not be read");
     const project = await currentProject(workspace.location).catch(() => null);
+    // Without valid settings the exclusions are unknown, so no test is read (PRV-01).
+    const pairs = project === null ? [] : await loadTestPairs(project);
+    const findings = project === null ? new Map<TestPair, TestFinding>() : await waitingFindings(project, pairs);
     return {
       revision: snapshot.revision,
       review: snapshot.review,
-      items: inboxItems(snapshot.review, snapshot),
+      items: inboxItems(snapshot.review, snapshot, pairs, findings),
       git: (await openRepository(workspace.location.projectRoot)) !== null,
       configured: project?.configured ?? false,
     };
+  });
+
+  read(app, scoped(API.testChecks), TestChecksResponseSchema, async (request): Promise<TestChecksResponse> => {
+    const { workspace } = await host.of(request);
+    const { address } = request.query as { address?: unknown };
+    if (typeof address !== "string" || address === "") throw new HttpError(400, "invalid-request", "name the rule with ?address=");
+    const project = await currentProject(workspace.location).catch(() => null);
+    return { address, checks: project === null ? [] : (await loadTestPairs(project)).filter((p) => p.address === address).map(wireCheck) };
   });
 
   // `yes` only stands in for the question the CLI asks when there is no Git
@@ -209,6 +293,15 @@ export function registerInbox(app: FastifyInstance, host: ProjectHost): void {
         retired: report.retired,
         ...(await after(project, report.write)),
       };
+    }),
+  );
+
+  // `speckeeper recheck <address> --dismiss` (CHECK-04). Like the other decisions here it asks no model.
+  mutation(app, scoped(API.dismissTestCheck), { body: DismissTestCheckRequestSchema, response: DismissTestCheckResponseSchema }, (body, request) =>
+    act(request, async (project, after) => {
+      const { address, path, name, reason, expect } = body;
+      const report = await dismissCheck(project, { address, test: { path, name }, reason, expect }, { yes: body.acceptNoUndo === true });
+      return { ok: report.ok, address, dismissed: report.dismissed, message: report.message, ...(await after(project, report.write)) };
     }),
   );
 

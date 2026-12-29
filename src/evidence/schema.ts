@@ -138,6 +138,38 @@ export const ReplacedSchema = z.strictObject({
   time: TimeSchema,
 });
 
+export const CHECK_RESULTS = ["still-checks", "no-longer", "cannot-tell"] as const;
+
+/**
+ * What a rule and one of its tests were when they were last compared, and
+ * what came of it (CHECK-01, CHECK-04). Digests and a day, so that it is the
+ * same in every clone, and any later change to either shows without a model.
+ * It says whether the test still checks the rule by reading, never whether
+ * the test passes. An entry for a test the rule no longer names is ignored.
+ */
+export const TestCheckSchema = z.strictObject({
+  path: RelativePathSchema,
+  name: line,
+  /** Digest of the rule's text. */
+  rule: DigestSchema,
+  /** Digest of its examples; see `examplesDigest`. */
+  examples: DigestSchema,
+  /** Digest of the test's own lines, or of its whole file when they cannot be told apart; see `testBlock`. */
+  test: DigestSchema,
+  /** The day it was compared, in UTC. */
+  day: z.iso.date({ error: "must be a day such as 2026-01-31" }),
+  /** The model that compared them. */
+  model: line,
+  result: z.enum(CHECK_RESULTS),
+  /** Only for a result that waits for a person: why, and test lines that show it. */
+  reason: line.optional(),
+  quotes: z.array(z.strictObject({ lines: LineRangeSchema, quote: z.string().min(1) })).optional(),
+  /** Digest of the test when it last checked the rule, by a comparison or by a person's word: what to show as before. */
+  agreed: DigestSchema.optional(),
+  /** A person's word that the finding does not matter. It holds until the rule or the test changes. */
+  dismissed: z.strictObject({ reason: line, day: z.iso.date() }).optional(),
+});
+
 /** Provenance of one rule. */
 export const RuleEvidenceSchema = z.strictObject({
   origin: z.enum(ORIGINS),
@@ -158,6 +190,8 @@ export const RuleEvidenceSchema = z.strictObject({
   entered: EntrySchema.optional(),
   implemented: ImplementationSchema.optional(),
   replaces: ReplacedSchema.optional(),
+  /** The last comparison of the rule with each of its tests. A test with none was never checked (CHECK-07). */
+  checks: z.array(TestCheckSchema).optional(),
 });
 
 /**
@@ -214,6 +248,8 @@ export type Origin = (typeof ORIGINS)[number];
 export type Entry = z.infer<typeof EntrySchema>;
 export type Implementation = z.infer<typeof ImplementationSchema>;
 export type RuleEvidence = z.infer<typeof RuleEvidenceSchema>;
+export type TestCheck = z.infer<typeof TestCheckSchema>;
+export type CheckResult = (typeof CHECK_RESULTS)[number];
 export type Replaced = z.infer<typeof ReplacedSchema>;
 export type RemovedRule = z.infer<typeof RemovedRuleSchema>;
 export type RejectedRule = z.infer<typeof RejectedRuleSchema>;

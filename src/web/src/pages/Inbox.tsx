@@ -5,7 +5,9 @@
  * rejects, and focus goes on to the next item after each decision. A dispute
  * is settled the same way: r keeps the rule (the code regressed), i accepts
  * the change as proposed, e rewords the proposal first, d dismisses the
- * finding. Each says in one line what it does to the file before it does it.
+ * finding. A finding that a test no longer checks its rule shows the test
+ * before and now, and goes when either changes or d dismisses it with a
+ * reason. Each says in one line what it does to the file before it does it.
  *
  * Every action here is a CLI command through the same safe write. Nothing is
  * committed and there is no undo of its own: the page says how Git takes a
@@ -16,6 +18,7 @@ import type { FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "
 import { API } from "../../../server/shared/api.ts";
 import {
   ConfirmResponseSchema,
+  DismissTestCheckResponseSchema,
   EditResponseSchema,
   INBOX_KINDS,
   InboxResponseSchema,
@@ -29,6 +32,7 @@ import { DisputeView, EvidenceView } from "../components/Evidence.tsx";
 import { Icon } from "../components/Icons.tsx";
 import { LabelChip } from "../components/Label.tsx";
 import { RichLine, RichProvider } from "../components/RichText.tsx";
+import { TestFindingView } from "../components/TestChecks.tsx";
 import { Address, CopyButton } from "../components/RuleCard.tsx";
 import { navigate, useCopy, useResource } from "../hooks.ts";
 import { LABELS } from "../labels.ts";
@@ -41,6 +45,7 @@ import { clock, stepText } from "../runs/parts.tsx";
 const KINDS: Record<InboxKind, { title: string; one: string; lead: string }> = {
   dispute: { title: "Disputes", one: "dispute", lead: "The code contradicts a rule a person decided on." },
   regression: { title: "Known regressions", one: "known regression", lead: "Rules a person kept over the code. Each clears by itself when a commit makes the code follow the rule again and a sync sees it; until then it stays disputed. It can still be settled the other two ways." },
+  "test-check": { title: "Tests that may no longer match their rule", one: "test that may not match its rule", lead: "Found by reading a rule beside a test cited for it, without running the test. Each clears by itself when the rule or the test changes." },
   "worth-confirming": { title: "Worth confirming", one: "worth confirming", lead: "Observed rules with a reason to decide on them, strongest first." },
   "hand-edited": { title: "Edited by hand", one: "edited by hand", lead: "Observed rules a person reworded. No run rewrites them; confirming makes the wording a decision." },
   "awaiting-review": { title: "Awaiting review", one: "awaiting review", lead: "Every other observed rule, because the review mode is all." },
@@ -60,7 +65,7 @@ const SHORTCUTS: readonly [string, string][] = [
   ["r", "Dispute: keep the rule, the code regressed"],
   ["i", "Dispute: accept the change as proposed"],
   ["e", "Dispute: reword the proposal, then accept"],
-  ["d", "Dispute: dismiss the finding (Enter confirms)"],
+  ["d", "Dispute or test: dismiss the finding (Enter confirms)"],
   ["s", "Select or unselect it"],
   ["a", "Select everything shown, or nothing"],
   ["Shift c", "Confirm the selection in one write"],
@@ -69,7 +74,7 @@ const SHORTCUTS: readonly [string, string][] = [
   ["?", "Show or hide this list"],
 ];
 
-type Form = { readonly id: string; readonly kind: "edit" | "reject" | "intended" | "dismiss" } | null;
+type Form = { readonly id: string; readonly kind: "edit" | "reject" | "intended" | "dismiss" | "dismiss-test" } | null;
 
 interface Outcome {
   readonly tone: "done" | "problem";
@@ -96,7 +101,14 @@ function refusal(e: unknown): string {
   return message;
 }
 
-const labelOf = (item: InboxItem): "observed" | "disputed" => (item.kind === "dispute" || item.kind === "regression" ? "disputed" : "observed");
+type ItemLabel = "confirmed" | "observed" | "disputed";
+/** Only a finding about a test can be about a rule that is confirmed: every other item is there for its label. */
+const labelOf = (item: InboxItem): ItemLabel => {
+  if (item.kind === "dispute" || item.kind === "regression") return "disputed";
+  if (item.kind !== "test-check") return "observed";
+  const label = item.rule?.label;
+  return label === "observed" || label === "disputed" ? label : "confirmed";
+};
 const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 const oneLine = (text: string): string => text.replace(/\s*[\r\n]+\s*/g, " ").trim();
 
@@ -311,6 +323,42 @@ function DismissForm({ item, busy, onSubmit, onCancel }: { item: InboxItem; busy
   );
 }
 
+function DismissTestForm({ item, busy, onSubmit, onCancel }: { item: InboxItem; busy: boolean; onSubmit: (reason: string) => void; onCancel: () => void }): ReactNode {
+  const shown = useShown();
+  const [reason, setReason] = useState("");
+  const blank = reason.trim() === "";
+  const submit = (e: FormEvent): void => {
+    e.preventDefault();
+    if (!blank && !busy) onSubmit(oneLine(reason));
+  };
+  return (
+    <form ref={shown} onSubmit={submit} className="mt-3 scroll-mb-6 rounded-md border border-line-strong bg-surface p-3" aria-label={`Dismiss the finding about a test of ${item.address}`} data-dismiss-test-form="">
+      <label className="block text-xs font-semibold text-muted" htmlFor={`dismiss-${item.id}`}>Why the finding does not matter, one line</label>
+      <input
+        id={`dismiss-${item.id}`}
+        autoFocus
+        value={reason}
+        maxLength={500}
+        onChange={(e) => setReason(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            onCancel();
+          }
+        }}
+        autoComplete="off"
+        placeholder="e.g. the amount is checked in a shared helper"
+        className="mt-1 block w-full rounded-md border border-line-strong bg-surface px-2.5 py-1.5 text-sm text-ink focus:border-accent focus:outline-none"
+      />
+      <p className="mt-1.5 text-xs leading-relaxed text-muted">The reason is kept with the rule's evidence. The rule and the test stay as they are, and the pair is compared again when either changes.</p>
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <button type="submit" className={PRIMARY} disabled={blank || busy}>Dismiss the finding <Key>Enter</Key></button>
+        <button type="button" className={QUIET} onClick={onCancel}>Keep it here <Key>Esc</Key></button>
+      </div>
+    </form>
+  );
+}
+
 interface CardProps {
   readonly item: InboxItem;
   readonly active: boolean;
@@ -327,6 +375,7 @@ interface CardProps {
   readonly onEdit: (id: string, text: string) => void;
   readonly onReject: (id: string, reason: string) => void;
   readonly onResolve: (id: string, resolution: ResolutionRequest) => void;
+  readonly onDismissTest: (id: string, reason: string) => void;
   readonly onDismissNotice: (id: string) => void;
 }
 
@@ -421,6 +470,14 @@ function ItemCard(props: CardProps): ReactNode {
             <IntendedForm item={item} busy={busy} onSubmit={(text, example) => props.onResolve(item.id, { kind: "intended", text, ...(example === "" ? {} : { example }) })} onCancel={closeForm} />
           ) : form === "dismiss" ? (
             <DismissForm item={item} busy={busy} onSubmit={(reason) => props.onResolve(item.id, { kind: "dismiss", reason })} onCancel={closeForm} />
+          ) : form === "dismiss-test" ? (
+            <DismissTestForm item={item} busy={busy} onSubmit={(reason) => props.onDismissTest(item.id, reason)} onCancel={closeForm} />
+          ) : item.test !== null ? (
+            <div className="mt-3">
+              <p className="text-[13px] leading-relaxed text-muted">Change the test or the rule so that they say the same again, or dismiss the finding.</p>
+              <button type="button" className={`${QUIET} mt-2`} disabled={item.blocked !== null || !enabled || busy} onClick={() => props.onForm({ id: item.id, kind: "dismiss-test" })} data-dismiss-test="">Dismiss… <Key>d</Key></button>
+              {item.blocked !== null ? <p className="mt-1.5 text-xs leading-relaxed text-muted">{item.blocked}</p> : null}
+            </div>
           ) : decided ? (
             <div className="mt-3" data-resolve="">
               <p className="mb-1.5 text-xs font-semibold text-muted">{item.kind === "regression" ? "Settle it another way" : "Which is right, the rule or the code?"}</p>
@@ -473,8 +530,9 @@ function ItemCard(props: CardProps): ReactNode {
               <p className="text-[13px] leading-relaxed text-muted">The rule is marked <code className="code">{"{disputed}"}</code> and nothing is recorded about what contradicts it: the marker was set by hand, or the evidence was lost.</p>
             )
           ) : null}
+          {item.test !== null ? <TestFindingView finding={item.test} /> : null}
           {rule?.evidence ? (
-            <EvidenceView evidence={rule.evidence} />
+            <EvidenceView evidence={rule.evidence} checks={item.testChecks} />
           ) : (
             <p className="text-[13px] leading-relaxed text-muted">No evidence is recorded for this rule, so it has no cited source lines and no covering tests. It is treated as written by hand.</p>
           )}
@@ -524,7 +582,7 @@ export function Inbox({ revision, route }: { revision: string; route: Extract<Ro
   const runFilter = route.run;
   const setRunFilter = (run: string | null): void => navigate({ page: "inbox", run }, { replace: true });
   const [docFilter, setDocFilter] = useState<string | null>(null);
-  const [labelFilter, setLabelFilter] = useState<"observed" | "disputed" | null>(null);
+  const [labelFilter, setLabelFilter] = useState<ItemLabel | null>(null);
   const [active, setActive] = useState<string | null>(null);
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const [form, setForm] = useState<Form>(null);
@@ -669,7 +727,7 @@ export function Inbox({ revision, route }: { revision: string; route: Extract<Ro
       void run(acted, async () => {
         const body = { targets: wholeDocument === null ? targets : [{ address: wholeDocument }], ...(data?.git ? {} : { acceptNoUndo: true }) };
         const result = await postJson(scoped(API.confirm), body, ConfirmResponseSchema);
-        const idOf = new Map(items.map((i) => [i.address, i.id]));
+        const idOf = new Map(items.filter((i) => i.kind !== "test-check").map((i) => [i.address, i.id]));
         const done: string[] = [];
         const refused = new Map<string, string>();
         const unlisted: string[] = [];
@@ -762,6 +820,28 @@ export function Inbox({ revision, route }: { revision: string; route: Extract<Ro
           outcome: {
             tone: result.resolved ? "done" : "problem",
             text: result.resolved ? done : `${item.address} was not resolved. The reason is shown on the rule.`,
+            undo: result.filesWritten.length > 0 ? result.undo : null,
+            revision: result.revision,
+          },
+        };
+      });
+    },
+    [byId, enabled, run, data],
+  );
+
+  const dismissTest = useCallback(
+    (id: string, reason: string) => {
+      const item = byId.get(id);
+      if (!item || !enabled || item.test === null) return;
+      const { path, name, digests } = item.test;
+      void run([id], async () => {
+        const result = await postJson(scoped(API.dismissTestCheck), { address: item.address, path, name, reason, expect: digests, ...(data?.git ? {} : { acceptNoUndo: true }) }, DismissTestCheckResponseSchema);
+        return {
+          done: result.dismissed ? [id] : [],
+          refused: new Map(result.dismissed ? [] : [[id, result.message ?? "The finding was not dismissed."]]),
+          outcome: {
+            tone: result.dismissed ? "done" : "problem",
+            text: result.dismissed ? `Dismissed the finding about a test of ${item.address}. The rule and the test are unchanged.` : `The finding about ${item.address} was not dismissed. The reason is shown on it.`,
             undo: result.filesWritten.length > 0 ? result.undo : null,
             revision: result.revision,
           },
@@ -866,7 +946,11 @@ export function Inbox({ revision, route }: { revision: string; route: Extract<Ro
           });
           break;
         case "d":
-          on((item) => (item.actions.resolve && enabled ? setForm({ id: item.id, kind: "dismiss" }) : undefined));
+          on((item) => {
+            if (!enabled) return;
+            if (item.actions.resolve) setForm({ id: item.id, kind: "dismiss" });
+            else if (item.test !== null && item.blocked === null) setForm({ id: item.id, kind: "dismiss-test" });
+          });
           break;
         case "x":
           on((item) => (item.actions.reject && enabled ? setForm({ id: item.id, kind: "reject" }) : undefined));
@@ -908,7 +992,7 @@ export function Inbox({ revision, route }: { revision: string; route: Extract<Ro
 
   const { review } = data;
   const counts = Object.fromEntries(INBOX_KINDS.map((k) => [k, items.filter((i) => i.kind === k).length])) as Record<InboxKind, number>;
-  const labelCounts = { observed: items.filter((i) => labelOf(i) === "observed").length, disputed: items.filter((i) => labelOf(i) === "disputed").length };
+  const labelCounts = { confirmed: items.filter((i) => labelOf(i) === "confirmed").length, observed: items.filter((i) => labelOf(i) === "observed").length, disputed: items.filter((i) => labelOf(i) === "disputed").length };
   const filtered = docFilter !== null || labelFilter !== null || runFilter !== null;
   const whole = docFilter === null ? null : review.documents.find((d) => d.id === docFilter) ?? null;
   const wholeListed = docFilter === null ? 0 : items.filter((i) => i.documentId === docFilter && i.actions.confirm).length;
@@ -947,7 +1031,7 @@ export function Inbox({ revision, route }: { revision: string; route: Extract<Ro
               </label>
               <div className="flex items-center gap-1.5" role="group" aria-label="Filter by label">
                 <span className="text-xs text-muted">Label</span>
-                {(["observed", "disputed"] as const).map((label) => {
+                {(["confirmed", "observed", "disputed"] as const).filter((label) => label !== "confirmed" || labelCounts.confirmed > 0 || labelFilter === "confirmed").map((label) => {
                   const on = labelFilter === label;
                   return (
                     <button
@@ -1100,6 +1184,7 @@ export function Inbox({ revision, route }: { revision: string; route: Extract<Ro
                         onEdit={edit}
                         onReject={reject}
                         onResolve={resolve}
+                        onDismissTest={dismissTest}
                         onDismissNotice={(id) => setNotices((n) => new Map([...n].filter(([key]) => key !== id)))}
                       />
                     ))}

@@ -24,6 +24,7 @@ import { projectsCommand } from "./projects.ts";
 import { purgeCommand } from "./purge.ts";
 import { rejectCommand } from "./reject.ts";
 import { removeCommand } from "./remove.ts";
+import { recheckCommand } from "./recheck.ts";
 import { renewCommand } from "./renew.ts";
 import { requirementsCommand } from "./requirements.ts";
 import { resolveCommand } from "./resolve.ts";
@@ -53,6 +54,7 @@ export const COMMANDS: readonly Command[] = [
   syncCommand,
   plansCommand,
   renewCommand,
+  recheckCommand,
   resolveCommand,
   sessionCommand,
   contextCommand,

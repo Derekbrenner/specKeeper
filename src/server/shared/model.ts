@@ -809,7 +809,64 @@ export const ReviewSchema = z.strictObject({
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
-export const INBOX_KINDS = ["dispute", "regression", "worth-confirming", "hand-edited", "awaiting-review"] as const;
+/**
+ * How a test cited for a rule compares with it (CHECK-01 to CHECK-07), worked
+ * out from the record in the evidence. An open set of states: `phrase` is how
+ * it reads beside the rule, and never says that the test passes.
+ */
+export const TestCheckSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  /** `never-checked`, `needs-recheck`, `still-checks`, `no-longer`, `cannot-tell`, `dismissed` or `unreadable`. */
+  state: z.string(),
+  phrase: z.string(),
+  /** The day of the last comparison; null when there was none. */
+  checkedOn: z.string().nullable(),
+  /** The test could not be told apart from the rest of its file, so any change to the file counts. */
+  wholeFile: z.boolean(),
+});
+export type TestCheck = z.infer<typeof TestCheckSchema>;
+
+/** `GET /api/test-checks?address=`. */
+export const TestChecksResponseSchema = z.object({ address: z.string(), checks: z.array(TestCheckSchema) });
+export type TestChecksResponse = z.infer<typeof TestChecksResponseSchema>;
+
+/** A test's lines as the inbox shows them. */
+export const TestExcerptSchema = z.object({
+  startLine: z.int().min(1),
+  lines: z.array(z.string()),
+  /** The commit it was read from; null for the file as it is now. */
+  commit: z.string().nullable(),
+  truncated: z.boolean(),
+});
+export type TestExcerpt = z.infer<typeof TestExcerptSchema>;
+
+/** Digests of what was compared. They go back with a dismissal, so that it is about what the person saw. */
+export const TestCheckDigestsSchema = z.object({ rule: z.string().max(100), examples: z.string().max(100), test: z.string().max(100) });
+
+/** A comparison that waits for a person (CHECK-04). */
+export const TestFindingSchema = z.object({
+  path: z.string(),
+  name: z.string(),
+  result: z.enum(["no-longer", "cannot-tell"]),
+  phrase: z.string(),
+  reason: z.string(),
+  day: z.string(),
+  model: z.string(),
+  /** Lines of the test that the model quoted, looked up before the answer was accepted. */
+  quotedLines: z.array(z.int().min(1)),
+  wholeFile: z.boolean(),
+  /** The test when it last checked the rule. Null when Git does not have it, or when it never did: `beforeMissing` says which. */
+  before: TestExcerptSchema.nullable(),
+  beforeMissing: z.enum(["first-comparison", "not-in-git"]).nullable(),
+  /** True when the test is as it was: the rule or its examples changed. */
+  testUnchanged: z.boolean(),
+  now: TestExcerptSchema,
+  digests: TestCheckDigestsSchema,
+});
+export type TestFinding = z.infer<typeof TestFindingSchema>;
+
+export const INBOX_KINDS = ["dispute", "regression", "test-check", "worth-confirming", "hand-edited", "awaiting-review"] as const;
 export const InboxKindSchema = z.enum(INBOX_KINDS);
 export type InboxKind = z.infer<typeof InboxKindSchema>;
 
@@ -819,9 +876,12 @@ export type InboxKind = z.infer<typeof InboxKindSchema>;
  * lists themselves are `review`, unchanged.
  */
 export const InboxItemSchema = z.object({
-  /** Stable across refreshes: the kind and the rule address. */
+  /** Stable across refreshes: the kind and the rule address, and for `test-check` the test. */
   id: z.string(),
-  /** The first list of `review`, in the order of REV-01, that holds the rule. A rule is listed once. */
+  /**
+   * The first list of `review`, in the order of REV-01, that holds the rule. A rule is listed once, except that a
+   * finding about one of its tests (`test-check`) is an item of its own: it is another question.
+   */
   kind: InboxKindSchema,
   address: z.string(),
   documentId: z.string(),
@@ -842,6 +902,10 @@ export const InboxItemSchema = z.object({
   actions: z.object({ confirm: z.boolean(), edit: z.boolean(), reject: z.boolean(), resolve: z.boolean() }),
   /** Why nothing can be done to it, when that is so. */
   blocked: z.string().nullable(),
+  /** For `test-check`: the finding. Null for every other kind. */
+  test: TestFindingSchema.nullable(),
+  /** How each test the rule cites compares with it. */
+  testChecks: z.array(TestCheckSchema),
 });
 export type InboxItem = z.infer<typeof InboxItemSchema>;
 
@@ -850,7 +914,7 @@ export const InboxResponseSchema = z.object({
   revision: z.string(),
   /** Exactly what `speckeeper status --json` prints. */
   review: ReviewSchema,
-  /** Disputes first, then known regressions, worth confirming, hand-edited, and in review mode `all` every other observed rule (REV-01, UI-02). */
+  /** Disputes first, then known regressions, findings about tests, worth confirming, hand-edited, and in review mode `all` every other observed rule (REV-01, UI-02). */
   items: z.array(InboxItemSchema),
   /** False when the project is not in a Git repository: a decision then cannot be undone, and is only written when the request says `acceptNoUndo`. */
   git: z.boolean(),
@@ -977,6 +1041,28 @@ export const ResolveResponseSchema = z.object({
   ...written,
 });
 export type ResolveResponse = z.infer<typeof ResolveResponseSchema>;
+
+/** `POST /api/inbox/dismiss-test`: `speckeeper recheck <address> --dismiss <reason> --test <path>::<name>` (CHECK-04). */
+export const DismissTestCheckRequestSchema = z.object({
+  address: z.string().min(1).max(500),
+  path: z.string().min(1).max(1000),
+  name: z.string().min(1).max(1000),
+  reason: z.string().min(1).max(1000),
+  /** What the person saw. Required: a finding is dismissed about words and code someone read. */
+  expect: TestCheckDigestsSchema,
+  acceptNoUndo,
+});
+export type DismissTestCheckRequest = z.infer<typeof DismissTestCheckRequestSchema>;
+
+export const DismissTestCheckResponseSchema = z.object({
+  ok: z.boolean(),
+  address: z.string(),
+  dismissed: z.boolean(),
+  /** Why it was refused; null when it was not. */
+  message: z.string().nullable(),
+  ...written,
+});
+export type DismissTestCheckResponse = z.infer<typeof DismissTestCheckResponseSchema>;
 
 /** `POST /api/review-mode`: `speckeeper review <mode>`. */
 export const ReviewModeRequestSchema = z.object({ mode: z.enum(["exceptions", "all"]) });

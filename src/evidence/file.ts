@@ -16,6 +16,7 @@ import {
   RuleEvidenceSchema,
   SessionCitationSchema,
   SourceReferenceSchema,
+  TestCheckSchema,
   TestReferenceSchema,
 } from "./schema.ts";
 import type { EvidenceFile, RuleEvidence } from "./schema.ts";
@@ -26,6 +27,11 @@ import type { EvidenceFile, RuleEvidence } from "./schema.ts";
  */
 export function digestText(text: string): string {
   return `sha256:${createHash("sha256").update(text.replace(/\r\n?/g, "\n"), "utf8").digest("hex")}`;
+}
+
+/** Digest of a rule's examples: their texts, in order. */
+export function examplesDigest(examples: readonly string[]): string {
+  return digestText(JSON.stringify(examples.map((e) => e.replace(/\r\n?/g, "\n"))));
 }
 
 /** Path of a document's evidence file, relative to the project root. */
@@ -86,6 +92,11 @@ function orderedRule(rule: RuleEvidence): Json {
     entered: (v: Json) => ordered(EntrySchema, v, { from: (f: Json) => ({ project: f["project"], commit: f["commit"], label: f["label"] }) }),
     implemented: (v: Json) => ordered(ImplementationSchema, v),
     replaces: (v: Json) => ordered(ReplacedSchema, v, { sources: source, tests: testRef }),
+    checks: (v: Json) =>
+      ordered(TestCheckSchema, v, {
+        quotes: (q: Json) => ({ lines: q["lines"], quote: q["quote"] }),
+        dismissed: (d: Json) => ({ reason: d["reason"], day: d["day"] }),
+      }),
   });
 }
 
@@ -116,7 +127,9 @@ export const isMarkedUncited = (entry: Pick<RuleEvidence, "sources" | "implement
  * it was cited for. An entry that neither cited code nor was marked is
  * returned as it is: nothing was built, so there is nothing to remember. One
  * that was reworded before and not implemented since keeps what it replaced
- * then, because that is still the code there is.
+ * then, because that is still the code there is. What its tests were compared
+ * with (`checks`) stays: a test cited again for the new wording then needs a
+ * recheck, instead of counting as never checked (CHECK-02).
  */
 export function supplant<T extends Omit<RuleEvidence, "digest">>(entry: T, was: { readonly id: string; readonly text: string | null; readonly time: string }): T {
   if (entry.sources.length === 0 && entry.implemented === undefined) return entry;

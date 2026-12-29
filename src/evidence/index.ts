@@ -8,6 +8,7 @@ export {
   digestText,
   emptyEvidence,
   evidencePath,
+  examplesDigest,
   isEmptyEvidence,
   isMarkedUncited,
   loadEvidence,

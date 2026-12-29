@@ -7,8 +7,9 @@
  * the page only as React text children, never as HTML (PRV-05).
  */
 import type { ReactNode } from "react";
-import type { RuleDispute, RuleEvidence, SourceCitation } from "../../../server/shared/model.ts";
+import type { RuleDispute, RuleEvidence, SourceCitation, TestCheck } from "../../../server/shared/model.ts";
 import { Icon } from "./Icons.tsx";
+import { TestCheckNote } from "./TestChecks.tsx";
 
 const short = (commit: string): string => commit.slice(0, 10);
 
@@ -77,8 +78,8 @@ function Citation({ source, commit }: { source: SourceCitation; commit: string |
   );
 }
 
-/** Cited lines, covering tests and where the wording came from. */
-export function EvidenceView({ evidence, tests: showTests = true }: { evidence: RuleEvidence; tests?: boolean }): ReactNode {
+/** Cited lines, covering tests and where the wording came from. `checks`: how each test compares with the rule, where that is known. */
+export function EvidenceView({ evidence, tests: showTests = true, checks = [] }: { evidence: RuleEvidence; tests?: boolean; checks?: readonly TestCheck[] }): ReactNode {
   const { sources, tests } = evidence;
   return (
     <div className="space-y-3">
@@ -108,12 +109,16 @@ export function EvidenceView({ evidence, tests: showTests = true }: { evidence: 
         </p>
         {tests.length > 0 ? (
           <ul className="mt-1 space-y-1">
-            {tests.map((t, i) => (
-              <li key={`${t.path}:${t.name}:${i}`} className="text-[13px] leading-snug">
-                <span className="mr-2 [overflow-wrap:anywhere]">{t.name}</span>
-                {t.path !== null ? <span className="inline-block font-mono text-xs text-muted [overflow-wrap:anywhere]">{t.path}</span> : null}
-              </li>
-            ))}
+            {tests.map((t, i) => {
+              const check = checks.find((c) => c.path === t.path && c.name === t.name);
+              return (
+                <li key={`${t.path}:${t.name}:${i}`} className="text-[13px] leading-snug">
+                  <span className="mr-2 [overflow-wrap:anywhere]">{t.name}</span>
+                  {t.path !== null ? <span className="inline-block font-mono text-xs text-muted [overflow-wrap:anywhere]">{t.path}</span> : null}
+                  {check ? <TestCheckNote check={check} /> : null}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <p className="mt-1 text-[13px] text-muted">No covering test is recorded.</p>
