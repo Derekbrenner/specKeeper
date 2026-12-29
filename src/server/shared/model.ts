@@ -1382,6 +1382,19 @@ export const PlanResponseSchema = z.object({
 });
 export type PlanResponse = z.infer<typeof PlanResponseSchema>;
 
+/** `POST API.pickFolders`: the folders a model would document. All text is the model's, and is only ever drawn as text. */
+export const PickFoldersResponseSchema = z.object({
+  ok: z.literal(true),
+  runId: RunIdSchema,
+  /** What the project is. */
+  about: z.string(),
+  /** What was left out, and why. */
+  leftOut: z.string(),
+  /** By `PlannedDocument.key`. */
+  picks: z.array(z.object({ key: z.string(), reason: z.string() })),
+});
+export type PickFoldersResponse = z.infer<typeof PickFoldersResponseSchema>;
+
 // ---------------------------------------------------------------------------
 // Projects: the folders this workspace tracks (the registry, src/server/registry.ts)
 
@@ -1425,6 +1438,8 @@ export const ProjectListResponseSchema = z.object({
   setAside: z.string().nullable(),
   /** Whether this machine has a folder dialog the server can open. */
   folderDialog: z.boolean(),
+  /** Whether this machine has a terminal the server can open. */
+  terminal: z.boolean(),
 });
 export type ProjectListResponse = z.infer<typeof ProjectListResponseSchema>;
 
@@ -1437,7 +1452,31 @@ export const ChooseFolderResponseSchema = z.object({
 });
 export type ChooseFolderResponse = z.infer<typeof ChooseFolderResponseSchema>;
 
+/** `POST API.openTerminal`. The project is the one in the route; the body names nothing. */
+export const OpenTerminalRequestSchema = z.strictObject({});
+export const OpenTerminalResponseSchema = z.object({ ok: z.literal(true) });
+
 export const ProjectPathRequestSchema = z.object({ path: z.string().min(1).max(4096) });
+
+/** `POST API.addProject`. `connect`: also add what the page showed as missing from the user's Claude Code setup. */
+export const AddProjectRequestSchema = ProjectPathRequestSchema.extend({ connect: z.boolean().default(false) });
+
+/** The user's Claude Code setup: src/connect. */
+export const ClaudeCodeSchema = z.object({
+  /** Whether Claude Code was found for this user. When not, `parts` is empty. */
+  found: z.boolean(),
+  parts: z.array(
+    z.object({
+      kind: z.enum(["server", "skill"]),
+      name: z.string(),
+      where: z.string(),
+      /** `missing`: adding a project can add it. `added`: this request did. `blocked`: left alone, and `detail` says why. */
+      state: z.enum(["connected", "missing", "added", "blocked"]),
+      detail: z.string().nullable(),
+    }),
+  ),
+});
+export type ClaudeCode = z.infer<typeof ClaudeCodeSchema>;
 
 export const PROJECT_PROBLEMS = ["not-absolute", "not-found", "not-a-directory", "unreadable", "already-tracked", "inside-project", "too-broad", "invalid-config"] as const;
 
@@ -1467,6 +1506,8 @@ export const InspectProjectResponseSchema = z.object({
   specFiles: z.int().min(0),
   /** The files setting it up would write, relative to the folder. Empty when everything is in place. */
   wouldWrite: z.array(z.string()),
+  /** What is connected in Claude Code and what adding can connect. Null when it was not looked at. */
+  claudeCode: ClaudeCodeSchema.nullable(),
   /** Things worth knowing that do not stop it. */
   notes: z.array(z.string()),
 });
@@ -1482,6 +1523,8 @@ export const AddProjectResponseSchema = z.object({
   created: z.boolean(),
   filesWritten: z.array(z.string()),
   warnings: z.array(z.string()),
+  /** What connecting Claude Code did. Null when it was not asked for. */
+  claudeCode: ClaudeCodeSchema.nullable(),
 });
 export type AddProjectResponse = z.infer<typeof AddProjectResponseSchema>;
 

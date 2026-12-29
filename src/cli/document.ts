@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { formatPreview } from "../model/index.ts";
-import { documentCode } from "../pipeline/index.ts";
-import type { DocumentPlan, DocumentReport } from "../pipeline/index.ts";
+import { PICK_MODEL, documentCode, pathsFor, pickFolders } from "../pipeline/index.ts";
+import type { DocumentPlan, DocumentReport, PickReport } from "../pipeline/index.ts";
 import type { OutboundPreview } from "../runs/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
@@ -81,17 +81,25 @@ function projectPath(projectRoot: string, cwd: string, given: string): string {
   return path === "" ? "." : path.split(sep).join("/");
 }
 
+/** What the model chose and why, before the plan for it is shown. */
+export function formatPick(pick: PickReport): string {
+  const lines = [pick.about, `Chosen (${pick.picks.length} of ${pick.documents.length}):`, ...pick.picks.map((p) => `  ${p.key}: ${p.reason}`), `Left out: ${pick.leftOut}`, ""];
+  return printable(lines.join("\n"));
+}
+
 async function run(args: readonly string[], io: CliIo): Promise<number> {
   const { values, positionals } = parseFlags({
     args: [...args],
-    options: { ...WRITE_FLAGS, offline: { type: "boolean", default: false }, model: { type: "string" }, "max-rules": { type: "string" } },
+    options: { ...WRITE_FLAGS, offline: { type: "boolean", default: false }, pick: { type: "boolean", default: false }, model: { type: "string" }, "max-rules": { type: "string" } },
     allowPositionals: true,
     strict: true,
   });
   const maxRules = values["max-rules"] === undefined ? undefined : Number(values["max-rules"]);
   if (maxRules !== undefined && (!/^\d+$/.test(values["max-rules"]!) || maxRules < 1 || maxRules > 50)) throw new UsageError("--max-rules must be a whole number from 1 to 50");
+  if (values.pick && positionals.length > 0) throw new UsageError("--pick chooses among all the project's folders; leave it out to name them yourself");
+  if (values.pick && values.offline) throw new UsageError("--pick asks a model, which --offline rules out");
   const project = await resolveProject(io.cwd);
-  const paths = positionals.map((p) => projectPath(project.projectRoot, io.cwd, p));
+  let paths = positionals.map((p) => projectPath(project.projectRoot, io.cwd, p));
   const json = values.json;
   const write = writeOptions(io, values);
 
@@ -110,6 +118,31 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   process.once("SIGINT", interrupt);
   let report: DocumentReport;
   try {
+    if (values.pick) {
+      const pick = await pickFolders(
+        project,
+        { signal: stop.signal },
+        {
+          started: (_, notices) => {
+            for (const notice of notices) io.stderr(`speckeeper: ${notice}\n`);
+          },
+          approve: async ({ folders, files, preview }) => {
+            const cost = preview.estimatedCostUsd === null ? "cost unknown" : `about $${preview.estimatedCostUsd.toFixed(2)} at list price`;
+            if (!(json && values.yes)) io.stderr(`To choose what to document, ${PICK_MODEL} is sent the names of ${plural(folders, "folder")} and their ${plural(files, "file")}, and nothing that is in them (${cost}).\n`);
+            if (values.yes) return true;
+            if (io.ask) return io.ask("Send these names to the model?");
+            io.stderr("Nothing was sent. Pass --yes to send them.\n");
+            return false;
+          },
+        },
+      );
+      if (pick.outcome !== "picked" || pick.picks.length === 0) {
+        io.stderr(printable(`speckeeper: no folder was chosen: ${pick.reason ?? pick.leftOut}\n`));
+        return EXIT_FAILED;
+      }
+      if (!(json && values.yes)) io.stderr(formatPick(pick));
+      paths = pathsFor(pick.documents, new Set(pick.picks.map((p) => p.key)));
+    }
     report = await documentCode(
       project,
       {
@@ -148,7 +181,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
 
 export const documentCommand: Command = {
   name: "document",
-  usage: "speckeeper document [paths] [--yes] [--dry-run] [--offline] [--model <name>] [--max-rules <n>] [--allow-dirty] [--json]",
+  usage: "speckeeper document [paths] [--pick] [--yes] [--dry-run] [--offline] [--model <name>] [--max-rules <n>] [--allow-dirty] [--json]",
   summary: "write observed rules, with evidence, from code and tests; shows what would be sent first",
   run,
 };

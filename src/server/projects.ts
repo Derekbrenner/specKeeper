@@ -9,6 +9,7 @@
  * that has gone is reported as missing, not opened.
  *
  * Adding a folder is `speckeeper init` in it, then an entry in the registry.
+ * With it, when the page asked, goes connecting Claude Code (src/connect).
  * Removing one deletes the entry and touches nothing in the folder.
  */
 import { execFile } from "node:child_process";
@@ -18,27 +19,31 @@ import { accessSync, constants, existsSync, readdirSync, realpathSync, statSync 
 import type { ServerResponse } from "node:http";
 import { homedir } from "node:os";
 import { basename, isAbsolute, join, resolve, sep } from "node:path";
+import type { ClaudeConnector, Connection } from "../connect/index.ts";
 import { openRepository } from "../git/index.ts";
 import { CONFIG_PATH, ConfigError, DEFAULT_SPEC_ROOT, findConfiguredRoot, loadProject } from "../project/index.ts";
 import { initProject } from "../project/init.ts";
 import { listRuns } from "../runs/index.ts";
 import type { RunWatch } from "../runs/index.ts";
 import { LockHeldError } from "../write/index.ts";
-import { HttpError, mutation, read } from "./app.ts";
+import { HttpError, mutation, read, scoped } from "./app.ts";
 import { inboxItems } from "./inbox.ts";
 import { PROJECT_ID_PATTERN, RegistryError } from "./registry.ts";
 import type { Registry, RegistryEntry } from "./registry.ts";
 import { API } from "./shared/api.ts";
 import {
+  AddProjectRequestSchema,
   AddProjectResponseSchema,
   ChooseFolderResponseSchema,
   InspectProjectResponseSchema,
+  OpenTerminalRequestSchema,
+  OpenTerminalResponseSchema,
   ProjectListResponseSchema,
   ProjectPathRequestSchema,
   RemoveProjectRequestSchema,
   RemoveProjectResponseSchema,
 } from "./shared/model.ts";
-import type { AddProjectResponse, ChooseFolderResponse, InspectProjectResponse, ServerEvent, TrackedProject } from "./shared/model.ts";
+import type { AddProjectResponse, ClaudeCode, ChooseFolderResponse, InspectProjectResponse, ServerEvent, TrackedProject } from "./shared/model.ts";
 import { openWorkspace } from "./workspace.ts";
 import type { Workspace } from "./workspace.ts";
 
@@ -256,6 +261,24 @@ export function systemFolderDialog(platform: NodeJS.Platform = process.platform)
     });
 }
 
+// --- Opening a terminal -----------------------------------------------------------
+
+/** Opens the system's terminal in a folder. Rejects when it could not be opened. */
+export type OpenTerminal = (folder: string) => Promise<void>;
+
+/** Terminal on macOS, through `open`. Elsewhere there is none, and the page shows no button. */
+export function systemTerminal(platform: NodeJS.Platform = process.platform): OpenTerminal | null {
+  if (platform !== "darwin") return null;
+  return (folder) =>
+    new Promise<void>((done, fail) => {
+      // No shell: the folder is one argument, whatever its name holds.
+      execFile("/usr/bin/open", ["-a", "Terminal", folder], { encoding: "utf8", timeout: 15_000 }, (error, _stdout, stderr) => {
+        if (error) fail(new Error((stderr || error.message).trim().slice(0, 300)));
+        else done();
+      });
+    });
+}
+
 // --- Whether a folder can be tracked -----------------------------------------------
 
 /** `~/code/game/`, `"/Users/me/My Game"` and `file:///Users/me/game` as paths. */
@@ -308,7 +331,7 @@ const inside = (parent: string, child: string): boolean => child !== parent && c
  */
 export async function inspectFolder(registry: Registry, typed: string): Promise<InspectProjectResponse> {
   const cleaned = cleanPath(typed);
-  const blank = { git: false, configured: false, specRoot: DEFAULT_SPEC_ROOT, specFiles: 0, wouldWrite: [], notes: [] };
+  const blank = { git: false, configured: false, specRoot: DEFAULT_SPEC_ROOT, specFiles: 0, wouldWrite: [], claudeCode: null, notes: [] };
   const refuse = (path: string, code: NonNullable<InspectProjectResponse["problem"]>["code"], message: string, more: { projectId?: string; suggestion?: string } = {}): InspectProjectResponse => ({
     ...blank,
     ok: false,
@@ -382,24 +405,27 @@ export async function inspectFolder(registry: Registry, typed: string): Promise<
     specRoot: init.specRoot,
     specFiles: countMarkdown(join(path, init.specRoot)),
     wouldWrite: [...init.filesWritten],
+    claudeCode: null,
     notes,
   };
 }
 
 /** `speckeeper init` in a folder, for a route: what the person can do something about is a 409 with the reason. */
-export async function setUp(path: string): Promise<Pick<AddProjectResponse, "created" | "filesWritten" | "warnings">> {
+export async function setUp(path: string): Promise<Pick<AddProjectResponse, "created" | "filesWritten" | "warnings" | "claudeCode">> {
   try {
     const init = await initProject(path);
-    return { created: init.created, filesWritten: [...init.filesWritten], warnings: [...init.warnings] };
+    return { created: init.created, filesWritten: [...init.filesWritten], warnings: [...init.warnings], claudeCode: null };
   } catch (e) {
     if (e instanceof LockHeldError || e instanceof ConfigError) throw new HttpError(409, "failed", e.message);
     throw new HttpError(409, "failed", `the folder could not be set up: ${e instanceof Error ? e.message : String(e)}`);
   }
 }
 
+const copied = (c: Connection): ClaudeCode => ({ found: c.found, parts: c.parts.map((p) => ({ ...p })) });
+
 // --- Routes -----------------------------------------------------------------------
 
-export function registerProjects(app: FastifyInstance, host: ProjectHost, options: { readonly chooseFolder: ChooseFolder | null }): void {
+export function registerProjects(app: FastifyInstance, host: ProjectHost, options: { readonly chooseFolder: ChooseFolder | null; readonly openTerminal: OpenTerminal | null; readonly claudeCode: ClaudeConnector | null }): void {
   const { registry } = host;
 
   read(app, API.projects, ProjectListResponseSchema, async () => {
@@ -409,7 +435,19 @@ export function registerProjects(app: FastifyInstance, host: ProjectHost, option
       registry: registry.file,
       setAside: registry.setAside(),
       folderDialog: options.chooseFolder !== null,
+      terminal: options.openTerminal !== null,
     };
+  });
+
+  mutation(app, scoped(API.openTerminal), { body: OpenTerminalRequestSchema, response: OpenTerminalResponseSchema }, async (_body, request) => {
+    const { entry } = await host.of(request);
+    if (options.openTerminal === null) throw new HttpError(409, "failed", "the workspace cannot open a terminal on this system");
+    try {
+      await options.openTerminal(entry.path);
+    } catch (e) {
+      throw new HttpError(409, "failed", `the terminal could not be opened: ${e instanceof Error ? e.message : String(e)}`);
+    }
+    return { ok: true as const };
   });
 
   mutation(app, API.chooseFolder, { body: ProjectPathRequestSchema.partial(), response: ChooseFolderResponseSchema }, async (_body, request) => {
@@ -429,20 +467,23 @@ export function registerProjects(app: FastifyInstance, host: ProjectHost, option
 
   mutation(app, API.inspectProject, { body: ProjectPathRequestSchema, response: InspectProjectResponseSchema }, async (body) => {
     try {
-      return await inspectFolder(registry, body.path);
+      const found = await inspectFolder(registry, body.path);
+      return found.ok && options.claudeCode !== null ? { ...found, claudeCode: copied(options.claudeCode.inspect(found.path)) } : found;
     } catch (e) {
       return registryFailure(e);
     }
   });
 
-  mutation(app, API.addProject, { body: ProjectPathRequestSchema, response: AddProjectResponseSchema }, async (body) => {
+  mutation(app, API.addProject, { body: AddProjectRequestSchema, response: AddProjectResponseSchema }, async (body) => {
     try {
       const found = await inspectFolder(registry, body.path);
       if (!found.ok) throw new HttpError(found.problem?.code === "already-tracked" || found.problem?.code === "invalid-config" ? 409 : 400, found.problem?.code === "not-found" ? "not-found" : "failed", found.problem?.message ?? "the folder cannot be tracked");
       // Set up first: a folder that cannot be set up is not tracked.
       const init = await setUp(found.path);
       const entry = registry.add(found.path);
-      return { ok: true as const, id: entry.id, path: entry.path, name: entry.name, ...init };
+      // Last, and only when the page asked for it: the project is tracked whether or not this works.
+      const claudeCode = body.connect && options.claudeCode !== null ? copied(await options.claudeCode.connect(found.path)) : null;
+      return { ok: true as const, id: entry.id, path: entry.path, name: entry.name, ...init, claudeCode };
     } catch (e) {
       return registryFailure(e);
     }

@@ -21,11 +21,12 @@
 import Fastify from "fastify";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { ClaudeConnector } from "../connect/index.ts";
 import { createAutomaticSync } from "./automatic.ts";
 import type { AutomaticController } from "./automatic.ts";
 import { registerInbox } from "./inbox.ts";
-import { ProjectHost, registerProjects, systemFolderDialog, writeEvent } from "./projects.ts";
-import type { ChooseFolder } from "./projects.ts";
+import { ProjectHost, registerProjects, systemFolderDialog, systemTerminal, writeEvent } from "./projects.ts";
+import type { ChooseFolder, OpenTerminal } from "./projects.ts";
 import { registerPlans } from "./plans.ts";
 import { registerRequirements, systemFileDialog } from "./requirements.ts";
 import type { ChooseFile } from "./requirements.ts";
@@ -76,6 +77,10 @@ export interface AppOptions {
   readonly env?: NodeJS.ProcessEnv | undefined;
   /** Opens the folder dialog. Default: the system's, where there is one. Null: there is none. */
   readonly chooseFolder?: ChooseFolder | null;
+  /** Opens a terminal in a project's folder. Default: the system's, where there is one. Null: there is none. */
+  readonly openTerminal?: OpenTerminal | null;
+  /** Connects Claude Code when a project is added. Default null: the user's setup is neither looked at nor changed. */
+  readonly claudeCode?: ClaudeConnector | null;
   /** Opens the file dialog, for choosing a session export. Default: the system's, where there is one. Null: there is none. */
   readonly chooseFile?: ChooseFile | null;
   /**
@@ -230,7 +235,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
 
   // --- Projects ------------------------------------------------------------
 
-  registerProjects(app, host, { chooseFolder: options.chooseFolder === undefined ? systemFolderDialog() : options.chooseFolder });
+  registerProjects(app, host, { chooseFolder: options.chooseFolder === undefined ? systemFolderDialog() : options.chooseFolder, openTerminal: options.openTerminal === undefined ? systemTerminal() : options.openTerminal, claudeCode: options.claudeCode ?? null });
 
   // --- Reader --------------------------------------------------------------
 

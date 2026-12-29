@@ -2,6 +2,215 @@
   "schema": 1,
   "document": "keeper.document",
   "rules": {
+    "CONNECT-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T19:12:41.990Z",
+      "model": null,
+      "digest": "sha256:05c321bf312983d624017ec258a6aed60db58df22466310e69fc9b4c3b3228d8",
+      "sources": [
+        {
+          "path": "src/connect/index.ts",
+          "lines": [
+            128,
+            157
+          ],
+          "quote": "[\"mcp\", \"add\", \"--scope\", \"user\", SERVER_NAME, \"--\", \"node\", LAUNCHER, \"mcp\"],"
+        },
+        {
+          "path": "src/connect/index.ts",
+          "lines": [
+            150,
+            157
+          ],
+          "quote": "symlinkSync(join(SKILLS_SOURCE, part.name), part.where, \"junction\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/connect.test.ts",
+          "name": "CONNECT-01: init registers the server for the user and links both skills, and says so"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T19:12:41.990Z",
+        "client": "claude-code 2.1.358",
+        "note": "The user asked for init and the workspace's add-project step to connect Claude Code automatically, as proposed to them."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:15:43.230Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CONNECT-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T19:12:41.990Z",
+      "model": null,
+      "digest": "sha256:172f019fca1de06650d8ebdc50da9d0fbd465e1c770ade278ed17ac8c52590c9",
+      "sources": [
+        {
+          "path": "src/connect/index.ts",
+          "lines": [
+            144,
+            148
+          ],
+          "quote": "if (part.state !== \"missing\") {"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/connect.test.ts",
+          "name": "CONNECT-02: init run again adds only what is missing"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T19:12:41.990Z",
+        "client": "claude-code 2.1.358",
+        "note": "The user asked for init and the workspace's add-project step to connect Claude Code automatically, as proposed to them."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:15:43.393Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CONNECT-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T19:12:41.990Z",
+      "model": null,
+      "digest": "sha256:71cceb030c8cfd4876445bb8862e2cad1aad2c0a6557cec3ca82866c061889ec",
+      "sources": [
+        {
+          "path": "src/connect/index.ts",
+          "lines": [
+            94,
+            119
+          ],
+          "quote": "part(\"blocked\", `another MCP server is registered under this name and was kept."
+        },
+        {
+          "path": "src/connect/index.ts",
+          "lines": [
+            111,
+            119
+          ],
+          "quote": "\"there is another skill of this name, and it was kept."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/connect.test.ts",
+          "name": "CONNECT-03: another server or skill of the same name is kept and reported, and init still succeeds"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T19:12:41.990Z",
+        "client": "claude-code 2.1.358",
+        "note": "The user asked for init and the workspace's add-project step to connect Claude Code automatically, as proposed to them."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:15:43.561Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CONNECT-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T19:12:41.990Z",
+      "model": null,
+      "digest": "sha256:ebde5aa767dccd210d8e95403bf6bc91ebb4cd72c6879b6a8ae33b728045a33b",
+      "sources": [
+        {
+          "path": "src/cli/init.ts",
+          "lines": [
+            30,
+            32
+          ],
+          "quote": "dryRun ? connector.inspect(result.projectRoot) : await connector.connect(result.projectRoot);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/connect.test.ts",
+          "name": "CONNECT-04: --dry-run lists what would be connected and --no-connect leaves Claude Code alone; neither changes it"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T19:12:41.990Z",
+        "client": "claude-code 2.1.358",
+        "note": "The user asked for init and the workspace's add-project step to connect Claude Code automatically, as proposed to them."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:15:43.721Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CONNECT-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T19:12:41.990Z",
+      "model": null,
+      "digest": "sha256:eefc9d6a80b1347931a6a8b2e826aa227cef1e19694950f88185fec69970008f",
+      "sources": [
+        {
+          "path": "src/connect/index.ts",
+          "lines": [
+            156,
+            160
+          ],
+          "quote": "parts.push({ ...part, state: \"blocked\", detail: `it could not be added: ${message(e)}"
+        },
+        {
+          "path": "src/cli/init.ts",
+          "lines": [
+            8,
+            12
+          ],
+          "quote": "if (!connection.found) return [\"Claude Code was not found, so it was not connected."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/connect.test.ts",
+          "name": "CONNECT-05: without Claude Code, or when registering fails, the project is set up and the person is told what to run"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T19:12:41.990Z",
+        "client": "claude-code 2.1.358",
+        "note": "The user asked for init and the workspace's add-project step to connect Claude Code automatically, as proposed to them."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:15:43.879Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
     "DESCRIBE-01": {
       "origin": "document",
       "commit": "unknown",
@@ -406,18 +615,26 @@
     },
     "NEW-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T06:23:29.656Z",
+      "commit": "unknown",
+      "time": "2026-12-29T19:12:58.050Z",
       "model": null,
-      "digest": "sha256:9ade3a7702f36423046a235de6215a9fc4a0060794f204c56090e561b60b2ada",
+      "digest": "sha256:fa72c14e52f7a50d064db4e97d76096d3b3cd132a629b9a669ef32f5efbc69f1",
       "sources": [
         {
           "path": "src/project/init.ts",
           "lines": [
-            60,
+            46,
             95
           ],
-          "quote": "const files = [...(configFile ? [CONFIG_PATH] : []), ...(ignoreNext ? [\".gitignore\"] : [])];"
+          "quote": "await withProjectLock(location, \"init\", async () => {"
+        },
+        {
+          "path": "src/cli/init.ts",
+          "lines": [
+            29,
+            33
+          ],
+          "quote": "const connector = values[\"no-connect\"] ? undefined : io.claudeCode;"
         }
       ],
       "tests": [
@@ -428,14 +645,49 @@
         {
           "path": "test/project.test.ts",
           "name": "NEW-01: init in an empty directory and in a folder without Git, and it can run again"
+        },
+        {
+          "path": "test/connect.test.ts",
+          "name": "CONNECT-04: --dry-run lists what would be connected and --no-connect leaves Claude Code alone; neither changes it"
         }
       ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T19:12:58.050Z",
+        "client": "claude-code 2.1.358"
+      },
       "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:23:29.656Z",
+        "time": "2026-12-29T19:15:43.054Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "NEW-01",
+        "text": "`speckeeper init` creates `.speckeeper/project.toml` with a project ID, spec root and exclusions, and adds `.speckeeper/local/` to .gitignore. It works in a Git repository, an empty directory or a folder without Git.",
+        "sources": [
+          {
+            "path": "src/project/init.ts",
+            "lines": [
+              60,
+              95
+            ],
+            "quote": "const files = [...(configFile ? [CONFIG_PATH] : []), ...(ignoreNext ? [\".gitignore\"] : [])];"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/project.test.ts",
+            "name": "NEW-01: init in a Git repository writes project.toml and ignores local files"
+          },
+          {
+            "path": "test/project.test.ts",
+            "name": "NEW-01: init in an empty directory and in a folder without Git, and it can run again"
+          }
+        ],
+        "time": "2026-12-29T19:12:58.050Z"
       }
     },
     "NEW-02": {
@@ -487,44 +739,49 @@
     "NEW-03": {
       "origin": "hand",
       "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T06:23:29.916Z",
+      "time": "2026-12-29T21:27:06.384Z",
       "model": null,
-      "digest": "sha256:3b40a55275d5ef85ba0d586ff86ff18c08c451246b94f977adb53e89dcf0abe7",
-      "sources": [
-        {
-          "path": "src/model/prompts.ts",
-          "lines": [
-            48,
-            60
-          ],
-          "quote": "- Do not narrate the implementation. Do not name private functions, variables or data structures."
-        },
-        {
-          "path": "src/model/prompts.ts",
-          "lines": [
-            138,
-            150
-          ],
-          "quote": "\"- example: draw it from a test when one covers the rule, with its concrete values.\","
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/document.test.ts",
-          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
-        },
-        {
-          "path": "test/model.test.ts",
-          "name": "PRV-03: material is data between tags it cannot close, with line numbers"
-        }
-      ],
-      "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:31:49.591Z",
-        "client": "claude-code 2.1.358",
-        "note": "The tests cover the rule's example (lines, quote, named test, no Rationale) and the default of 12 rules; none asserts the instruction against implementation narration."
+      "digest": "sha256:c9a9ce0f0da0e5848ac1cf0a0c27e8f5e8afe677884100061d728032e300ce93",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T21:27:06.384Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "NEW-03",
+        "text": "Ask the model for observable behavior only, never implementation narration or invented rationale. Each rule carries evidence as a path, line range and a quote found inside that range. Name covering tests where they exist and draw the example from one when possible. Default to at most 12 rules per document per run.",
+        "sources": [
+          {
+            "path": "src/model/prompts.ts",
+            "lines": [
+              48,
+              60
+            ],
+            "quote": "- Do not narrate the implementation. Do not name private functions, variables or data structures."
+          },
+          {
+            "path": "src/model/prompts.ts",
+            "lines": [
+              138,
+              150
+            ],
+            "quote": "\"- example: draw it from a test when one covers the rule, with its concrete values.\","
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/document.test.ts",
+            "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+          },
+          {
+            "path": "test/model.test.ts",
+            "name": "PRV-03: material is data between tags it cannot close, with line numbers"
+          }
+        ],
+        "time": "2026-12-29T21:27:06.384Z"
       }
     },
     "NEW-04": {
@@ -787,6 +1044,186 @@
         "tool": "mcp.mark_implemented",
         "time": "2026-12-29T06:23:30.803Z",
         "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-11": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:06.384Z",
+      "model": null,
+      "digest": "sha256:e79bc9a9aaefd6ee005a81097fb7554f1ede9787b6bbe305268cee83942f996f",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T21:27:06.384Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "NEW-11",
+        "text": null,
+        "sources": [
+          {
+            "path": "src/pipeline/pick.ts",
+            "lines": [
+              57,
+              57
+            ],
+            "quote": "const model = openModel(project, { model: PICK_MODEL, env: options.env });"
+          },
+          {
+            "path": "src/pipeline/pick.ts",
+            "lines": [
+              84,
+              112
+            ],
+            "quote": "const reasons = new Map(answer.analyze.map((a) => [a.folder, a.reason]));"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/pick.test.ts",
+            "name": "NEW-11: one request to opus holds names and no contents; its choice comes back by the plan's keys"
+          },
+          {
+            "path": "test/pick.test.ts",
+            "name": "NEW-11: nothing is sent without approval, and a model that cannot answer gives no choice"
+          },
+          {
+            "path": "test/pick.test.ts",
+            "name": "NEW-11: document --pick asks about the names, shows the choice, then asks about the files it chose"
+          }
+        ],
+        "time": "2026-12-29T21:27:06.384Z"
+      }
+    },
+    "NEW-12": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:d08e996cf888b9ad0fdadf474d0ca3d5e475bcb00551f219b147eaca528678f0",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      }
+    },
+    "NEW-13": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:ab7e83d101c06913dc6f387f8fdf34c121e9e1ed4efd4d024ba59b360f62939b",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      }
+    },
+    "NEW-14": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:273b1b47d71cb436e9f207325564c2a6ba4b23fb7ce207a55e74d3eb6cc552b7",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      }
+    },
+    "NEW-15": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:500005fe892d81a384862e3aca9594e8f65e562abe5a05abab7daa0620723f73",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      }
+    },
+    "NEW-16": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:74293282588bc942281294057f78bec35c4319ecde0afb996a10de225157cf37",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      }
+    },
+    "NEW-17": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:25efc71d4598dce18a73bbfccb7f2dd8583127216f712791d62c87212a331ce5",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      }
+    },
+    "NEW-18": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:05741bf74fed8290ea74b20f7279c8f1be0091ab4ad52f23a5b073073680261b",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      }
+    },
+    "NEW-19": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:40.988Z",
+      "model": null,
+      "digest": "sha256:5bc3682504b0c7a8d30a65575e95b62fb8363d5ac28a568694479b0fc60a8020",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:40.988Z",
+        "client": "claude-code 2.1.358",
+        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
       }
     }
   }

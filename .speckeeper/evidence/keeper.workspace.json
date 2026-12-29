@@ -456,24 +456,40 @@
     },
     "UI-11": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T06:31:34.433Z",
+      "commit": "unknown",
+      "time": "2026-12-29T19:12:58.050Z",
       "model": null,
-      "digest": "sha256:fe5b8df7ea9499e279802a172e416c7dc675069c4f5cb6b5930f79aeda6736c9",
+      "digest": "sha256:13c1ad9aa09e61a53004635c533c2ac3f7baa73e46c0f7d7e3119c3ee395028c",
       "sources": [
         {
           "path": "src/server/projects.ts",
           "lines": [
-            438,
-            451
+            478,
+            487
           ],
           "quote": "const init = await setUp(found.path);"
         },
         {
           "path": "src/server/projects.ts",
           "lines": [
-            105,
-            115
+            478,
+            487
+          ],
+          "quote": "const claudeCode = body.connect && options.claudeCode !== null ? copied(await options.claudeCode.connect(found.path)) : null;"
+        },
+        {
+          "path": "src/web/src/pages/AddProject.tsx",
+          "lines": [
+            160,
+            164
+          ],
+          "quote": "<Connect claude={found.claudeCode} connect={connect} onConnect={setConnect} />"
+        },
+        {
+          "path": "src/server/projects.ts",
+          "lines": [
+            104,
+            120
           ],
           "quote": "if (typeof id !== \"string\" || !PROJECT_ID_PATTERN.test(id)) throw new HttpError(404, \"not-found\", \"no such project\");"
         },
@@ -481,7 +497,7 @@
           "path": "src/server/projects.ts",
           "lines": [
             190,
-            193
+            205
           ],
           "quote": "state: \"missing\", problem: \"The folder is not there any more: it was moved, renamed or deleted.\" };"
         }
@@ -493,6 +509,10 @@
         },
         {
           "path": "test/server/projects.test.ts",
+          "name": "adding a project shows what it would connect in Claude Code, and connects it only when the page asks"
+        },
+        {
+          "path": "test/server/projects.test.ts",
           "name": "a tracked folder that has moved or gone is listed as missing, answers nothing, and can be removed"
         },
         {
@@ -500,12 +520,63 @@
           "name": "every route of a project answers for that project alone, and for nothing that is not tracked"
         }
       ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T19:12:58.050Z",
+        "client": "claude-code 2.1.358"
+      },
       "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:31:34.433Z",
+        "time": "2026-12-29T19:15:44.035Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "UI-11",
+        "text": "Let the developer add a project from the browser by choosing or typing a folder: set the folder up as `init` would, then track it. Dropping a project removes it from the list and changes nothing in its folder. Address every project by its registry ID, never by a path taken from a request. List a project whose folder is gone as missing and offer to drop it.",
+        "sources": [
+          {
+            "path": "src/server/projects.ts",
+            "lines": [
+              438,
+              451
+            ],
+            "quote": "const init = await setUp(found.path);"
+          },
+          {
+            "path": "src/server/projects.ts",
+            "lines": [
+              105,
+              115
+            ],
+            "quote": "if (typeof id !== \"string\" || !PROJECT_ID_PATTERN.test(id)) throw new HttpError(404, \"not-found\", \"no such project\");"
+          },
+          {
+            "path": "src/server/projects.ts",
+            "lines": [
+              190,
+              193
+            ],
+            "quote": "state: \"missing\", problem: \"The folder is not there any more: it was moved, renamed or deleted.\" };"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/server/projects.test.ts",
+            "name": "inspecting says what tracking would write before anything is written; adding runs init and writes just that"
+          },
+          {
+            "path": "test/server/projects.test.ts",
+            "name": "a tracked folder that has moved or gone is listed as missing, answers nothing, and can be removed"
+          },
+          {
+            "path": "test/server/projects.test.ts",
+            "name": "every route of a project answers for that project alone, and for nothing that is not tracked"
+          }
+        ],
+        "time": "2026-12-29T19:12:58.050Z"
       }
     },
     "UI-12": {
@@ -564,6 +635,139 @@
         "tool": "mcp.mark_implemented",
         "time": "2026-12-29T06:31:34.563Z",
         "client": "claude-code 2.1.358"
+      }
+    },
+    "UI-13": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T18:50:06.598Z",
+      "model": null,
+      "digest": "sha256:f36ef7545aa9f9c8324698fb836a25ad26170283861a30ccd024dd101d8742e4",
+      "sources": [
+        {
+          "path": "src/server/projects.ts",
+          "lines": [
+            266,
+            278
+          ],
+          "quote": "execFile(\"/usr/bin/open\", [\"-a\", \"Terminal\", folder]"
+        },
+        {
+          "path": "src/server/projects.ts",
+          "lines": [
+            436,
+            446
+          ],
+          "quote": "await options.openTerminal(entry.path);"
+        },
+        {
+          "path": "src/web/src/App.tsx",
+          "lines": [
+            329,
+            329
+          ],
+          "quote": "{!unknown && data?.terminal ? <OpenTerminal path={entry?.path} /> : null}"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "UI-13: open terminal opens the selected project's folder, taken from the registry and never from the request"
+        },
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "UI-13: a terminal that cannot be opened is said, and a system without one is reported so the button is left out"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirement",
+        "time": "2026-12-29T18:50:06.598Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a simple button that opens a terminal in the currently selected project."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:52:50.684Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "UI-14": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:06.384Z",
+      "model": null,
+      "digest": "sha256:abb0f61d45b44aa4046416357c839259ad6136b345cf85b1b81d504de3272acd",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T21:27:06.384Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "UI-14",
+        "text": null,
+        "sources": [
+          {
+            "path": "src/server/start.ts",
+            "lines": [
+              185,
+              189
+            ],
+            "quote": "const work = pickFolders(p, { signal: job.stop.signal, env: options.env }"
+          },
+          {
+            "path": "src/web/src/pages/Start.tsx",
+            "lines": [
+              159,
+              161
+            ],
+            "quote": "postJson(scoped(API.pickFolders), {}, PickFoldersResponseSchema)"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/pick.test.ts",
+            "name": "UI-14: looking at the plan asks no model; choosing folders does, and starts no documenting"
+          }
+        ],
+        "time": "2026-12-29T21:27:06.384Z"
+      }
+    },
+    "UI-15": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:41.368Z",
+      "model": null,
+      "digest": "sha256:1025de062e802b7514e31d62129694841cb44d5f7b17c4043bff1d1fae9dd48a",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.368Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked to run an audit headless from the UI, 2026-12-29"
+      }
+    },
+    "UI-16": {
+      "origin": "hand",
+      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "time": "2026-12-29T21:27:41.368Z",
+      "model": null,
+      "digest": "sha256:3a0f7f9aad0c837fd431209c565b40fc86e259f50ef75ed2d2dff5f250945f2e",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.368Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked to run an audit headless from the UI, 2026-12-29"
       }
     }
   }

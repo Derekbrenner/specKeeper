@@ -21,7 +21,7 @@ import type { FastifyInstance } from "fastify";
 import { loadSpecSet } from "../documents/index.ts";
 import { fileStates, headCommit, openRepository } from "../git/index.ts";
 import { openModel } from "../model/index.ts";
-import { documentCode, importSession, normalizeRoot, planDocuments, surveyFiles, syncCommits } from "../pipeline/index.ts";
+import { documentCode, importSession, normalizeRoot, pickFolders, planDocuments, surveyFiles, syncCommits } from "../pipeline/index.ts";
 import type { SessionApprovalRequest, SessionReport, SyncApprovalRequest, SyncOptions, SyncReport } from "../pipeline/index.ts";
 import { ConfigError, DEFAULT_EXCLUDE, relativePathProblem } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
@@ -38,6 +38,7 @@ import {
   AddProjectResponseSchema,
   ApproveRunRequestSchema,
   ApproveRunResponseSchema,
+  PickFoldersResponseSchema,
   PlanResponseSchema,
   SessionAnswerResponseSchema,
   SessionImportRequestSchema,
@@ -178,6 +179,25 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
       if (e instanceof HttpError) throw e;
       throw new HttpError(409, "failed", e instanceof Error ? e.message : String(e));
     }
+  });
+
+  // The page says that names are sent, and to whom, beside the button that asks for this: pressing it is the approval.
+  mutation(app, scoped(API.pickFolders), { body: z.object({}), response: PickFoldersResponseSchema }, async (_body, request) => {
+    const opened = await host.of(request);
+    const p = await project(opened);
+    const job: Job = { projectId: opened.entry.id, runId: null, stop: new AbortController(), answer: null, done: Promise.resolve() };
+    const work = pickFolders(p, { signal: job.stop.signal, env: options.env }, { started: (id) => (job.runId = id), approve: async () => true });
+    jobs.add(job);
+    job.done = work.then(
+      () => {},
+      () => {},
+    ).finally(() => {
+      jobs.delete(job);
+      opened.workspace.refresh();
+    });
+    const report = await work.catch(fail);
+    if (report.outcome !== "picked") throw new HttpError(409, "failed", report.reason ?? "no folders were chosen");
+    return { ok: true as const, runId: report.runId, about: report.about, leftOut: report.leftOut, picks: report.picks.map((x) => ({ ...x })) };
   });
 
   // --- Setting up a tracked folder that has no project.toml --------------------------

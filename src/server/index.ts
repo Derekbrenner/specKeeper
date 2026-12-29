@@ -6,6 +6,7 @@
  */
 import { createServer } from "node:net";
 import { realpathSync } from "node:fs";
+import type { ClaudeConnector } from "../connect/index.ts";
 import { buildApp } from "./app.ts";
 import { DEFAULT_AUTOMATIC_INTERVAL_MS } from "./automatic.ts";
 import { ProjectHost } from "./projects.ts";
@@ -45,6 +46,8 @@ export interface ServeOptions {
   readonly env?: NodeJS.ProcessEnv;
   /** Opens the folder dialog. Default: the system's. Null: none. */
   readonly chooseFolder?: ChooseFolder | null;
+  /** Connects Claude Code when a project is added. Default null: the user's setup is neither looked at nor changed. */
+  readonly claudeCode?: ClaudeConnector | null;
   /** How often automatic sync looks at HEAD, in milliseconds. Default `DEFAULT_AUTOMATIC_INTERVAL_MS`. Null: never by itself. */
   readonly automaticIntervalMs?: number | null;
 }
@@ -105,6 +108,7 @@ export async function startServer(options: ServeOptions = {}): Promise<RunningSe
     webRoot: options.webRoot === undefined ? WEB_ROOT : options.webRoot,
     launchProject: projectId,
     env: options.env,
+    claudeCode: options.claudeCode ?? null,
     automatic: { intervalMs: options.automaticIntervalMs === undefined ? DEFAULT_AUTOMATIC_INTERVAL_MS : options.automaticIntervalMs },
     ...(options.chooseFolder === undefined ? {} : { chooseFolder: options.chooseFolder }),
   });

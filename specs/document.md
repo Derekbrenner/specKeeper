@@ -4,7 +4,7 @@ id: keeper.document
 kind: behavior
 status: draft
 title: Documenting code and writing specs
-paths: ["src/project/**", "src/pipeline/document.ts", "src/pipeline/survey.ts", "src/pipeline/plan.ts", "src/pipeline/match.ts", "src/model/**", "src/context/**", "src/describe/**", "src/pipeline/extract.ts", "src/pipeline/extract-anchor.ts"]
+paths: ["src/project/**", "src/connect/**", "src/pipeline/document.ts", "src/pipeline/survey.ts", "src/pipeline/plan.ts", "src/pipeline/match.ts", "src/model/**", "src/context/**", "src/describe/**", "src/pipeline/extract.ts", "src/pipeline/extract-anchor.ts"]
 links:
   - {rel: depends_on, target: keeper.format}
   - {rel: depends_on, target: keeper.privacy}
@@ -18,6 +18,19 @@ rule_tags:
   EXTRACT-02: { feature: extract }
   EXTRACT-03: { feature: extract }
   EXTRACT-04: { feature: extract }
+  CONNECT-01: { feature: connect }
+  CONNECT-02: { feature: connect }
+  CONNECT-03: { feature: connect }
+  CONNECT-04: { feature: connect }
+  CONNECT-05: { feature: connect }
+  NEW-12: { feature: import }
+  NEW-13: { feature: import }
+  NEW-14: { feature: import }
+  NEW-15: { feature: import }
+  NEW-16: { feature: import }
+  NEW-17: { feature: import }
+  NEW-18: { feature: import }
+  NEW-19: { feature: [import, audit] }
 ---
 
 ## Intent
@@ -25,9 +38,9 @@ A developer gets a useful first specification of existing code in one command, o
 
 ## Requirements
 
-- [NEW-01] `speckeeper init` creates `.speckeeper/project.toml` with a project ID, spec root and exclusions, and adds `.speckeeper/local/` to .gitignore. It works in a Git repository, an empty directory or a folder without Git.
+- [NEW-01] `speckeeper init` creates `.speckeeper/project.toml` with a project ID, spec root and exclusions, and adds `.speckeeper/local/` to .gitignore. It then connects Claude Code to SpecKeeper for this user, unless `--no-connect` is given. It works in a Git repository, an empty directory or a folder without Git.
 - [NEW-02] `speckeeper document [paths]` surveys tracked files under the given paths after exclusions. It proposes feature documents with path globs. Before any file is sent, show the documents, file counts and estimated cost and wait for confirmation or `--yes`.
-- [NEW-03] Ask the model for observable behavior only, never implementation narration or invented rationale. Each rule carries evidence as a path, line range and a quote found inside that range. Name covering tests where they exist and draw the example from one when possible. Default to at most 12 rules per document per run.
+- [NEW-03] Ask the model for observable behavior only, never implementation narration or invented rationale. Each rule carries evidence as a path, line range and a quote found inside that range. Name covering tests where they exist and draw the example from one when possible. Ask for the rules a user or caller would miss if they were gone, and give the model no number to aim for; a limit on rules per document applies only when the developer sets one.
 - [NEW-04] Verify every evidence reference mechanically against the analyzed commit. Drop a rule whose path, range or quote fails and report it. Write surviving rules as observed in a draft document with its evidence file.
 - [NEW-05] Make reruns idempotent. Match proposed rules to existing ones. Add only new behavior. Never change a confirmed or hand-edited rule and never duplicate a rule.
 - [NEW-06] End each run with at most ten rules worth confirming, each with a reason. Rank untested rules, public interfaces and rules the model flags as likely decisions first.
@@ -44,10 +57,24 @@ A developer gets a useful first specification of existing code in one command, o
 - [EXTRACT-02] {observed} Experimental: extract checks the model's answer mechanically. A claim whose quoted text is not in the document's prose counts for nothing. A supported or contradicted claim with no citation, or with one that is not in the lines sent, is reported as unverified. An existing rule the model says states or conflicts with a claim must be in force, or the reference is dropped.
 - [EXTRACT-03] {observed} Experimental: extract changes no document and no evidence, with or without `--dry-run`, and leaves only a run record. Its report counts the rules, links and disputes a writing version would make, and lists the prose no claim reaches.
 - [EXTRACT-04] {observed} Experimental: extract compares the prose with the files the document's paths cover, or surveys the project when it names none, within a size limit. Before sending it shows the prose sections, the files chosen and those left out with the reason, and waits for approval or `--yes`. `--offline` stops there.
+- [CONNECT-01] Connecting Claude Code registers SpecKeeper's MCP server once for the user and links the planning and building skills into the user's Claude Code skills, so that both work in every project, and names each thing it added; nothing about it is written into the project.
+- [CONNECT-02] Connecting again adds only what is missing and leaves what is connected as it is.
+- [CONNECT-03] A different server or skill under one of SpecKeeper's names, or Claude Code settings that cannot be read, are never overwritten: they are kept, and the person is told what is not connected and why.
+- [CONNECT-04] `speckeeper init --dry-run` lists what would be connected, and neither it nor `--no-connect` changes the user's Claude Code setup.
+- [CONNECT-05] When Claude Code is not found or cannot be connected, the project is set up all the same and the person is told what to do.
+- [NEW-11] `speckeeper document --pick` has Opus map the project into the features a user would name, usually 8 to 15 in a large project and fewer in a small one, each with the folders and files that make it up and the tests that cover them. It is sent the names of the project's folders and files after exclusions and the headings of its README, and nothing else that is in them, once that is approved or with `--yes`. It says what the project is, why each feature was chosen and what was left out. Documenting the chosen features then shows its own preview and asks as usual.
+- [NEW-12] Documenting mapped features writes one document per feature, covering all of that feature's folders and tests, instead of one document per folder.
+- [NEW-13] Every request that documents a feature carries the project's whole feature list and what each kind of document is for, and asks for behavior that belongs to another feature to be left to that feature.
+- [NEW-14] Exact ports, setting names, file locations and similar values that a rebuild could change go to the project's one implementation document, whichever feature they were read in, and feature documents state the behavior without them.
+- [NEW-15] A feature whose files do not fit one request is documented over several, each keeping tests with the code they test and carrying the rules found so far, and no readable text file is left out for its size.
+- [NEW-16] An import ends by saying how much of the chosen source was read and names every file that was not, with the reason, and the workspace shows the same on the run.
+- [NEW-17] An import of mapped features leaves the project with one product document, which says what the product is for, what it does not do, how the specification is organized and when a rebuild is complete, and with a record of the few choices that shape it, giving a reason only where the project states one.
+- [NEW-18] An import leaves out code the project did not write, licenses, asset metadata and test fixtures, and says so, unless the developer names them.
+- [NEW-19] An import of mapped features finishes with an audit of the specification, included in the preview and estimate the developer approves, unless the developer leaves it out.
 
 ## Examples
 
-- [NEW-01] In a folder without Git, init succeeds and later commands report the revision as unknown.
+- [NEW-01] In a folder without Git, init succeeds and later commands report the revision as unknown. With `--no-connect` it writes the two project files and leaves Claude Code as it was.
 - [NEW-02] `speckeeper document src/combat` lists one proposed document, two files and an estimated cost, then waits.
 - [NEW-03] The LASER-01 rule cites src/combat/weapons.ts lines 14 to 17, quotes `target.health -= LASER_DAMAGE;` and names the test “laser damages on the firing tick”. No Rationale section is written.
 - [NEW-04] Replaying fixtures/document/response.json gives fixtures/document/expected.md byte for byte. Replaying response-fabricated.json gives the same file and reports the BEAM rule as dropped.
@@ -66,6 +93,20 @@ A developer gets a useful first specification of existing code in one command, o
 - [EXTRACT-02] A claim called supported whose quote is not on the cited lines shows as unverified with the reason. A claim quoting a sentence the document does not have is listed as not anchored.
 - [EXTRACT-03] `speckeeper extract app.product --yes` says that writing is not built and that the run did what `--dry-run` does; specs and evidence are byte for byte as before.
 - [EXTRACT-04] A document that covers `*.py` sends app.py and names big.py as left out for size. Without approval nothing is sent and the command fails.
+- [CONNECT-01] After `speckeeper init` in one new folder, a Claude Code session started in any other folder has the SpecKeeper tools and both skills.
+- [CONNECT-02] With the server registered and the skills not linked, `speckeeper init` in a project that is already set up links the two skills and says so. Run once more, it says that Claude Code is connected.
+- [CONNECT-03] The user has a skill of their own named spec-plan: it stays byte for byte, init reports it and still links spec-build.
+- [CONNECT-04] The dry run in a new folder names the MCP server, both skills and the files that would hold them, and none of them exists afterwards.
+- [CONNECT-05] With the claude command not on the PATH, init sets up the project, exits zero and prints the command that registers the server.
+- [NEW-11] In a shop with src/cart, src/checkout, src/payment, test/checkout and vendor/lib, `speckeeper document --pick` asks to send the names and README headings, lists Cart (src/cart) and Checkout (src/checkout, src/payment, test/checkout) with a reason each and vendor/lib as left out, then shows the files of those two features and asks again.
+- [NEW-12] Checkout is made of src/checkout, src/payment and test/checkout: one document covers the three, and test/checkout has no document of its own.
+- [NEW-13] The request for Checkout names Cart among the other features, so the rule on how a cart total is rounded is written once, in the Cart document.
+- [NEW-14] Four services each read their port from a setting: the implementation document holds the four ports and setting names, and no feature document names a port.
+- [NEW-15] A feature of 440 KB is sent in four requests and becomes one document. A 140 KB README is sent in two parts. The second request is told the rules of the first and does not repeat them.
+- [NEW-16] The report says 214 of 216 files were read and names logo.png as binary and data.bin as too large.
+- [NEW-17] After importing the shop, one document of kind product lists Cart and Checkout with the question each answers, and the choice of payment provider is recorded with the reason "Not recorded".
+- [NEW-18] A vendored image decoder and a font license in public/ get no rules and are listed as left out. `speckeeper document public/decoder` documents the decoder.
+- [NEW-19] The preview of an import lists the audit as its last step with its share of the estimate. With `--no-audit` the import ends after the last document.
 
 ## Rationale
 The first run decides whether the tool gets a second one. It has to produce something worth reading without asking for review. Mechanical evidence checks remove the worst model failure, a confident rule about code that does not exist.

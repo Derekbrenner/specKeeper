@@ -37,6 +37,7 @@ import { syncCommand } from "./sync.ts";
 import { tagCommand } from "./tag.ts";
 import { upkeepCommand } from "./upkeep.ts";
 import { serveCommand } from "../server/command.ts";
+import { claudeConnector } from "../connect/index.ts";
 import { viewCommand } from "../viewer/command.ts";
 
 /** Add a command here to make it available. */
@@ -107,6 +108,7 @@ const processIo: CliIo = {
   cwd: process.cwd(),
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),
+  claudeCode: claudeConnector(),
   ...(process.stdin.isTTY && process.stderr.isTTY ? { ask: askOnTerminal } : {}),
 };
 

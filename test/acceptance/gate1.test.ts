@@ -31,7 +31,7 @@ test("gate 1 step 1: init, then document src/combat --yes, gives expected.md byt
   const head = git(dir, "rev-parse", "HEAD").trim();
   const source = outside(dir);
 
-  await ok(box, dir, ["init"]);
+  await ok(box, dir, ["init", "--no-connect"]);
   // init itself adds one line to .gitignore (NEW-01); that is its only change outside .speckeeper/.
   const afterInit = outside(dir);
   assert.deepEqual(afterInit, { ...source, ".gitignore": ".speckeeper/local/\n" });
@@ -81,7 +81,7 @@ test("gate 1 step 3: document again changes no bytes; response-fabricated.json f
   assert.deepEqual(again.write.filesWritten, []);
 
   const clean = fixtureRepository();
-  await ok(box, clean, ["init"]);
+  await ok(box, clean, ["init", "--no-connect"]);
   const fabricated = await ok(box, clean, ["document", "src/combat", "--yes"], { replay: FABRICATED_RESPONSE });
   assert.equal(readText(clean, SPEC), EXPECTED);
   assert.match(fabricated.out, /Evidence rejected:\n  combat\.weapons \[BEAM\] [^\n]+\n(?!  )/, "exactly one rule is reported as dropped");

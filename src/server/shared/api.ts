@@ -31,6 +31,8 @@ export const API = {
   // `projectApi(id, API.inbox)` is `/api/p/<id>/inbox`. None is served without one.
   /** GET: project summary. */
   project: "/api/project",
+  /** POST {}: open the system's terminal in the project's folder, on this machine. Runs no command in it. */
+  openTerminal: "/api/open-terminal",
   /** GET: every document, reading order. */
   documents: "/api/documents",
   /** GET ?key=: one document. */
@@ -65,6 +67,8 @@ export const API = {
   cancelRun: "/api/runs/cancel",
   /** GET: the survey and plan of `document` for the whole project: proposed documents and their files. Opens no file and asks no model. */
   plan: "/api/plan",
+  /** POST {}: has a model choose which folders of the plan to document, from their names alone (`speckeeper document --pick`). Answers when it has. */
+  pickFolders: "/api/plan/pick",
   /** POST {}: `speckeeper init` in a tracked folder that has no project.toml yet. */
   setUp: "/api/set-up",
   /** POST StartRunRequest: start a command as a run. It waits for approval before anything is sent. */

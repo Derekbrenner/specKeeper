@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { API } from "../../../server/shared/api.ts";
 import { AddProjectResponseSchema, InspectProjectResponseSchema } from "../../../server/shared/model.ts";
-import type { InspectProjectResponse } from "../../../server/shared/model.ts";
+import type { ClaudeCode, InspectProjectResponse } from "../../../server/shared/model.ts";
 import { postJson } from "../api.ts";
 import { Icon } from "../components/Icons.tsx";
 import type { IconName } from "../components/Icons.tsx";
@@ -31,9 +31,46 @@ const WRITTEN: Record<string, string> = {
   ".gitignore": "one line added, .speckeeper/local/, so that local run records are never committed",
 };
 
+const partName = (part: ClaudeCode["parts"][number]): string => (part.kind === "server" ? `the MCP server ${part.name}` : `the skill ${part.name}`);
+
+function Parts({ parts }: { parts: ClaudeCode["parts"] }): ReactNode {
+  return (
+    <ul className="mt-1 space-y-0.5">
+      {parts.map((part) => <li key={part.name}>{partName(part)}<span className="text-muted">, {part.detail ?? <>in <code className="code">{part.where}</code></>}</span></li>)}
+    </ul>
+  );
+}
+
+/** The user's Claude Code setup: what is connected, and what tracking the project adds unless the box is cleared. */
+function Connect({ claude, connect, onConnect }: { claude: ClaudeCode; connect: boolean; onConnect: (connect: boolean) => void }): ReactNode {
+  const missing = claude.parts.filter((p) => p.state === "missing");
+  const blocked = claude.parts.filter((p) => p.state === "blocked");
+  return (
+    <>
+      <h3 className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">Claude Code</h3>
+      <ul className="mt-2 space-y-1.5 text-sm leading-relaxed" data-connect>
+        {!claude.found ? <Line icon="note"><span className="font-medium">Claude Code was not found,</span> so it is not connected. Once it is installed, run <code className="code">speckeeper init</code> in the folder.</Line> : null}
+        {claude.found && missing.length === 0 && blocked.length === 0 ? <Line icon="check" tone="good"><span className="font-medium">Connected already.</span> Its sessions have SpecKeeper's tools and skills in every project.</Line> : null}
+        {missing.length > 0 ? (
+          <li>
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" className="mt-1 size-4 shrink-0 accent-accent" checked={connect} onChange={(e) => onConnect(e.target.checked)} />
+              <span className="min-w-0 [overflow-wrap:anywhere]"><span className="font-medium">Connect Claude Code.</span> Adds these to your own Claude Code setup, outside this folder and for every project:<Parts parts={missing} /></span>
+            </label>
+          </li>
+        ) : null}
+        {blocked.length > 0 ? <Line icon="alert" tone="warn"><span className="font-medium">Not connected, and left as it is:</span><Parts parts={blocked} /></Line> : null}
+      </ul>
+    </>
+  );
+}
+
 /** What tracking the folder means, before anything is written. */
 function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: string) => void }): ReactNode {
   const [state, setState] = useState<{ sending: boolean; error: string | null }>({ sending: false, error: null });
+  const [connect, setConnect] = useState(true);
+  /** Tracked, but part of Claude Code could not be connected: said before going on. */
+  const [left, setLeft] = useState<{ project: string; parts: ClaudeCode["parts"] } | null>(null);
   const { problem } = found;
   if (problem !== null) {
     return (
@@ -51,11 +88,26 @@ function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: 
       </div>
     );
   }
+  if (left !== null) {
+    return (
+      <div role="alert" className="mt-5 rounded-lg border border-line bg-surface px-4 py-3.5 text-sm leading-relaxed">
+        <p className="font-semibold">{found.name} is tracked. Claude Code is not fully connected.</p>
+        <div className="[overflow-wrap:anywhere]"><Parts parts={left.parts} /></div>
+        <a className={`${PRIMARY} mt-3 inline-block no-underline`} href={projectHref(left.project, START)}>Go on to the project</a>
+      </div>
+    );
+  }
+  const canConnect = found.claudeCode?.parts.some((p) => p.state === "missing") ?? false;
   const track = (): void => {
     setState({ sending: true, error: null });
-    postJson(API.addProject, { path: found.path }, AddProjectResponseSchema).then(
+    postJson(API.addProject, { path: found.path, connect: connect && canConnect }, AddProjectResponseSchema).then(
       // Straight on to documenting: that is what tracking is for.
-      (added) => navigateApp({ at: "project", project: added.id, route: START }),
+      (added) => {
+        const known = new Set(found.claudeCode?.parts.filter((p) => p.state === "blocked").map((p) => p.name));
+        const failed = (added.claudeCode?.parts ?? []).filter((p) => p.state === "blocked" && !known.has(p.name));
+        if (failed.length > 0) setLeft({ project: added.id, parts: failed });
+        else navigateApp({ at: "project", project: added.id, route: START });
+      },
       (e: unknown) => setState({ sending: false, error: failure(e) }),
     );
   };
@@ -107,10 +159,12 @@ function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: 
         <Line icon="send"><span className="font-medium">Sends nothing anywhere by being tracked.</span> Code goes to the model only when you start a run and approve the list of files it shows you.</Line>
       </ul>
 
+      {found.claudeCode !== null ? <Connect claude={found.claudeCode} connect={connect} onConnect={setConnect} /> : null}
+
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
         <button type="button" className={PRIMARY} disabled={state.sending} onClick={track}>{state.sending ? "Setting it up…" : "Track this project"}</button>
         <a href={formatAppRoute(PROJECTS)} className={`${QUIET} no-underline`}>Cancel</a>
-        <span className="text-xs text-muted">Next: choose which folders to document.</span>
+        <span className="text-xs text-muted">Next: Opus can pick the folders to document, or you can.</span>
       </div>
       {state.error !== null ? <p role="alert" className="mt-2.5 text-sm text-error [overflow-wrap:anywhere]">It was not added. {state.error}</p> : null}
     </section>

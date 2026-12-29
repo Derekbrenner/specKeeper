@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { Capabilities, Session, TrackedProject } from "../../server/shared/model.ts";
-import { currentSession, onLocked, signIn } from "./api.ts";
+import { API } from "../../server/shared/api.ts";
+import { OpenTerminalResponseSchema } from "../../server/shared/model.ts";
+import { currentSession, onLocked, postJson, scoped, signIn } from "./api.ts";
 import { Icon } from "./components/Icons.tsx";
 import type { IconName } from "./components/Icons.tsx";
-import { PRIMARY, QUIET } from "./components/ui.ts";
+import { PRIMARY, QUIET, failure } from "./components/ui.ts";
 import { useAppRoute, useCopy, useRevision } from "./hooks.ts";
 import { Activity } from "./pages/Activity.tsx";
 import { AddProject } from "./pages/AddProject.tsx";
@@ -231,6 +233,40 @@ function Switcher({ current, projects }: { current: TrackedProject | null; proje
   );
 }
 
+/** Opens the system's terminal in this project's folder (UI-13). The server knows the folder; the page only names the project. */
+function OpenTerminal({ path }: { path: string | undefined }): ReactNode {
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const open = (): void => {
+    setOpening(true);
+    setError(null);
+    postJson(scoped(API.openTerminal), {}, OpenTerminalResponseSchema)
+      .catch((e: unknown) => setError(failure(e)))
+      .finally(() => setOpening(false));
+  };
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={open}
+        disabled={opening}
+        aria-label="Open terminal"
+        title={path === undefined ? "Open a terminal in this project's folder" : `Open a terminal in ${path}`}
+        data-open-terminal=""
+        className="grid size-7 place-items-center rounded-md border border-line-strong text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
+      >
+        <Icon name="terminal" />
+      </button>
+      {error !== null ? (
+        <div role="alert" className="absolute right-0 top-full z-40 mt-2 flex w-72 max-w-[calc(100vw-1.5rem)] items-start gap-2 rounded-lg border border-error bg-surface p-3 text-sm text-error shadow-lg">
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{error}</span>
+          <button type="button" aria-label="Dismiss" onClick={() => setError(null)}><Icon name="close" className="size-3.5" /></button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** A project that cannot be shown: not tracked here, or its folder is gone. Says which, and the way on. */
 function NoProject({ id, entry }: { id: string; entry: TrackedProject | null }): ReactNode {
   return (
@@ -290,6 +326,7 @@ function ProjectShell({ id, route, capabilities }: { id: string; route: Route; c
         ) : null}
         <div className="ml-auto flex min-w-0 items-center gap-2.5 sm:gap-3">
           {!unknown ? <RunningIndicator /> : null}
+          {!unknown && data?.terminal ? <OpenTerminal path={entry?.path} /> : null}
           {!unknown ? <AutomaticIndicator /> : null}
           {!unknown ? (
             <span

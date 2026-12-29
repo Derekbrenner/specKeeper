@@ -18,6 +18,9 @@
  */
 export { OFFLINE_REASON, documentCode } from "./document.ts";
 export type { ApprovalRequest, DocumentEvent, DocumentHooks, DocumentOptions, DocumentOutcome, DocumentPlan, DocumentReport, DocumentResult } from "./document.ts";
+export { PICK_MODEL, pickFolders } from "./pick.ts";
+export type { PickHooks, PickOptions, PickReport } from "./pick.ts";
+export { pathsFor } from "./paths.ts";
 export { DEFAULT_BUDGET_BYTES, classifyFile, planDocuments, selectFiles } from "./plan.ts";
 export type { FileClass, PlannedDocument } from "./plan.ts";
 export { normalizeRoot, surveyFiles } from "./survey.ts";

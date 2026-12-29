@@ -3,11 +3,12 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after } from "node:test";
 import type { FastifyInstance } from "fastify";
+import type { ClaudeConnector } from "../../src/connect/index.ts";
 import { buildApp } from "../../src/server/app.ts";
 import { createSecurity, sessionCookieName } from "../../src/server/security.ts";
 import type { Security } from "../../src/server/security.ts";
 import { ProjectHost } from "../../src/server/projects.ts";
-import type { ChooseFolder } from "../../src/server/projects.ts";
+import type { ChooseFolder, OpenTerminal } from "../../src/server/projects.ts";
 import { openRegistry } from "../../src/server/registry.ts";
 import type { Registry } from "../../src/server/registry.ts";
 import { CSRF_HEADER, GLOBAL_ROUTES, projectApi } from "../../src/server/shared/api.ts";
@@ -79,6 +80,8 @@ export interface TestOptions {
   readonly env?: NodeJS.ProcessEnv;
   readonly chooseFolder?: ChooseFolder | null;
   readonly chooseFile?: ChooseFolder | null;
+  readonly openTerminal?: OpenTerminal | null;
+  readonly claudeCode?: ClaudeConnector | null;
   readonly launchProject?: string | null;
   /** How often the projects' files are looked at for changes, in milliseconds. Default 50. */
   readonly pollMs?: number;
@@ -91,7 +94,7 @@ export function testHost(options: TestOptions = {}): TestHost {
   const security = createSecurity({ extraOrigins: options.extraOrigins ?? [] });
   const registry = openRegistry(options.registryDir ?? registryDir());
   const host = new ProjectHost({ registry, pollMs: options.pollMs ?? 50 });
-  const app = buildApp({ host, security, webRoot: options.webRoot ?? null, env: options.env, chooseFolder: options.chooseFolder ?? null, chooseFile: options.chooseFile ?? null, launchProject: options.launchProject ?? null, automatic: options.automatic });
+  const app = buildApp({ host, security, webRoot: options.webRoot ?? null, env: options.env, chooseFolder: options.chooseFolder ?? null, chooseFile: options.chooseFile ?? null, openTerminal: options.openTerminal ?? null, claudeCode: options.claudeCode ?? null, launchProject: options.launchProject ?? null, automatic: options.automatic });
   onCleanup(() => app.close());
   const page = { host: HOST, cookie: `${sessionCookieName(4747)}=${security.secret}` };
   const change = { ...page, origin: ORIGIN, "content-type": "application/json", [CSRF_HEADER]: security.csrfToken };

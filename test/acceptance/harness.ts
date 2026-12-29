@@ -150,7 +150,7 @@ export function fixtureRepository(): string {
 /** Gate 1 step 1: the fixture repository after `init` and `document src/combat --yes`. */
 export async function documented(box: Sandbox): Promise<string> {
   const dir = fixtureRepository();
-  await ok(box, dir, ["init"]);
+  await ok(box, dir, ["init", "--no-connect"]);
   await ok(box, dir, ["document", "src/combat", "--yes"], { replay: DOCUMENT_RESPONSE });
   return dir;
 }

@@ -14,6 +14,9 @@ links:
   - {rel: depends_on, target: keeper.apply}
   - {rel: depends_on, target: keeper.privacy}
   - {rel: depends_on, target: keeper.requirements}
+rule_tags:
+  UI-15: { feature: audit }
+  UI-16: { feature: audit }
 ---
 
 ## Intent
@@ -31,8 +34,12 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-08] Let the developer start document and sync from the workspace, with the same outbound preview and cost estimate as the CLI before anything is sent.
 - [UI-09] Offer opt-in automatic sync while the workspace is running. Poll HEAD, run sync when it moves and record the run as automatic. Respect a daily spend limit and a pause control. Automatic sync never commits, and leaves a branch that upkeep follows to upkeep.
 - [UI-10] One workspace serves every tracked project. Keep the list of tracked folders in a user-level registry outside any project, so no local path is ever committed. `speckeeper serve` in a project folder tracks it and opens it; anywhere else it opens the list of projects. When a workspace is already running, `serve` opens that one instead of starting a second. `speckeeper projects` lists the tracked projects with their rules by label and status and their open disputes.
-- [UI-11] Let the developer add a project from the browser by choosing or typing a folder: set the folder up as `init` would, then track it. Dropping a project removes it from the list and changes nothing in its folder. Address every project by its registry ID, never by a path taken from a request. List a project whose folder is gone as missing and offer to drop it.
+- [UI-11] Let the developer add a project from the browser by choosing or typing a folder: set the folder up as `init` would, then track it. Before anything is written, show what would change in the folder and in the user's Claude Code setup, and let the developer leave Claude Code as it is. Dropping a project removes it from the list and changes nothing in its folder. Address every project by its registry ID, never by a path taken from a request. List a project whose folder is gone as missing and offer to drop it.
 - [UI-12] Provide a requirements view of every rule with its label, implementation status, origin and tags, filtered and grouped by any of them. Offer add, cite implementing code, clear a citation, tag and copy to another folder there, each through the function its CLI command calls. Show how to connect a coding agent and what agents did recently.
+- [UI-13] Offer an open terminal button on every page of a project that opens the system's terminal in that project's folder. Take the folder from the registry, never from the request, and run no command in the terminal. Where the workspace cannot open a terminal, leave the button out. When opening fails, say why.
+- [UI-14] When a project has more than one folder of source, offer to have Opus map it into features to document, saying beside the button that only names and README headings are sent. Opening the page asks no model. Show each feature with its folders and its reason, and what was left out, and let the developer untick any feature or folder before starting. Choosing folders by hand stays possible.
+- [UI-15] Offer an audit button on the overview of every project that has rules, which starts `speckeeper audit` in the background after showing what would be sent and the estimated cost, and needs no further answer.
+- [UI-16] The page of an audit run shows documents and rules before and after, every correction with the old and new wording, its reason, the suggestions and open questions, and a button that undoes the audit while that is still possible.
 
 ## Examples
 
@@ -46,8 +53,12 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-08] Starting document from the workspace shows two files and an estimated cost and sends nothing until approved.
 - [UI-09] With automatic sync on, committing the fixture patch produces an automatic run and one dispute in the inbox within a polling interval. With the daily limit reached, the run is recorded as paused with the reason.
 - [UI-10] With two projects tracked, confirming a rule in one changes no file and no count in the other. Running `serve` in a third project while the workspace is up opens that project in the same workspace.
-- [UI-11] Adding a folder that holds only source code creates its project.toml and lists it with zero rules. After the folder is renamed the list shows it as missing, and dropping it deletes no file.
+- [UI-11] Adding a folder that holds only source code creates its project.toml and lists it with zero rules. With Claude Code not connected yet, the page names the server and the two skills it would add, with a box to leave them out. After the folder is renamed the list shows it as missing, and dropping it deletes no file.
 - [UI-12] Adding "Shields absorb damage before health." in the browser gives the same file as `speckeeper add`. Filtering by origin agent lists OVERHEAT-01 with the tool that added it.
+- [UI-13] With two projects tracked and the second one selected, pressing open terminal on macOS opens a Terminal window whose working directory is the second project's folder.
+- [UI-14] Pressing the button in a project of 41 folders lists nine features ticked, each with its folders and a reason, and says what was left out. Unticking one leaves eight to document. Nothing is documented until the developer goes on.
+- [UI-15] Pressing Audit the spec and approving the estimate starts the run; the developer closes the tab, comes back later and finds the specification corrected.
+- [UI-16] The run shows 381 rules before and 226 after. Pressing undo puts the files back, and the button is gone.
 
 ## Rationale
 Trust comes from seeing the work. A developer who can watch a run, open the lines behind a rule and approve with one key will review more than one who has to read diffs in a terminal. The workspace reads the same files as the CLI so that neither can drift from the other.

@@ -13,7 +13,7 @@ import { test } from "node:test";
 import { REPLAY_VARIABLE } from "../../src/model/index.ts";
 import { projectAt } from "../../src/server/command.ts";
 import { startServer } from "../../src/server/index.ts";
-import { cleanPath } from "../../src/server/projects.ts";
+import { cleanPath, systemTerminal } from "../../src/server/projects.ts";
 import { REGISTRY_ENV, RegistryError, openRegistry, registryDir as defaultRegistryDir } from "../../src/server/registry.ts";
 import { sessionCookieName } from "../../src/server/security.ts";
 import { API, CSRF_HEADER, projectApi } from "../../src/server/shared/api.ts";
@@ -224,7 +224,7 @@ test("every route of a project answers for that project alone, and for nothing t
       assert.equal(res.statusCode, 404, `${id} ${route}`);
       assert.equal(ApiErrorSchema.parse(res.json()).error.kind, "not-found");
     }
-    for (const route of [API.confirm, API.edit, API.reject, API.resolve, API.reviewMode, API.cancelRun, API.startRun, API.approveRun, API.setUp, API.automaticSync]) {
+    for (const route of [API.confirm, API.edit, API.reject, API.resolve, API.reviewMode, API.cancelRun, API.startRun, API.approveRun, API.pickFolders, API.setUp, API.automaticSync]) {
       const res = await t.post(`/api/p/${id}${route.slice(4)}`, {});
       assert.ok([400, 404].includes(res.status), `${id} ${route}: ${res.status}`);
     }
@@ -424,12 +424,12 @@ test("inspecting says what tracking would write before anything is written; addi
   const before = tree(repo);
 
   const found = await inspect(t, repo);
-  assert.deepEqual(found, { ok: true, path: repo, name: basename(repo), problem: null, git: true, configured: false, specRoot: "specs", specFiles: 0, wouldWrite: [".speckeeper/project.toml", ".gitignore"], notes: [] });
+  assert.deepEqual(found, { ok: true, path: repo, name: basename(repo), problem: null, git: true, configured: false, specRoot: "specs", specFiles: 0, wouldWrite: [".speckeeper/project.toml", ".gitignore"], claudeCode: null, notes: [] });
   assert.deepEqual(tree(repo), before, "inspecting writes nothing");
   assert.deepEqual(t.registry.list(), []);
 
   const added = AddProjectResponseSchema.parse((await t.post(API.addProject, { path: `${repo}/` })).body);
-  assert.deepEqual({ ...added, id: null }, { ok: true, id: null, path: repo, name: basename(repo), created: true, filesWritten: [".speckeeper/project.toml", ".gitignore"], warnings: [] });
+  assert.deepEqual({ ...added, id: null }, { ok: true, id: null, path: repo, name: basename(repo), created: true, filesWritten: [".speckeeper/project.toml", ".gitignore"], warnings: [], claudeCode: null });
   assert.deepEqual(t.registry.list().map((p) => [p.id, p.path]), [[added.id, repo]]);
   const after = tree(repo);
   assert.deepEqual(Object.keys(after).filter((p) => !(p in before)).sort(), [".gitignore", ".speckeeper/project.toml"]);
@@ -467,6 +467,30 @@ test("inspecting says what tracking would write before anything is written; addi
   const setUp = AddProjectResponseSchema.parse((await t.post(projectApi(id, API.setUp), {})).body);
   assert.deepEqual([setUp.id, setUp.created, setUp.filesWritten], [id, true, [".speckeeper/project.toml", ".gitignore"]]);
   assert.equal(PlanResponseSchema.parse((await get(t, projectApi(id, API.plan))).body).configured, true);
+});
+
+test("adding a project shows what it would connect in Claude Code, and connects it only when the page asks", async () => {
+  const part = (state: "missing" | "added") => ({ kind: "server" as const, name: "speckeeper", where: "/home/me/.claude.json", state, detail: null });
+  const connected: string[] = [];
+  const t = testHost({
+    claudeCode: {
+      inspect: () => ({ found: true, parts: [part("missing")] }),
+      connect: async (root) => {
+        connected.push(root);
+        return { found: true, parts: [part("added")] };
+      },
+    },
+  });
+  const [first, second] = [fixtureRepository(), fixtureRepository()];
+  assert.deepEqual((await inspect(t, first)).claudeCode, { found: true, parts: [part("missing")] });
+  assert.deepEqual(connected, [], "looking changes nothing");
+  assert.equal(AddProjectResponseSchema.parse((await t.post(API.addProject, { path: first })).body).claudeCode, null);
+  assert.deepEqual(connected, []);
+  assert.deepEqual(AddProjectResponseSchema.parse((await t.post(API.addProject, { path: second, connect: true })).body).claudeCode, { found: true, parts: [part("added")] });
+  assert.deepEqual(connected, [second]);
+  // A folder that cannot be tracked connects nothing.
+  assert.equal((await t.post(API.addProject, { path: second, connect: true })).status, 409);
+  assert.deepEqual(connected, [second]);
 });
 
 test("the folder dialog is the server's to open, and a cancelled or missing one is said plainly", async () => {
@@ -1045,4 +1069,37 @@ test("serve run while the workspace is already running opens that one, and adds 
   assert.notEqual(now, old);
   const check = (secret: string): Promise<number> => fetch(`http://127.0.0.1:${port}${API.session}`, { headers: { cookie: `${sessionCookieName(port)}=${secret}` } }).then((r) => r.status);
   assert.deepEqual([await check(old), await check(now)], [401, 200]);
+});
+
+// --- Opening a terminal -----------------------------------------------------------
+
+test("UI-13: open terminal opens the selected project's folder, taken from the registry and never from the request", async () => {
+  const opened: string[] = [];
+  const t = testHost({ openTerminal: async (path) => void opened.push(path) });
+  await add(t, fixtureRepository());
+  const dir = fixtureRepository();
+  const id = await add(t, dir);
+  assert.equal((await listed(t)).terminal, true);
+
+  const ok = await t.post(projectApi(id, API.openTerminal), {});
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.deepEqual(opened, [dir]);
+
+  assert.equal((await t.post(projectApi(id, API.openTerminal), { path: "/tmp" })).status, 400);
+  assert.equal((await t.post(projectApi("000000000000", API.openTerminal), {})).status, 404);
+  assert.equal((await t.post(projectApi(id, API.openTerminal), {}, { [CSRF_HEADER]: undefined })).status, 403);
+  assert.deepEqual(opened, [dir], "a refused request opens nothing");
+});
+
+test("UI-13: a terminal that cannot be opened is said, and a system without one is reported so the button is left out", async () => {
+  const failing = testHost({ openTerminal: () => Promise.reject(new Error("Unable to find application named 'Terminal'")) });
+  const failed = await failing.post(projectApi(await add(failing, fixtureRepository()), API.openTerminal), {});
+  assert.equal(failed.status, 409);
+  assert.match(message(failed.body), /could not be opened: Unable to find application/);
+
+  const none = testHost({ openTerminal: null });
+  const id = await add(none, fixtureRepository());
+  assert.equal((await listed(none)).terminal, false);
+  assert.equal((await none.post(projectApi(id, API.openTerminal), {})).status, 409);
+  assert.equal(systemTerminal("linux"), null);
 });

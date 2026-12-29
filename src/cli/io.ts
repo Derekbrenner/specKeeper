@@ -1,3 +1,5 @@
+import type { ClaudeConnector } from "../connect/index.ts";
+
 /** What a command may touch besides the file system. Tests substitute their own. */
 export interface CliIo {
   readonly cwd: string;
@@ -7,6 +9,8 @@ export interface CliIo {
   readonly ask?: (question: string) => Promise<boolean>;
   /** The environment a command that starts another program gives it. Absent: the process's own. A test passes its stand-in's. */
   readonly env?: NodeJS.ProcessEnv;
+  /** Looks at and changes the user's Claude Code setup, which is outside the project. Absent, as in tests: it is left alone. */
+  readonly claudeCode?: ClaudeConnector;
 }
 
 /** Exit codes shared by every command (REV-06). */

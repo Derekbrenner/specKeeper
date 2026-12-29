@@ -8,13 +8,15 @@
  *
  * The first run is small on purpose. A plan is one document per folder, and a
  * whole repository at once is slow, costs the most, and leaves more rules
- * than anyone reads; so a large plan starts with nothing ticked.
+ * than anyone reads; so a large plan starts with nothing ticked. Going through
+ * its folders one by one is no better, so a model can tick them (NEW-11): it
+ * is asked when the button is pressed, never by opening the page.
  */
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { API } from "../../../server/shared/api.ts";
-import { AddProjectResponseSchema, PlanResponseSchema, StartRunResponseSchema } from "../../../server/shared/model.ts";
-import type { PlanResponse, PlannedDocument, StartRunRequest } from "../../../server/shared/model.ts";
+import { AddProjectResponseSchema, PickFoldersResponseSchema, PlanResponseSchema, StartRunResponseSchema } from "../../../server/shared/model.ts";
+import type { PickFoldersResponse, PlanResponse, PlannedDocument, StartRunRequest } from "../../../server/shared/model.ts";
 import { postJson, scoped } from "../api.ts";
 import { Icon } from "../components/Icons.tsx";
 import { PRIMARY, QUIET, failure, plural } from "../components/ui.ts";
@@ -51,7 +53,7 @@ function Callout({ tone = "plain", icon, children }: { tone?: "plain" | "error" 
   );
 }
 
-function DocumentRow({ document, checked, onToggle }: { document: PlannedDocument; checked: boolean; onToggle: () => void }): ReactNode {
+function DocumentRow({ document, checked, reason, onToggle }: { document: PlannedDocument; checked: boolean; reason: string | null; onToggle: () => void }): ReactNode {
   const id = `plan-${document.key}`;
   const blocked = document.blocked !== null;
   return (
@@ -63,6 +65,7 @@ function DocumentRow({ document, checked, onToggle }: { document: PlannedDocumen
             <span className="font-mono text-sm font-semibold [overflow-wrap:anywhere]">{folderOf(document)}</span>
             <span className="text-xs tabular-nums text-muted">{plural(document.files.length, "file")}{document.existing === null ? " · new document" : ""}</span>
           </label>
+          {reason !== null ? <p className="mt-0.5 text-xs leading-relaxed text-ink [overflow-wrap:anywhere]" data-reason="">{reason}</p> : null}
           {document.existing !== null ? (
             <p className="mt-0.5 text-xs leading-relaxed text-muted [overflow-wrap:anywhere]">
               Adds to <span className="font-medium text-ink">{document.existing.title}</span> (<span className="font-mono">{document.existing.path}</span>). Rules already there are kept as they are.
@@ -95,6 +98,32 @@ function SetUp({ onDone }: { onDone: () => void }): ReactNode {
   );
 }
 
+type Picking = { at: "idle" } | { at: "asking" } | { at: "done"; found: PickFoldersResponse } | { at: "failed"; message: string };
+
+/** Has Opus tick the folders worth documenting. What it chose is a start: every box can still be changed. */
+function Pick({ picking, disabled, onPick }: { picking: Picking; disabled: boolean; onPick: () => void }): ReactNode {
+  const done = picking.at === "done" ? picking.found : null;
+  return (
+    <div className="mt-3 rounded-lg border border-accent bg-accent-soft px-4 py-3.5 text-sm leading-relaxed" data-pick={picking.at}>
+      <div aria-live="polite" className="[overflow-wrap:anywhere]">
+        {done !== null ? (
+          <>
+            <p className="font-semibold">{done.picks.length === 0 ? "Opus found no folder worth documenting." : `Opus ticked ${plural(done.picks.length, "folder")}. They are listed first; change any of them.`}</p>
+            <p className="mt-1">{done.about}</p>
+            <p className="mt-1 text-muted">Left out: {done.leftOut}</p>
+          </>
+        ) : (
+          <p><span className="font-semibold">Let Opus choose the folders.</span> It works out what this project is and ticks the folders that hold its behavior. It is sent the names of the folders and files listed here, and nothing that is in them.</p>
+        )}
+      </div>
+      <button type="button" className={`${done === null ? PRIMARY : QUIET} mt-2.5`} disabled={disabled || picking.at === "asking"} onClick={onPick}>
+        {picking.at === "asking" ? "Opus is looking at the names…" : done !== null ? "Choose again" : "Choose folders for me"}
+      </button>
+      {picking.at === "failed" ? <p role="alert" className="mt-2 text-error [overflow-wrap:anywhere]">No folders were chosen. {picking.message}</p> : null}
+    </div>
+  );
+}
+
 function Plan({ plan, onChanged }: { plan: PlanResponse; onChanged: () => void }): ReactNode {
   const { running } = useLiveRuns();
   const atWork = running[0];
@@ -102,6 +131,7 @@ function Plan({ plan, onChanged }: { plan: PlanResponse; onChanged: () => void }
   const small = isSmall(plan.documents);
   // A small project is sent whole; a large one starts with nothing ticked.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set(small ? usable.map((d) => d.key) : []));
+  const [picking, setPicking] = useState<Picking>({ at: "idle" });
   const [filter, setFilter] = useState("");
   const [model, setModel] = useState(plan.model);
   const [dryRun, setDryRun] = useState(false);
@@ -113,7 +143,10 @@ function Plan({ plan, onChanged }: { plan: PlanResponse; onChanged: () => void }
   const files = chosen.reduce((n, d) => n + d.files.length, 0);
   const large = chosen.length > LARGE.documents || files > LARGE.files;
   const anyUncommitted = chosen.some((d) => d.uncommitted);
-  const shown = filter.trim() === "" ? plan.documents : plan.documents.filter((d) => folderOf(d).toLowerCase().includes(filter.trim().toLowerCase()));
+  const reasons = useMemo(() => new Map(picking.at === "done" ? picking.found.picks.map((p) => [p.key, p.reason]) : []), [picking]);
+  // What was chosen comes first, and stays there when it is unticked.
+  const ordered = [...plan.documents.filter((d) => reasons.has(d.key)), ...plan.documents.filter((d) => !reasons.has(d.key))];
+  const shown = filter.trim() === "" ? ordered : ordered.filter((d) => folderOf(d).toLowerCase().includes(filter.trim().toLowerCase()));
   const needsNoUndo = !plan.git && !dryRun;
   const ready = chosen.length > 0 && !atWork && plan.configured && (!needsNoUndo || noUndo) && !state.sending;
   const models = MODELS.some(([name]) => name === plan.model) ? MODELS : [[plan.model, `${plan.model}: this project's setting`] as const, ...MODELS];
@@ -122,6 +155,17 @@ function Plan({ plan, onChanged }: { plan: PlanResponse; onChanged: () => void }
     const next = new Set(selected);
     if (!next.delete(key)) next.add(key);
     setSelected(next);
+  };
+  const pick = (): void => {
+    setPicking({ at: "asking" });
+    postJson(scoped(API.pickFolders), {}, PickFoldersResponseSchema).then(
+      (found) => {
+        setPicking({ at: "done", found });
+        const known = new Set(usable.map((d) => d.key));
+        setSelected(new Set(found.picks.map((p) => p.key).filter((key) => known.has(key))));
+      },
+      (e: unknown) => setPicking({ at: "failed", message: failure(e) }),
+    );
   };
   const start = (): void => {
     // Everything ticked is no path at all: the whole project. Otherwise the folders and files that plan back to what was ticked.
@@ -188,10 +232,10 @@ function Plan({ plan, onChanged }: { plan: PlanResponse; onChanged: () => void }
               ) : null}
             </div>
 
-            {!small ? (
-              <p className="mt-3 rounded-md border border-line-strong bg-surface px-3 py-2.5 text-sm leading-relaxed" data-start-small="">
-                <span className="font-semibold">Start with one or two folders.</span> Nothing is ticked because this project is large, and sending all of it at once is the slow and costly way to find out whether the rules are useful. A
-                run of up to {SMALL_RUN.documents} folders comes back in a few minutes with rules you can read in one sitting. Pick the part you know best, so you can judge them. The rest can be documented any time, folder by folder.
+            {!small ? <Pick picking={picking} disabled={!plan.configured || atWork !== undefined} onPick={pick} /> : null}
+            {!small && picking.at !== "done" ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted" data-start-small="">
+                Or tick them yourself. This project is large, so nothing is ticked yet: a first run of up to {SMALL_RUN.documents} folders you know well comes back in a few minutes, and the rest can follow any time.
               </p>
             ) : null}
 
@@ -203,7 +247,7 @@ function Plan({ plan, onChanged }: { plan: PlanResponse; onChanged: () => void }
             ) : null}
 
             <ul className="mt-3 overflow-hidden rounded-lg border border-line bg-surface" aria-label="Proposed documents">
-              {shown.map((d) => <DocumentRow key={d.key} document={d} checked={selected.has(d.key)} onToggle={() => toggle(d.key)} />)}
+              {shown.map((d) => <DocumentRow key={d.key} document={d} checked={selected.has(d.key)} reason={reasons.get(d.key) ?? null} onToggle={() => toggle(d.key)} />)}
               {shown.length === 0 ? <li className="px-3 py-3 text-sm text-muted">No folder matches.</li> : null}
             </ul>
             {leftOut.length > 0 ? <p className="mt-2 text-xs leading-relaxed text-muted">Never read or sent: {leftOut.join(", ")}.</p> : null}
