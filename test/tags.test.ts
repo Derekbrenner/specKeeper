@@ -321,6 +321,11 @@ test("speckeeper tag sets, removes and inherits tags as one run, and lists what 
   assert.equal(runs.length, 2);
   const detail = (await getRun(found, runs[0]!.id))!;
   assert.deepEqual([detail.outcome, detail.args, detail.write.rules.tagged], ["succeeded", [LASER, HIT, "feature=combat", "feature=lasers", "owner=Ann = Lee"], [LASER, HIT]]);
+  // The rule's own history holds the tagging, though none of its words changed; another rule's does not.
+  const history = JSON.parse((await run(dir, "runs", "--rule", LASER, "--json")).out) as { runs: { id: string; command: string }[] };
+  assert.deepEqual(history.runs.filter((r) => r.command === "tag").map((r) => r.id), [detail.id]);
+  assert.equal((JSON.parse((await run(dir, "runs", "--rule", AUTOCANNON, "--json")).out) as { runs: { command: string }[] }).runs.some((r) => r.command === "tag"), false);
+  assert.ok((await run(dir, "runs", detail.id)).out.includes(`Tags changed:\n  ${LASER}\n  ${HIT}\n`));
   await run(dir, "tag", LASER, "owner=Ann = Lee");
   assert.equal((await listRuns(found)).runs.filter((r) => r.command === "tag").length, 2, "a request that changes nothing leaves no record");
 

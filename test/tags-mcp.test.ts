@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { realpathSync, appendFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
@@ -60,7 +60,9 @@ test("over stdio an agent tags requirements, finds the dimensions in use, filter
 
   const doc = await call("tag_requirements", { targets: ["combat.weapons"], set: { feature: ["combat"] } });
   assert.deepEqual([doc.isError, doc.data["results"]], [false, [{ target: "combat.weapons", outcome: "tagged", tags: { feature: ["combat"] }, message: null }]]);
-  // The file is uncommitted now, so the next change needs a word on that.
+  // The file is uncommitted, but as this server left it: the next change needs no word on that.
+  // Once a person has typed in it, it does.
+  appendFileSync(join(dir, SPEC), "\n");
   const dirty = await call("tag_requirements", { targets: [LASER], set: { feature: ["combat", "lasers"] } });
   assert.equal(dirty.isError, true);
   assert.match(dirty.text, /^uncommitted-changes: .*allow_dirty: true/);

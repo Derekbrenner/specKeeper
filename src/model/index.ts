@@ -22,5 +22,5 @@ export { MAX_FILE_BYTES, blockedPaths, estimate, explainUnreadable, formatPrevie
 export type { Estimate, OutboundItem, ReadableProject, SourceFile, SourceMap, UnreadableReason } from "./outbound.ts";
 export { checkEvidence, citedPaths, findQuote, verifyDocumentResponse, verifySyncResponse } from "./verify.ts";
 export type { DroppedTest, Rejected, RejectionCode, SyncContext, Verified, VerifiedDocument, VerifiedFinding, VerifiedRule } from "./verify.ts";
-export { MAX_PROMPT_BYTES, MAX_TURNS, claudeArguments, claudeCodeProvider, ignoredBillingVariables } from "./claude.ts";
+export { MAX_PROMPT_BYTES, MAX_TURNS, checkClaudeLogin, claudeArguments, claudeCodeProvider, claudeEnvironment, findClaude, ignoredBillingVariables, isInside, outsidePath } from "./claude.ts";
 export { replayProvider } from "./replay.ts";

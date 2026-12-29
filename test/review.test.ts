@@ -228,7 +228,8 @@ test("DOC-08: a reworded observed rule is reported and confirm removes its marke
   assert.equal((await run(dir, "confirm", "combat.weapons#HIT-01")).code, 0);
   assert.match(readText(dir, SPEC), /- \[HIT-01\] A shot that misses does no harm\./);
   const entry = evidenceOf(dir).rules["HIT-01"]!;
-  assert.deepEqual([entry.origin, entry.model, entry.digest, entry.sources.length], ["hand", null, digestText("A shot that misses does no harm."), 1]);
+  // PLAN-02: the cited lines were read for the wording before; they are kept as what the rule replaced.
+  assert.deepEqual([entry.origin, entry.model, entry.digest, entry.sources.length, entry.replaces?.sources.length], ["hand", null, digestText("A shot that misses does no harm."), 0, 1]);
   assert.match((await run(dir, "check")).out, /0 errors, 0 notes/);
   assert.deepEqual((await status(dir)).handEdited, []);
 });

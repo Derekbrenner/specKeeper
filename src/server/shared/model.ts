@@ -325,6 +325,29 @@ export const ImplementedSchema = z.object({
 });
 export type Implemented = z.infer<typeof ImplementedSchema>;
 
+/** The wording a rule's present wording replaced, and the code that wording cited: how the rule is implemented today. */
+export const ReplacedWordingSchema = z.object({
+  address: z.string(),
+  text: z.string().nullable(),
+  code: z.array(CitedCodeSchema),
+  tests: z.array(CitedTestSchema),
+  time: z.string(),
+});
+
+/** A rule a person removed while the code it cited is still there: code to remove. */
+export const RemovedRequirementSchema = z.object({
+  address: z.string(),
+  documentId: z.string(),
+  ruleId: z.string(),
+  path: z.string(),
+  text: z.string().nullable(),
+  tags: TagsSchema,
+  code: z.array(CitedCodeSchema),
+  tests: z.array(CitedTestSchema),
+  removed: z.object({ time: z.string(), via: z.enum(["cli", "agent"]), tool: z.string(), client: z.string().optional(), note: z.string().optional() }),
+});
+export type RemovedRequirement = z.infer<typeof RemovedRequirementSchema>;
+
 export const RequirementSchema = z.object({
   address: z.string(),
   documentId: z.string(),
@@ -349,6 +372,11 @@ export const RequirementSchema = z.object({
   sessions: z.array(CitedSessionSchema),
   /** Why the status is what it is, when that needs saying. */
   notes: z.array(z.string()),
+  /** Implemented on someone's word: marked without citing code. `implemented` says who and when. */
+  marked: z.boolean(),
+  /** For an unimplemented rule: new, or changed (reworded since it was built). Null for any other status. */
+  change: z.enum(["new", "changed"]).nullable(),
+  replaces: ReplacedWordingSchema.nullable(),
 });
 export type Requirement = z.infer<typeof RequirementSchema>;
 
@@ -378,6 +406,8 @@ export const RequirementsModelSchema = z.object({
   dimensions: z.array(TagDimensionSchema),
   matched: z.int().min(0),
   requirements: z.array(RequirementSchema),
+  /** Removed rules whose cited code is still there, that match the filter. */
+  toRemove: z.array(RemovedRequirementSchema),
   notes: z.array(z.string()),
 });
 export type RequirementsModel = z.infer<typeof RequirementsModelSchema>;
@@ -1492,6 +1522,42 @@ export const ImplementResponseSchema = z.object({
 });
 export type ImplementResponse = z.infer<typeof ImplementResponseSchema>;
 
+/**
+ * `POST API.markUncited`: `speckeeper implement [<address or document>]... --mark | --unmark` with the list's filters.
+ * Marks rules implemented without citing code, or takes such marks back.
+ */
+export const MarkUncitedRequestSchema = z.object({
+  implemented: z.boolean(),
+  /** Rules by address and documents by ID. Left out with `all`: every rule the filter keeps. */
+  targets: z.array(z.string().min(1).max(500)).max(200).optional(),
+  all: z.boolean().optional(),
+  /** The list's filters, as its query has them. */
+  filter: z
+    .object({
+      status: z.array(z.string().max(100)).max(20).optional(),
+      label: z.array(z.string().max(100)).max(20).optional(),
+      origin: z.array(z.string().max(100)).max(20).optional(),
+      document: z.array(z.string().max(200)).max(50).optional(),
+      tag: z.array(z.string().max(400)).max(50).optional(),
+      untagged: z.array(z.string().max(100)).max(20).optional(),
+      text: z.string().max(500).optional(),
+    })
+    .optional(),
+  note: z.string().max(500).optional(),
+  acceptNoUndo,
+});
+export type MarkUncitedRequest = z.infer<typeof MarkUncitedRequestSchema>;
+
+export const MarkUncitedResponseSchema = z.object({
+  ok: z.boolean(),
+  outcome: z.enum(["marked", "unmarked", "refused"]),
+  changed: z.array(z.string()),
+  skipped: z.array(z.object({ address: z.string(), reason: z.string() })),
+  message: z.string().nullable(),
+  ...written,
+});
+export type MarkUncitedResponse = z.infer<typeof MarkUncitedResponseSchema>;
+
 /** `POST API.clearImplementation`. */
 export const ClearImplementationRequestSchema = z.object({ address: z.string().min(1).max(500), note: z.string().max(500).optional(), acceptNoUndo });
 
@@ -1705,10 +1771,18 @@ export const SessionAnswerResponseSchema = z.object({ ok: z.literal(true), resul
 
 /** `GET API.agentAccess`. Nothing is registered anywhere by reading it. */
 export const AgentAccessResponseSchema = z.object({
-  /** The command that connects Claude Code to this project's MCP server, ready to paste into a terminal. */
+  /**
+   * The command that connects Claude Code to the MCP server for every folder (user scope), ready to paste into a
+   * terminal. The server then acts on the project the session's folder belongs to, and on any other tracked project a call names.
+   */
+  userCommand: z.string(),
+  /** The command that connects it for one folder only, with this project as the default whatever folder that is. */
   command: z.string(),
-  /** The same as an argument list, for other clients: the program and what follows it. */
-  server: z.object({ command: z.string(), args: z.array(z.string()) }),
+  /**
+   * The same as argument lists, for other clients: the program and what follows it for the first form, and what to
+   * add to those arguments for the second.
+   */
+  server: z.object({ command: z.string(), args: z.array(z.string()), projectArgs: z.array(z.string()) }),
   projectDir: z.string(),
   /** Why the command would not work; null when it would. */
   problem: z.string().nullable(),

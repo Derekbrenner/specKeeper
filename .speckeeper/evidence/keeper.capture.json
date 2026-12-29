@@ -1,0 +1,212 @@
+{
+  "schema": 1,
+  "document": "keeper.capture",
+  "rules": {
+    "CAP-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:28.995Z",
+      "model": null,
+      "digest": "sha256:c63ee87b0e545fa16ce57ee8999096d8f1b7a22732127fbd2254f4f6ffdf20e8",
+      "sources": [
+        {
+          "path": "src/sessions/import.ts",
+          "lines": [
+            112,
+            142
+          ],
+          "quote": "if (sameEvent(before.event, event)) duplicates += 1;"
+        },
+        {
+          "path": "src/sessions/store.ts",
+          "lines": [
+            71,
+            78
+          ],
+          "quote": "if (replaceFile(location, path, \"state\", base, next) === \"changed\")"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-01: malformed lines are named and refuse the whole export; order and duplicates are settled"
+        },
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-01: a second export adds events; one that contradicts what is stored is refused"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:28.995Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CAP-02": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:29.138Z",
+      "model": null,
+      "digest": "sha256:3b83a28e300c80b7b4de34f6f967dfe61184f999994f2341c33b9e42aa0d8709",
+      "sources": [
+        {
+          "path": "src/pipeline/session-match.ts",
+          "lines": [
+            95,
+            137
+          ],
+          "quote": "if (named.has(f)) add(c.id, byPath(f));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-02: the fixture matches the commit that added src/combat, not a later one; an unrelated repository has no match"
+        },
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-02: time window, files, revision and --commit"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:29.138Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CAP-03": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:29.273Z",
+      "model": null,
+      "digest": "sha256:5241fbea864af7985229de47e2a8caf56375c5fcb95b8556b11855590d444a5e",
+      "sources": [
+        {
+          "path": "src/pipeline/session-outcomes.ts",
+          "lines": [
+            120,
+            137
+          ],
+          "quote": "operation: { op: \"set-marker\", id: ruleId, label: \"confirmed\", expectLabel: \"observed\" },"
+        },
+        {
+          "path": "src/pipeline/session-outcomes.ts",
+          "lines": [
+            146,
+            153
+          ],
+          "quote": "out.rationale.push({ ...use(reason), line: reason.rationale! });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/session.test.ts",
+          "name": "the fixture: e3 confirms LASER-01 and AUTOCANNON-01, byte for byte, and nothing else changes"
+        },
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-03: a reason becomes a proposed line in the report and a citation in evidence, for a rule the commit changed"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:29.273Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CAP-04": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:29.407Z",
+      "model": null,
+      "digest": "sha256:06bc4045e3ab73feee5eebfe60dab6137f7f26cd5075f74d0edaa3f0346f3059",
+      "sources": [
+        {
+          "path": "src/model/session.ts",
+          "lines": [
+            172,
+            179
+          ],
+          "quote": "if (!anyActor && event.actor !== \"user\") return"
+        },
+        {
+          "path": "src/sessions/store.ts",
+          "lines": [
+            80,
+            86
+          ],
+          "quote": "if (from < 0 || from >= to || to > bytes.length || splits(from) || splits(to)) return null;"
+        },
+        {
+          "path": "src/pipeline/session-outcomes.ts",
+          "lines": [
+            90,
+            97
+          ],
+          "quote": "if (by) out.cancelled.push("
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-04: citations that do not hold are rejected with a reason and confirm nothing"
+        },
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-04: offsets are UTF-8 bytes into the redacted text"
+        },
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-04: a later change of mind cancels, and one that cannot be cited holds back"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:29.407Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CAP-05": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:29.534Z",
+      "model": null,
+      "digest": "sha256:b1826fa73d4e44c6c31a0c7e5e4a136d24ba423db78c1856a3bb31c09a529444",
+      "sources": [
+        {
+          "path": "src/pipeline/session-outcomes.ts",
+          "lines": [
+            138,
+            144
+          ],
+          "quote": "the rule has no open dispute, and a session raises none"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-05: talk about shields with no shield code changes no file"
+        },
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-05: a conflict goes beside an open dispute and is ignored otherwise"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:29.534Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

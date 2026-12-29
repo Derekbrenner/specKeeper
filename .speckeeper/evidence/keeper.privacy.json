@@ -1,0 +1,304 @@
+{
+  "schema": 1,
+  "document": "keeper.privacy",
+  "rules": {
+    "PRV-02": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:24:15.203Z",
+      "model": null,
+      "digest": "sha256:49d89930762ca7028c3358935eaed9e308fa2ca2764df8ca6e2b6c922d431598",
+      "sources": [
+        {
+          "path": "src/model/model.ts",
+          "lines": [
+            136,
+            146
+          ],
+          "quote": "if (approval !== \"approved\" && approval !== \"not-required\") throw"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            370,
+            400
+          ],
+          "quote": "return end(\"declined\", OFFLINE_REASON);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/model.test.ts",
+          "name": "PRV-02: offline sends nothing and says why, and nothing is sent before the preview is approved"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "--offline sends nothing, even with a recording or a working model, and says why it stopped"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "PRV-02: without --yes the plan is shown and sync waits; --offline sends nothing; either way the checkpoint stays"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:15.203Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "PRV-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:15.335Z",
+      "model": null,
+      "digest": "sha256:1e5dacefb8facd178686e7c2266f06dfc8d8daa4fe7fd04dd4dbc845770ab16d",
+      "sources": [
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            102,
+            108
+          ],
+          "quote": "return `<${name}-${nonce}${extra}>\\n${content}\\n</${name}-${nonce}>`;"
+        },
+        {
+          "path": "src/model/claude.ts",
+          "lines": [
+            62,
+            76
+          ],
+          "quote": "\"--tools\", \"\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/model.test.ts",
+          "name": "PRV-03: material is data between tags it cannot close, with line numbers"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "live: a request reaches claude with no tools, outside the project, and its usage is an estimate"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "malformed document responses are refused"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:15.335Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "PRV-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:15.465Z",
+      "model": null,
+      "digest": "sha256:b59c0ba4598b3bd5fb738d33318ca5ccdd20278fb50ba5988642fe65d66aafa0",
+      "sources": [
+        {
+          "path": "src/evidence/schema.ts",
+          "lines": [
+            64,
+            71
+          ],
+          "quote": "/** Half-open UTF-8 byte offsets into the stored redacted event text. */"
+        },
+        {
+          "path": "src/runs/purge.ts",
+          "lines": [
+            57,
+            70
+          ],
+          "quote": "for (const name of contents.entries) rmSync(join(location.projectRoot, LOCAL_DIR, name), { recursive: true, force: true });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/session.test.ts",
+          "name": "PRV-04: no session text, secret or local path is committed or recorded; after purge the rule stays and its citation is unavailable"
+        },
+        {
+          "path": "test/runs.test.ts",
+          "name": "PRV-04: purge needs a yes, waits for nobody, follows no link and leaves specs and evidence alone"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:15.465Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "PRV-07": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:24:15.593Z",
+      "model": null,
+      "digest": "sha256:e4392f77407f4e4d01c5b7c3c3b1610cef99f3ca18b1dbe3154be853960fc6b4",
+      "sources": [
+        {
+          "path": "src/server/security.ts",
+          "lines": [
+            222,
+            264
+          ],
+          "quote": "if (cookie === null || !safeEqual(cookie, security.secret)) {"
+        },
+        {
+          "path": "src/server/security.ts",
+          "lines": [
+            57,
+            82
+          ],
+          "quote": "writeFileSync(temporary, `${secret}\\n`, { mode: 0o600, flag: \"wx\" });"
+        },
+        {
+          "path": "src/server/index.ts",
+          "lines": [
+            112,
+            120
+          ],
+          "quote": "await app.listen({ port, host: LOOPBACK });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/security.test.ts",
+          "name": "a mutation passes only from this origin, with the session and the CSRF token"
+        },
+        {
+          "path": "test/server/security.test.ts",
+          "name": "hostile spec content travels as text nodes, never as markup or a followable link"
+        },
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "the secret is the installation's: kept owner-only beside the registry, it admits the same cookie after a restart"
+        },
+        {
+          "path": "test/server/inbox.test.ts",
+          "name": "PRV-05: script markup in a rule or a cited source line travels as inert text"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:15.593Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "PRV-08": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:15.716Z",
+      "model": null,
+      "digest": "sha256:a101fcc6818fb40ef7179ff05a16a21c24ed33a6a94f3473b00040790d65711d",
+      "sources": [
+        {
+          "path": "src/model/claude.ts",
+          "lines": [
+            62,
+            76
+          ],
+          "quote": "\"--tools\", \"\","
+        },
+        {
+          "path": "src/model/claude.ts",
+          "lines": [
+            244,
+            256
+          ],
+          "quote": "if (!status.loggedIn) return \"Claude Code is not logged in."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/model.test.ts",
+          "name": "live: a request reaches claude with no tools, outside the project, and its usage is an estimate"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "live: API keys and other providers never reach claude, and a login that bills an API account is refused"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "live: no claude on the PATH, or only one inside the project, is unavailable"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:15.716Z",
+        "client": "claude-code 2.1.358",
+        "note": "Holds for document, sync and session. The unsettled `describe` command gives the model tools and project access and is outside this citation."
+      }
+    },
+    "PRV-09": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:36:59.884Z",
+      "model": null,
+      "digest": "sha256:a1407d42404fcab4e3d4bd5ebf5285890be3c308c312e91d3a29d7412094c072",
+      "sources": [
+        {
+          "path": "src/model/claude.ts",
+          "lines": [
+            62,
+            76
+          ],
+          "quote": "\"--tools\", \"\","
+        },
+        {
+          "path": "src/model/claude.ts",
+          "lines": [
+            244,
+            256
+          ],
+          "quote": "if (!status.loggedIn) return \"Claude Code is not logged in."
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            394,
+            395
+          ],
+          "quote": "const approved = options.yes === true || (options.approve !== undefined && (await options.approve(statement)));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/model.test.ts",
+          "name": "live: a request reaches claude with no tools, outside the project, and its usage is an estimate"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "live: API keys and other providers never reach claude, and a login that bills an API account is refused"
+        },
+        {
+          "path": "test/describe.test.ts",
+          "name": "nothing starts without approval, without a subscription login, or without Claude Code"
+        },
+        {
+          "path": "test/describe.test.ts",
+          "name": "a dry run says what the agent could read and how it would be started, and starts nothing"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:36:59.884Z",
+        "client": "claude-code 2.1.358",
+        "note": "Supersedes PRV-08 at the owner's request: the headless documentation job may read the project. Citations of PRV-08 carried over, plus the approval step of describe."
+      }
+    }
+  }
+}

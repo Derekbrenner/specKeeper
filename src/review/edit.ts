@@ -1,9 +1,10 @@
 import { examplesFor, formatAddress, loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
 import { ItemTextSchema } from "../edits/index.ts";
+import { supplant } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
 import { applyAsRun } from "../runs/index.ts";
 import { writeFailed } from "../write/index.ts";
-import type { ChangeStep, WriteSummary } from "../write/index.ts";
+import type { ChangeStep, EvidenceUpdate, WriteSummary } from "../write/index.ts";
 import { confirmedEvidence } from "./actions.ts";
 import type { ActionOptions } from "./actions.ts";
 
@@ -31,8 +32,10 @@ export interface EditConfirmReport {
 /**
  * Edit then confirm (UI-04): a person rewords an observed rule and makes it
  * their decision, in one write. The rule keeps its ID and its examples. Its
- * evidence keeps the cited lines and becomes of hand origin, because the
- * words are the person's now (DOC-08).
+ * evidence becomes of hand origin, because the words are the person's now
+ * (DOC-08). With other wording the rule is not implemented any more: the
+ * lines it cited were read for the wording before, and are kept with that
+ * wording as what the rule replaced (PLAN-02).
  *
  * Refused, with nothing written: a rule that is not observed, new wording
  * that is not one line of rule text, and a rule reworded since the person
@@ -85,12 +88,19 @@ export async function editAndConfirmRule(project: Project, target: EditTarget, o
   const before = target.expectText ?? rule.text;
   const changes = text.data !== before;
   const time = (options.now?.() ?? new Date()).toISOString();
+  const confirmed = confirmedEvidence(time);
+  // Other wording, now a decision: the cited code was read for the wording before, so it is kept as what the rule
+  // replaced and the rule is not implemented until its new wording is cited (PLAN-02).
+  const decided: EvidenceUpdate = (current, now) => {
+    const next = typeof confirmed === "function" ? confirmed(current, now) : confirmed;
+    return next === null ? null : supplant(next, { id, text: before, time });
+  };
   const steps: ChangeStep[] = [
     // No evidence is given for the rewrite: the write path then records the new wording as written by hand.
     ...(changes ? [{ operation: { op: "rewrite" as const, id, text: text.data, expectLabel: "observed" as const }, expectText: before }] : []),
     {
       operation: { op: "set-marker", id, label: "confirmed", expectLabel: "observed" },
-      evidence: confirmedEvidence(time),
+      evidence: changes ? decided : confirmed,
       expectText: changes ? text.data : before,
     },
   ];

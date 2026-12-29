@@ -49,6 +49,10 @@ export const RunWriteSchema = z.object({
     skipped: z.array(z.object({ documentId: z.string(), ruleId: z.string(), reason: z.string(), message: z.string() })),
     /** Rules, and documents by their ID, whose tags were changed. Absent when there are none. */
     tagged: z.array(z.string()).optional(),
+    /** Rules taken out of their document to go on in another. Absent when there are none. */
+    cut: z.array(z.string()).optional(),
+    /** Prose sections and front matter written, as `document: heading`. Absent when there are none. */
+    prose: z.array(z.string()).optional(),
   }),
   evidenceRejected: z.array(z.object({ rule: z.string(), reason: z.string() })),
   evidenceRepaired: z.array(z.object({ documentId: z.string(), ruleId: z.string().nullable(), kind: z.string(), message: z.string() })),
@@ -71,6 +75,8 @@ export const RULE_CHANGES = [
   "allocated",
   /** Its evidence was brought in line with the Markdown; the rule did not change. */
   "evidence-repaired",
+  /** Moved here from another document; `other` is the address it had. */
+  "moved",
 ] as const;
 export const TouchedRuleSchema = z.object({ address: z.string(), change: z.enum(RULE_CHANGES), other: z.string().nullable() });
 export type TouchedRule = z.infer<typeof TouchedRuleSchema>;
@@ -112,6 +118,17 @@ export const OutboundPreviewSchema = z.object({
   approval: z.enum(["pending", "approved", "declined", "not-required"]),
 });
 export type OutboundPreview = z.infer<typeof OutboundPreviewSchema>;
+
+export const RunAgentSchema = z.object({
+  turns: count.nullable(),
+  /** Calls by tool name, refused ones included. */
+  toolCalls: z.record(z.string(), count),
+  /** Calls the permission rules refused, as `Tool path`. */
+  refused: z.array(z.string()),
+  /** The runs its tool calls recorded, oldest first. */
+  runs: z.array(z.string()),
+});
+export type RunAgent = z.infer<typeof RunAgentSchema>;
 
 export const DOCUMENT_STATES = ["pending", "running", "written", "unchanged", "skipped", "failed", "not-analyzed", "cancelled"] as const;
 /** One document the run deals with. `path` identifies it; the ID may not be known yet. */
@@ -157,6 +174,8 @@ export const RunRecordSchema = z.object({
   /** Null when no model is involved, so there is no cost to speak of. */
   usage: RunUsageSchema.nullable(),
   preview: OutboundPreviewSchema.nullable(),
+  /** For a run in which an agent worked by itself (`describe`): how long, and which tools it called how often. Absent for every other run. */
+  agent: RunAgentSchema.optional(),
   progress: RunProgressSchema.nullable(),
   /** When someone asked for it to stop. The outcome says whether it did. */
   cancelRequestedAt: z.iso.datetime().nullable(),

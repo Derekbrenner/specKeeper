@@ -1,0 +1,53 @@
+---
+schema: 1
+id: keeper.workspace
+kind: behavior
+status: draft
+title: Workspace for seeing and reviewing
+paths:
+  - src/server/**
+  - src/web/**
+  - src/projects/**
+  - src/viewer/**
+links:
+  - {rel: depends_on, target: keeper.review}
+  - {rel: depends_on, target: keeper.apply}
+  - {rel: depends_on, target: keeper.privacy}
+  - {rel: depends_on, target: keeper.requirements}
+---
+
+## Intent
+A developer can see what the tool is doing, what it changed and what is waiting for a decision, and can review as little or as much of the spec as they choose, without reading files or terminal output.
+
+## Requirements
+
+- [UI-01] `speckeeper serve` opens a local browser workspace over the same files the CLI uses, with no database. Every action in the workspace is also a CLI command and goes through the same validation and safe write. Refresh the view when files change on disk.
+- [UI-02] Provide an inbox of items awaiting a decision: disputes, known regressions, rules worth confirming and hand-edited rules. In full review mode also list every observed rule. Show counts and filter by document, label and run.
+- [UI-03] Show each item with its rule text, label, examples, the cited source lines read from the cited commit, covering tests and the run that produced it. Show a rewrite as before and after text. Show a dispute with its hunk and proposed replacement.
+- [UI-04] Offer confirm, edit then confirm, reject and the three dispute resolutions on each item. Offer bulk confirm for a selection or a whole document. Provide keyboard shortcuts for next, confirm and reject.
+- [UI-05] Provide an activity view of every run with command, trigger (manual or automatic), start time, duration, commit range, model, token count and cost, files written, rules added, rewritten and retired, disputes raised, evidence rejected and errors. Distinguish unknown cost from zero. Open a run to see the exact diff it wrote.
+- [UI-06] Show a running job live with its current step and progress, and allow cancel. A cancelled run writes nothing further and is recorded as cancelled.
+- [UI-07] Provide a reader that browses the spec by document with labels visibly distinct, searches rule text and IDs, and opens any rule to its evidence and the runs that touched it. Show per-document and project totals of confirmed, observed and disputed rules and list uncovered paths.
+- [UI-08] Let the developer start document and sync from the workspace, with the same outbound preview and cost estimate as the CLI before anything is sent.
+- [UI-09] Offer opt-in automatic sync while the workspace is running. Poll HEAD, run sync when it moves and record the run as automatic. Respect a daily spend limit and a pause control. Never commit.
+- [UI-10] One workspace serves every tracked project. Keep the list of tracked folders in a user-level registry outside any project, so no local path is ever committed. `speckeeper serve` in a project folder tracks it and opens it; anywhere else it opens the list of projects. When a workspace is already running, `serve` opens that one instead of starting a second. `speckeeper projects` lists the tracked projects with their rules by label and status and their open disputes.
+- [UI-11] Let the developer add a project from the browser by choosing or typing a folder: set the folder up as `init` would, then track it. Dropping a project removes it from the list and changes nothing in its folder. Address every project by its registry ID, never by a path taken from a request. List a project whose folder is gone as missing and offer to drop it.
+- [UI-12] Provide a requirements view of every rule with its label, implementation status, origin and tags, filtered and grouped by any of them. Offer add, cite implementing code, clear a citation, tag and copy to another folder there, each through the function its CLI command calls. Show how to connect a coding agent and what agents did recently.
+
+## Examples
+
+- [UI-01] Confirming LASER-01 in the browser produces fixtures/document/expected-confirmed.md byte for byte, the same as the CLI. Editing weapons.md in an editor updates the open page.
+- [UI-02] After the fixture document run, the inbox shows LASER-01 under worth confirming. Switching the project to full review mode lists all three observed rules.
+- [UI-03] Opening LASER-01 shows lines 14 to 17 of src/combat/weapons.ts with the quoted line highlighted and the test name beside it.
+- [UI-04] Selecting the three weapon rules and pressing bulk confirm removes three markers in one write. Rejecting AUTOCANNON-01 removes it and a rerun of document does not bring it back.
+- [UI-05] The activity view lists the document run with three rules added and one evidence rejection for the fabricated response. A replayed run shows cost as unknown, not zero.
+- [UI-06] Cancelling a document run across four documents after the second leaves two documents written and the run marked cancelled.
+- [UI-07] The reader shows combat.weapons with one confirmed and two observed rules. Searching LASER-01 opens the rule and lists the run that added it.
+- [UI-08] Starting document from the workspace shows two files and an estimated cost and sends nothing until approved.
+- [UI-09] With automatic sync on, committing the fixture patch produces an automatic run and one dispute in the inbox within a polling interval. With the daily limit reached, the run is recorded as paused with the reason.
+- [UI-10] With two projects tracked, confirming a rule in one changes no file and no count in the other. Running `serve` in a third project while the workspace is up opens that project in the same workspace.
+- [UI-11] Adding a folder that holds only source code creates its project.toml and lists it with zero rules. After the folder is renamed the list shows it as missing, and dropping it deletes no file.
+- [UI-12] Adding "Shields absorb damage before health." in the browser gives the same file as `speckeeper add`. Filtering by origin agent lists OVERHEAT-01 with the tool that added it.
+
+## Rationale
+Trust comes from seeing the work. A developer who can watch a run, open the lines behind a rule and approve with one key will review more than one who has to read diffs in a terminal. The workspace reads the same files as the CLI so that neither can drift from the other.

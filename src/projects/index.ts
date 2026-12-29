@@ -79,6 +79,8 @@ export function readTracked(): TrackedProjects {
 export interface Launch {
   readonly projectDir?: string | undefined;
   readonly cwd?: string | undefined;
+  /** Serve the default project and no other: the registry of tracked projects is not read at all. */
+  readonly only?: boolean | undefined;
 }
 
 /** A project that may be worked with: a tracked one, or the default. */
@@ -129,7 +131,7 @@ function defaultRoot(launch: Launch): string | null {
 
 /** Every project that may be worked with. Read again on each call, so what the person tracks meanwhile counts. */
 export function knownProjects(launch: Launch): KnownProjects {
-  const { entries, problem } = readTracked();
+  const { entries, problem } = launch.only ? { entries: [], problem: null } : readTracked();
   const root = defaultRoot(launch);
   const projects: KnownProject[] = entries.map((e) => ({ id: e.id, name: e.name, path: e.path, isDefault: e.path === root }));
   if (root !== null && !projects.some((p) => p.isDefault)) projects.unshift({ id: null, name: basename(root) || root, path: root, isDefault: true });

@@ -167,12 +167,14 @@ export const CHANGES: Record<TouchedRule["change"], string> = {
   observed: "Set back to observed",
   allocated: "Given its ID",
   "evidence-repaired": "Evidence repaired",
+  moved: "Moved from another document",
 };
 
 /** `Superseded by X`, `Added as a replacement of X`, `Given its ID (was X)`. */
 export function changeText(change: TouchedRule["change"], other: string | null): string {
   if (other === null) return CHANGES[change];
   if (change === "superseded") return `Superseded by ${other}`;
+  if (change === "moved") return `Moved here from ${other}`;
   if (change === "replacement") return `Added as a replacement of ${other}`;
   if (change === "allocated") return `Given its ID (was ${other})`;
   return `${CHANGES[change]} (${other})`;

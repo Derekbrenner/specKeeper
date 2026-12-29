@@ -11,6 +11,8 @@ import {
   EvidenceFileSchema,
   ImplementationSchema,
   RejectedRuleSchema,
+  RemovedRuleSchema,
+  ReplacedSchema,
   RuleEvidenceSchema,
   SessionCitationSchema,
   SourceReferenceSchema,
@@ -37,7 +39,17 @@ export function emptyEvidence(documentId: string): EvidenceFile {
 
 /** True when there is nothing worth a file. */
 export function isEmptyEvidence(file: EvidenceFile): boolean {
-  return Object.keys(file.rules).length === 0 && file.rejected.length === 0;
+  return Object.keys(file.rules).length === 0 && file.rejected.length === 0 && (file.removed ?? []).length === 0 && (file.spent ?? []).length === 0;
+}
+
+/**
+ * IDs the document's text may no longer show and that are never allocated
+ * again (DOC-03, DOC-11): of rejected rules, of rules removed while their
+ * code was still there, and those recorded as spent.
+ */
+export function spentIds(file: EvidenceFile | null | undefined): string[] {
+  if (!file) return [];
+  return [...new Set([...file.rejected.flatMap((r) => (r.id === null ? [] : [r.id])), ...(file.removed ?? []).map((r) => r.id), ...(file.spent ?? [])])];
 }
 
 // ---------------------------------------------------------------------------
@@ -73,6 +85,7 @@ function orderedRule(rule: RuleEvidence): Json {
     sessions: (v: Json) => ordered(SessionCitationSchema, v),
     entered: (v: Json) => ordered(EntrySchema, v, { from: (f: Json) => ({ project: f["project"], commit: f["commit"], label: f["label"] }) }),
     implemented: (v: Json) => ordered(ImplementationSchema, v),
+    replaces: (v: Json) => ordered(ReplacedSchema, v, { sources: source, tests: testRef }),
   });
 }
 
@@ -88,7 +101,27 @@ export function serializeEvidence(file: EvidenceFile): string {
       ordered(RejectedRuleSchema, r, { sources: (s: Json) => ({ path: s["path"], lines: s["lines"], digest: s["digest"] }) }),
     );
   }
+  if ((file.removed ?? []).length > 0) out["removed"] = file.removed!.map((r) => ordered(RemovedRuleSchema, r, { sources: source, tests: testRef }));
+  if ((file.spent ?? []).length > 0) out["spent"] = [...new Set(file.spent)].sort();
   return JSON.stringify(out, null, 2) + "\n";
+}
+
+/** True when the rule was marked implemented without citing code (MARK-01): a mark and no source. */
+export const isMarkedUncited = (entry: Pick<RuleEvidence, "sources" | "implemented"> | null | undefined): boolean => entry != null && entry.sources.length === 0 && entry.implemented !== undefined;
+
+/**
+ * The entry of a rule whose wording a person just changed (PLAN-01, PLAN-02):
+ * it cites nothing any more and carries no mark, so the rule is
+ * unimplemented, and what it cited is kept under `replaces` with the wording
+ * it was cited for. An entry that neither cited code nor was marked is
+ * returned as it is: nothing was built, so there is nothing to remember. One
+ * that was reworded before and not implemented since keeps what it replaced
+ * then, because that is still the code there is.
+ */
+export function supplant<T extends Omit<RuleEvidence, "digest">>(entry: T, was: { readonly id: string; readonly text: string | null; readonly time: string }): T {
+  if (entry.sources.length === 0 && entry.implemented === undefined) return entry;
+  const { implemented: _, ...rest } = entry;
+  return { ...rest, sources: [], tests: [], replaces: { id: was.id, text: was.text, sources: entry.sources, tests: entry.tests, time: was.time } } as unknown as T;
 }
 
 /** True when two entries say the same thing, whenever they were recorded. */

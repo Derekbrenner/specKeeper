@@ -1,6 +1,6 @@
 import { allocateLocalId, formatAddress, loadSpecSet, parseAddress, parseLocalId, resolveAddress } from "../documents/index.ts";
 import { ItemTextSchema } from "../edits/index.ts";
-import { changeDigest, loadEvidence } from "../evidence/index.ts";
+import { changeDigest, loadEvidence, spentIds } from "../evidence/index.ts";
 import type { Dismissal, Dispute } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
 import { applyAsRun } from "../runs/index.ts";
@@ -151,7 +151,7 @@ export async function resolveDispute(project: Project, target: ResolveTarget, op
       const evidence: EvidenceDraft | null = dispute
         ? { origin: proposedAsIs ? "sync" : "hand", commit: dispute.commit, time, model: proposedAsIs ? (dispute.model ?? null) : null, sources: dispute.sources, tests: dispute.tests }
         : null;
-      const spent = (parsed?.ok ? parsed.file.rejected : []).flatMap((r) => (r.id === null ? [] : [r.id]));
+      const spent = parsed?.ok ? spentIds(parsed.file) : [];
       replacement = { address: formatAddress(document.id!, allocateLocalId(document, parseLocalId(id).prefix, spent)), text: wording.data, example: sample?.data ?? null };
       change = {
         path: document.path,

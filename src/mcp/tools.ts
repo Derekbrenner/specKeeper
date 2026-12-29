@@ -18,8 +18,10 @@ import type { PathInput } from "../context/index.ts";
 import { MAX_TAG_KEY_CHARS, MAX_TAG_VALUE_CHARS, TAG_KEY_PATTERN } from "../documents/index.ts";
 import { relativePathProblem } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
-import { knownProjects, projectOverviews } from "../projects/index.ts";
+import { knownProjects, projectOverviews, realPath } from "../projects/index.ts";
 import type { KnownProject, Launch } from "../projects/index.ts";
+import { PLAYBOOK_TOOL } from "../guide/index.ts";
+import { basename } from "node:path";
 import {
   MAX_EXAMPLES,
   MAX_NOTE_CHARS,
@@ -34,47 +36,28 @@ import {
   loadRequirement,
   loadRequirements,
   markImplemented,
+  markUncited,
   tagFilters,
   tagRules,
 } from "../requirements/index.ts";
-import type { Requirement, RequirementsFilter } from "../requirements/index.ts";
+import type { CitedCode, RemovedRequirement, Requirement, RequirementsFilter } from "../requirements/index.ts";
 import { LockHeldError } from "../write/index.ts";
+import { AUTHORING_TOOLS } from "./authoring.ts";
 import { ToolError } from "./errors.ts";
-import { named, openSelected, selectProject } from "./projects.ts";
-import type { JsonObject, RequestContext } from "./protocol.ts";
+import { named, selectProject } from "./projects.ts";
+import type { JsonObject } from "./protocol.ts";
+import { DIRTY, READ, address, dirtyMessage, path, plain, project, writing } from "./shared.ts";
+import type { ProjectTool, Tool } from "./shared.ts";
 
 export { ToolError } from "./errors.ts";
 export type { ToolErrorKind } from "./errors.ts";
-
-export interface ToolContext extends RequestContext {
-  /** What decides the default project. Every project is read again for every call: nothing is kept between calls. */
-  readonly launch: Launch;
-  readonly now?: (() => Date) | undefined;
-}
-
-interface ToolOf<Context> {
-  readonly name: string;
-  readonly title: string;
-  readonly description: string;
-  readonly input: z.ZodObject;
-  readonly annotations: { readonly readOnlyHint: boolean; readonly destructiveHint: boolean; readonly idempotentHint: boolean; readonly openWorldHint: boolean };
-  /** Returns what the agent is told, as JSON. Throws `ToolError` for a refusal. */
-  readonly call: (input: never, context: Context) => Promise<JsonObject>;
-}
-
-export type Tool = ToolOf<ToolContext>;
-
-/** A tool that acts on one project, which `inProject` chooses before it is called. */
-type ProjectTool = ToolOf<ToolContext & { readonly selected: KnownProject }>;
+export type { Tool, ToolContext } from "./shared.ts";
 
 const STATUSES = STATUS_TAGS.map((s) => `${s.tag}: ${s.meaning}`).join(" ");
 const LABELS = "confirmed: a person decided this, it is intent. observed: what the code did when a run read it, nobody decided on it. disputed: a person decided this and the code does otherwise.";
 const ORIGINS = "hand (written or added by a person), agent (added through this server at a person's request), import (copied from another project), document or sync (written by a run that read the code), session.";
 
 const tag = z.string().max(40).regex(/^[a-z][a-z0-9-]*$/);
-const path = z.string().min(1).max(1000);
-const address = z.string().max(201).describe("A rule's address: the document ID, #, and the rule's ID, such as combat.weapons#LASER-01.");
-const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 
 const TAGS = "Tags are free metadata for planning, as values by dimension, such as {\"feature\": [\"combat\"], \"layer\": [\"domain\"]}. Any dimension works; feature is the usual one.";
 const dimension = z.string().max(MAX_TAG_KEY_CHARS).regex(TAG_KEY_PATTERN);
@@ -110,7 +93,7 @@ const TagInput = z.strictObject({
   set: tagValuesInput.optional().describe('Values by dimension, such as {"feature": ["lasers"]}. They replace all values the target has in that dimension, so to add one, give the present ones too.'),
   remove: z.array(dimension).max(50).optional().describe("Dimensions the target is to have no value in, even when its document has a default there."),
   inherit: z.array(dimension).max(50).optional().describe("For requirements only: dimensions in which the document's default is to apply again."),
-  allow_dirty: z.boolean().optional().describe("Write even though a spec file has uncommitted changes. Default false: such a file is then left as it is. Pass true when you are making several changes in a row, or when the user is fine with it."),
+  allow_dirty: DIRTY,
 });
 
 const GetInput = z.strictObject({ address });
@@ -133,11 +116,24 @@ const AddInput = z.strictObject({
   paths: z.array(path).max(MAX_REFERENCES).optional().describe("Only when the document is created: globs naming the code it covers, such as src/combat/**."),
   tags: tagValuesInput.optional().describe(`Tags for the requirement. ${TAGS} The document's own tags apply without being repeated. Use values already in use where they fit (summarize_requirements lists them).`),
   note: z.string().max(MAX_NOTE_CHARS).optional().describe("Why it is added, such as the user's request in a few words. Kept in the audit trail, not in the document."),
-  allow_dirty: z.boolean().optional().describe("Write even though the spec file has uncommitted changes. Default false: the call is then refused for such a file. Pass true when you are adding several requirements in a row, or when the user is fine with adding to a file they have not committed."),
+  allow_dirty: DIRTY,
 });
 
 const MarkInput = z.strictObject({
-  address,
+  address: address.optional().describe("The rule to cite code for, such as combat.weapons#LASER-01. Required unless uncited is given."),
+  uncited: z
+    .enum(["mark", "unmark"])
+    .optional()
+    .describe(
+      "Only when the user asked for it: mark rules implemented without citing code (mark), or take such marks back (unmark). Names the rules with address, targets, or all, narrowed by tags, label, status and query. No code or tests go with it. " +
+        "A rule marked this way shows as implemented with the note that no code is cited, and never as stale, because nothing is compared with the code. Rules that cite code already are left alone, by mark and by unmark.",
+    ),
+  targets: z.array(z.string().max(201)).max(MAX_TAG_TARGETS).optional().describe("With uncited: rules by address and whole documents by ID, such as combat.weapons."),
+  all: z.boolean().optional().describe("With uncited and no address or targets: every rule the filters keep."),
+  tags: tagValuesInput.optional().describe('With uncited: keep rules with one of these values in each dimension named, such as {"feature": ["combat"]}.'),
+  label: z.array(z.enum(["confirmed", "observed", "disputed"])).max(3).optional().describe("With uncited: keep rules with one of these trust labels."),
+  status: z.array(tag).max(10).optional().describe("With uncited: keep rules with one of these statuses, as recorded; no cited file is read."),
+  query: z.string().max(200).optional().describe("With uncited: words that must all occur in the rule, its examples, its address or its document's title."),
   code: z
     .array(
       z.strictObject({
@@ -172,21 +168,31 @@ function compact(r: Requirement): JsonObject {
     ...(r.code.length > 0 ? { code: r.code.map((c) => `${c.path}:${c.lines[0]}-${c.lines[1]}${c.state === "moved" ? ` (now ${c.now![0]}-${c.now![1]})` : c.state === "missing" ? " (gone)" : ""}`) } : {}),
     ...(r.tests.length > 0 ? { tests: r.tests.map((t) => `${t.path} "${t.name}"${t.state === "missing" ? " (not found)" : ""}`) } : {}),
     ...(r.notes.length > 0 ? { notes: [...r.notes] } : {}),
+    // On the work list: new, never built; changed, built for the wording under `was` (PLAN-04).
+    ...(r.change === null ? {} : { change: r.change }),
+    ...(r.change === "changed" && r.replaces ? { was: { address: r.replaces.address, text: r.replaces.text, implemented_today_by: r.replaces.code.map(codeAt) } } : {}),
+    ...(r.marked ? { marked_without_citation: { by: r.implemented!.by, tool: r.implemented!.tool, time: r.implemented!.time } } : {}),
   };
 }
 
-const plain = (value: unknown): JsonObject => JSON.parse(JSON.stringify(value)) as JsonObject;
+const codeAt = (c: CitedCode): string => `${c.path}:${c.lines[0]}-${c.lines[1]}${c.state === "moved" ? ` (now ${c.now![0]}-${c.now![1]})` : c.state === "missing" ? " (gone)" : ""}`;
+
+/** A removed rule whose cited code is still there: code to remove (PLAN-03). */
+function compactRemoved(r: RemovedRequirement): JsonObject {
+  return {
+    address: r.address,
+    change: "remove",
+    text: r.text,
+    ...(Object.keys(r.tags).length > 0 ? { tags: plain(r.tags) } : {}),
+    code_to_remove: r.code.map(codeAt),
+    ...(r.tests.length > 0 ? { tests: r.tests.map((t) => `${t.path} "${t.name}"${t.state === "missing" ? " (not found)" : ""}`) } : {}),
+    removed: r.removed.time,
+    ...(r.removed.note === undefined ? {} : { note: r.removed.note }),
+  };
+}
 
 /** One page may be about this long as JSON, so that it fits in an agent's context. */
 const MAX_PAGE_CHARS = 40_000;
-
-async function project(context: { readonly selected: KnownProject }, writing: boolean): Promise<Project> {
-  const found = await openSelected(context.selected);
-  if (writing && !found.configured) {
-    throw new ToolError("not-a-project", `${found.projectRoot} is not set up as a SpecKeeper project yet. Ask the user to run \`speckeeper init\` there; this server does not set projects up.`);
-  }
-  return found;
-}
 
 /** The shared filter arguments as the requirements model takes them. */
 async function filterFrom(found: Project, input: Omit<z.infer<typeof SummaryInput>, "by" | "status">, status: readonly string[] | undefined): Promise<RequirementsFilter> {
@@ -218,6 +224,8 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
     description:
       "Lists the project's requirements (the rules of its specification), by default those that are not implemented yet. Call it with no arguments to see what is left to build. " +
       "Each has an address, a trust label, an implementation status, its text and examples, and the code and tests it cites. " +
+      "One that is not implemented says how it got on the list in change: new, no code was ever written for it; changed, a person reworded it, and was holds the wording before and the code that implements that wording today, which is what to change. " +
+      "to_remove lists rules a person removed whose cited code is still there: code to take out. Read all three before planning a change. " +
       `Labels: ${LABELS} Statuses: ${STATUSES} A status says nothing about whether tests pass: SpecKeeper never runs them. ` +
       "Read-only. Results are paged: when next_cursor is not null, call again with it.",
     input: ListInput,
@@ -243,6 +251,8 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
         returned: page.length,
         next_cursor: next < model.matched ? String(next) : null,
         requirements: page,
+        // No rules in force and few, so they come with every page.
+        ...(model.toRemove.length > 0 ? { to_remove: model.toRemove.map(compactRemoved) } : {}),
         ...(model.notes.length > 0 ? { notes: [...model.notes] } : {}),
       };
     },
@@ -343,7 +353,8 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       "Adds one requirement to the specification, with at least one example, when the user has asked for it or agreed to it. It is written as a confirmed rule: adding it at the user's request is the user's decision, so it needs no separate approval. " +
       "It starts unimplemented. The spec file is changed in the working tree and nothing is committed. The call is recorded with this tool's name, so the user can list and review what agents added. " +
       "Do not use it to record what the code happens to do, to reword or remove an existing rule, to confirm an observed rule or to settle a dispute: those are the user's own decisions, made with `speckeeper confirm`, `speckeeper resolve` or by editing the document. " +
-      "Refused when the same sentence is already a rule of the document, when the ID is taken, and, unless allow_dirty is true, when the spec file has uncommitted changes.",
+      "To add several at once, or to record what existing code does, use add_requirements instead. " +
+      "Refused when the same sentence is already a rule of the document, when the ID is taken, and, unless allow_dirty is true, when a person has edited the spec file and not committed it.",
     input: AddInput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     call: async (input: z.infer<typeof AddInput>, context) => {
@@ -351,13 +362,14 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       const { allow_dirty: allowDirty, ...rest } = input;
       const report = await addRequirement(found, rest, {
         acting: { via: "agent", tool: "mcp.add_requirement", client: context.client ?? undefined },
+        ...writing(context, found),
         allowDirty: allowDirty === true,
         yes: true,
         now: context.now,
       });
       if (!report.ok || report.address === null) {
         const dirty = report.write.filesSkipped.some((f) => f.reason === "uncommitted-changes");
-        const message = (report.message ?? "nothing was added").replace("or pass --allow-dirty", "or call again with allow_dirty: true if the user is fine with adding to an uncommitted file");
+        const message = dirtyMessage(report.message ?? "nothing was added");
         throw new ToolError(dirty ? "uncommitted-changes" : "refused", message);
       }
       return {
@@ -390,6 +402,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       const { allow_dirty: allowDirty, ...rest } = input;
       const report = await tagRules(found, rest, {
         acting: { via: "agent", tool: "mcp.tag_requirements", client: context.client ?? undefined },
+        ...writing(context, found),
         allowDirty: allowDirty === true,
         yes: true,
         now: context.now,
@@ -399,7 +412,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
         const dirty = report.write.filesSkipped.some((f) => f.reason === "uncommitted-changes");
         const message = report.message ?? [...new Set(report.results.flatMap((r) => (r.message === null ? [] : [r.message])))].join("; ");
         // Files are written one by one, so with several of them some targets may have been tagged.
-        throw new ToolError(dirty ? "uncommitted-changes" : "refused", message.replaceAll("or pass --allow-dirty", "or call again with allow_dirty: true if the user is fine with changing an uncommitted file"), { results });
+        throw new ToolError(dirty ? "uncommitted-changes" : "refused", dirtyMessage(message), { results });
       }
       return { ok: true, results, ...(report.notes.length > 0 ? { notes: [...report.notes] } : {}) };
     },
@@ -413,11 +426,37 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       "If one does not hold, nothing is recorded and the reason is returned, so that you can correct it. The code may be uncommitted: whether it was committed is recorded as information. " +
       "With code only the status becomes implemented. With at least one test it becomes verified, which means a test was created, never that it passes: no test is run. " +
       "Calling it again replaces the citations, which is how a wrong one is corrected. It cannot clear them; the user does that with `speckeeper implement <address> --clear`. " +
-      "Refused for an observed rule (the user confirms it first) and for a disputed rule (the user settles the dispute first). Only the evidence file changes; the specification text does not.",
+      "An observed rule that cites no code yet, such as one typed into the file, can be cited too. Otherwise refused for an observed rule (the user confirms it first) and for a disputed rule (the user settles the dispute first). Only the evidence file changes; the specification text does not. " +
+      "When the user asks to mark rules implemented without citations, pass uncited: \"mark\" with address, targets (rules or whole documents) or all, and filters; uncited: \"unmark\" takes such marks back. Never do that unasked: it records the user's word, not a check. Citing code later for a rule marked so replaces the mark.",
     input: MarkInput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     call: async (input: z.infer<typeof MarkInput>, context) => {
       const found = await project(context, true);
+      const acting = { via: "agent" as const, tool: "mcp.mark_implemented", client: context.client ?? undefined };
+      if (input.uncited !== undefined) {
+        if (input.code !== undefined || input.tests !== undefined) throw new ToolError("invalid-input", "uncited marks rules without a citation: leave code and tests out, or leave uncited out to cite code");
+        const targets = [...(input.address === undefined ? [] : [input.address]), ...(input.targets ?? [])];
+        if (targets.length === 0 && input.all !== true) throw new ToolError("invalid-input", "name the rules with address or targets, or pass all: true with the filters");
+        const filter = await filterFrom(found, { tags: input.tags, label: input.label, query: input.query }, input.status);
+        const marked = await markUncited(
+          found,
+          { implemented: input.uncited === "mark", ...(targets.length > 0 ? { targets } : { all: true }), ...(input.note === undefined ? {} : { note: input.note }) },
+          filter,
+          { acting, yes: true, now: context.now, lock: writing(context, found).lock },
+        );
+        const skipped = marked.skipped.map((k) => ({ address: k.address, reason: k.reason }));
+        if (!marked.ok) throw new ToolError(marked.write.filesSkipped.length > 0 ? "failed" : "refused", marked.message ?? "nothing was marked", { skipped });
+        return plain({
+          ok: true,
+          outcome: marked.outcome,
+          status: marked.outcome === "marked" ? "implemented" : "unimplemented",
+          status_means: marked.outcome === "marked" ? "implemented on the user's word: no code is cited and nothing is compared with the code" : "not implemented: the mark was taken back",
+          changed: [...marked.changed],
+          ...(skipped.length > 0 ? { skipped } : {}),
+        });
+      }
+      if (input.address === undefined) throw new ToolError("invalid-input", "address: name the rule to cite code for");
+      if (input.targets !== undefined || input.all !== undefined || input.tags !== undefined || input.label !== undefined || input.status !== undefined || input.query !== undefined) throw new ToolError("invalid-input", "targets, all, tags, label, status and query go with uncited");
       const report = await markImplemented(
         found,
         {
@@ -426,7 +465,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
           ...(input.tests === undefined ? {} : { tests: input.tests }),
           ...(input.note === undefined ? {} : { note: input.note }),
         },
-        { acting: { via: "agent", tool: "mcp.mark_implemented", client: context.client ?? undefined }, yes: true, now: context.now },
+        { acting, yes: true, now: context.now, lock: writing(context, found).lock },
       );
       if (!report.ok) {
         throw new ToolError(report.problems.length > 0 ? "invalid-input" : report.write.filesSkipped.length > 0 ? "failed" : "refused", report.message ?? "nothing was recorded", {
@@ -461,6 +500,17 @@ const WHICH_READ = " Reads the default project, the one the session's folder is 
 const WHICH_WRITE =
   " Writes to the default project, the one the session's folder is in or the one named with --project when the server was registered, unless project names another; list_projects shows them. When you work with more than one project, always pass project explicitly here, and check in_project in the result.";
 
+/**
+ * Where the playbook is asked for when there is no default project: the
+ * folder the session runs in, set up or not. The first thing an agent does in
+ * a new project must not fail for want of a project.
+ */
+function startingPoint(launch: Launch): KnownProject | null {
+  if (knownProjects(launch).default !== null || launch.cwd === undefined) return null;
+  const path = realPath(launch.cwd);
+  return { id: null, name: basename(path) || path, path, isDefault: true };
+}
+
 /** Adds the choice of project to a tool: the argument, the words about it, and the project's name in every result and error. */
 function inProject(tool: ProjectTool): Tool {
   return {
@@ -468,7 +518,7 @@ function inProject(tool: ProjectTool): Tool {
     description: tool.description + (tool.annotations.readOnlyHint ? WHICH_READ : WHICH_WRITE),
     input: tool.input.safeExtend({ project: PROJECT }),
     call: async ({ project: given, ...input }: { readonly project?: string }, context) => {
-      const selected = selectProject(given, context.launch);
+      const selected = tool.name === PLAYBOOK_TOOL && given === undefined ? (startingPoint(context.launch) ?? selectProject(given, context.launch)) : selectProject(given, context.launch);
       try {
         return { ...(await tool.call(input as never, { ...context, selected })), in_project: named(selected) };
       } catch (e) {
@@ -525,7 +575,8 @@ const LIST_PROJECTS: Tool = {
   },
 };
 
-export const TOOLS: readonly Tool[] = [...PROJECT_TOOLS.map(inProject), LIST_PROJECTS];
+/** The playbook's tool first: it is what an agent asked to document a project should see first. */
+export const TOOLS: readonly Tool[] = [...AUTHORING_TOOLS.slice(0, 1).map(inProject), ...PROJECT_TOOLS.map(inProject), ...AUTHORING_TOOLS.slice(1).map(inProject), LIST_PROJECTS];
 
 /** A tool error out of whatever a tool threw. A held lock is one the agent can wait out. */
 export function asToolError(e: unknown): ToolError {

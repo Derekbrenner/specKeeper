@@ -1,0 +1,266 @@
+{
+  "schema": 1,
+  "document": "keeper.apply",
+  "rules": {
+    "APP-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:22:50.962Z",
+      "model": null,
+      "digest": "sha256:6de7ea8433bc509c6fd18e8646f8cb60d67148662ce65635c24065f2b112ffc6",
+      "sources": [
+        {
+          "path": "src/write/paths.ts",
+          "lines": [
+            36,
+            75
+          ],
+          "quote": "if (!path.startsWith(`${root}/`)) reject(`it is not under ${root}/`);"
+        },
+        {
+          "path": "src/write/paths.ts",
+          "lines": [
+            60,
+            75
+          ],
+          "quote": "if (stat.isSymbolicLink()) reject(\"it passes through a symbolic link\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/write.test.ts",
+          "name": "APP-01: paths that escape, by name or by symbolic link, are rejected and nothing is written"
+        },
+        {
+          "path": "test/write.test.ts",
+          "name": "APP-01: a spec root or evidence folder that links out of the project is rejected"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "a response that names a target outside the spec root, or one that exists, writes nothing"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.962Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "APP-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:51.091Z",
+      "model": null,
+      "digest": "sha256:6c6c8d2767317159b28defc2da348102cae37e334b6fe100914306912bdeeb4e",
+      "sources": [
+        {
+          "path": "src/edits/apply.ts",
+          "lines": [
+            225,
+            240
+          ],
+          "quote": "appendItem(draft, \"examples\","
+        },
+        {
+          "path": "src/edits/apply.ts",
+          "lines": [
+            250,
+            268
+          ],
+          "quote": "draft.splice(item.textSpan.start, item.textSpan.end - item.textSpan.start, gap + text);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/edits.test.ts",
+          "name": "APP-02: patch/before.md plus confirmed LASER-01 is patch/after.md"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "APP-02: the same add on a CRLF copy ends both new lines in CRLF"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "identical inputs give identical bytes, and the input is never modified"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:51.091Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "APP-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:51.220Z",
+      "model": null,
+      "digest": "sha256:d46196c17cceec39c2c7f3687a0f93e9ac466396ba30e804fb2d58e189c61870",
+      "sources": [
+        {
+          "path": "src/write/atomic.ts",
+          "lines": [
+            70,
+            80
+          ],
+          "quote": "if (!sameBytes(readIfExists(absolute), base)) return \"changed\";"
+        },
+        {
+          "path": "src/write/apply.ts",
+          "lines": [
+            222,
+            245
+          ],
+          "quote": "planDocument(change, read(plan.path), readEvidence, context)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/write.test.ts",
+          "name": "APP-03: a save between read and rename keeps both changes"
+        },
+        {
+          "path": "test/write.test.ts",
+          "name": "APP-03: a file that breaks, vanishes or keeps changing is skipped and the rest go ahead"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:51.220Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "APP-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:51.345Z",
+      "model": null,
+      "digest": "sha256:ca1faee673dca2a73c044644042da20d98a43e0402da37b3d61a039beae0355b",
+      "sources": [
+        {
+          "path": "src/write/lock.ts",
+          "lines": [
+            98,
+            125
+          ],
+          "quote": "writeFileSync(file, content, { flag: \"wx\" });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/write.test.ts",
+          "name": "APP-05: a second command is told who holds the lock; a dead process's lock is recovered"
+        },
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "APP-05: while another command holds the lock a run is not started, and the reason is given"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:51.345Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "APP-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:51.467Z",
+      "model": null,
+      "digest": "sha256:7befcd0963df6b2f2d87bfada4c49ac84b64c678745365892ffb477ade94b96c",
+      "sources": [
+        {
+          "path": "src/write/apply.ts",
+          "lines": [
+            222,
+            252
+          ],
+          "quote": "if (replaceFile(project, plan.path, \"spec\", plan.base, plan.next, observe) === \"written\") {"
+        },
+        {
+          "path": "src/evidence/inspect.ts",
+          "lines": [
+            188,
+            204
+          ],
+          "quote": "if (rule.label !== \"observed\" && rule.label !== \"disputed\") continue;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/write.test.ts",
+          "name": "APP-06: killed after the Markdown rename, check --fix records the rule as hand origin"
+        },
+        {
+          "path": "test/fix.test.ts",
+          "name": "check reports evidence that no longer matches and --fix repairs it from the Markdown"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:51.467Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "APP-07": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.579Z",
+      "model": null,
+      "digest": "sha256:ca073f547b31182b61616a8c12c62241c63c688629900169aafca2d02c88ebc4",
+      "sources": [
+        {
+          "path": "src/write/apply.ts",
+          "lines": [
+            143,
+            156
+          ],
+          "quote": "if (own !== null && p.base !== null && sameAsOwn(own, p.path, p.base)) return true;"
+        },
+        {
+          "path": "src/write/own.ts",
+          "lines": [
+            33,
+            34
+          ],
+          "quote": "own.get(path) === digest(bytes);"
+        },
+        {
+          "path": "src/mcp/shared.ts",
+          "lines": [
+            67,
+            71
+          ],
+          "quote": "ownWritesAreClean: true };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        },
+        {
+          "path": "test/tags-mcp.test.ts",
+          "name": "over stdio an agent tags requirements, finds the dimensions in use, filters by them and sees what is left per feature"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.579Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    }
+  }
+}

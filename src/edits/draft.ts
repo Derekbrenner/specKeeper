@@ -241,3 +241,64 @@ function createSection(draft: Draft, role: ItemRole, item: Line): void {
 function concat(head: string, body: string | Uint8Array): Uint8Array {
   return Buffer.concat([Buffer.from(head, "utf8"), typeof body === "string" ? Buffer.from(body, "utf8") : body]);
 }
+
+// ---------------------------------------------------------------------------
+// Prose sections
+// ---------------------------------------------------------------------------
+
+/** The body as it is written: no blank lines at either end, no trailing blanks before the end, the document's line ending. */
+export function sectionBody(body: string, eol: string): string {
+  return body
+    .replace(/\r\n?|\u2028|\u2029/g, "\n")
+    .replace(/^(?:[ \t]*\n)+/, "")
+    .replace(/\s+$/, "")
+    .replace(/\n/g, eol);
+}
+
+/**
+ * Writes the body of the `##` section called `name`, adds the section when
+ * there is none, or takes it out when `body` is null. Returns whether any
+ * byte changed. Only the section's own bytes are replaced: everything before
+ * its heading and from the next `##` heading on is copied as it is.
+ *
+ * - Intent keeps its text directly under the heading, as a created document
+ *   has it; any other section gets a blank line after its heading.
+ * - A new section goes before History, else at the end of the document, with
+ *   a blank line before its heading.
+ */
+export function writeSection(draft: Draft, name: string, body: string | null): boolean {
+  const doc = draft.doc;
+  const before = draft.bytes;
+  const named = doc.sections.filter((s) => s.name === name);
+  if (named.length > 1) throw new EditError("not-writable", `the document has ${named.length} sections called "${name}"; merge them by hand first`);
+  const section = named[0];
+  const eol = doc.lineEnding;
+  if (section === undefined) {
+    if (body === null) return false;
+    const history = findSection(doc, "history");
+    const at = history?.span.start ?? before.length;
+    const text = sectionBody(body, eol);
+    let lead = "";
+    if (!atLineStart(before, at)) lead += eol;
+    if (!(atLineStart(before, at) && previousLineBlank(before, at))) lead += eol;
+    const follows = at < before.length;
+    draft.splice(at, 0, `${lead}## ${name}${eol}${text === "" ? "" : `${eol}${text}${eol}`}${follows ? eol : ""}`);
+    return true;
+  }
+  if (body === null) {
+    draft.splice(section.span.start, section.span.end - section.span.start, "");
+    return true;
+  }
+  const text = sectionBody(body, eol);
+  const follows = section.span.end < before.length;
+  const gap = section.role === "intent" ? "" : eol;
+  const next = text === "" ? (follows ? eol : "") : `${gap}${text}${eol}${follows ? eol : ""}`;
+  const from = section.headingSpan.end;
+  const old = Buffer.from(before.subarray(from, section.span.end)).toString("utf8");
+  // A heading on the file's last line has no line ending yet.
+  const open = !atLineStart(before, from) && from === before.length && next !== "";
+  const written = `${open ? eol : ""}${next}`;
+  if (old === written) return false;
+  draft.splice(from, section.span.end - from, written);
+  return true;
+}

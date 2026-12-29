@@ -4,6 +4,10 @@ id: keeper.format
 kind: behavior
 status: draft
 title: Portable design records
+paths:
+  - src/documents/**
+  - src/evidence/**
+  - src/cli/book.ts
 links:
   - {rel: depends_on, target: keeper.product}
 ---
@@ -24,6 +28,8 @@ A developer or agent can read the current design, and how far to trust each rule
 - [DOC-09] Allow one source file initially. Split by independently changing behavior. Keep each rule, its examples and its rationale in one owning document. Link to shared rules by ID.
 - [DOC-10] Generate a read-only project view outside specs/ from a consistent snapshot. Put product intent first, then group by path in stable order. Include a contents list, source links, qualified IDs and labels. Never index the generated copy as a source.
 - [DOC-11] Record a rejected rule in the evidence file with digests of its text and cited source lines. Never propose it again while those lines are unchanged.
+- [DOC-12] Allow optional `tags` and `rule_tags` in the front matter. `tags` gives every rule of the document values in named dimensions, such as `feature: combat`. An entry of `rule_tags`, keyed by local ID, replaces the document's values in the dimensions it names and no others, and an empty value takes one away. A dimension may hold several values. A rule's own tags follow it to a new ID and leave when it leaves Requirements. Malformed tags are errors that hide no rule. An entry that names no rule is a note, and `check --fix` removes it.
+- [DOC-13] `speckeeper book` prints the combined view to standard output and writes no file. Its first line marks the text as generated. A Markdown file that starts with that line is never read as a spec document and never sent to a model as source.
 
 ## Examples
 
@@ -38,6 +44,8 @@ A developer or agent can read the current design, and how far to trust each rule
 - [DOC-09] Weapon timing and beam rendering can change independently. Keep firing-tick damage in combat.weapons and link to it from rendering.effects.
 - [DOC-10] A reader searches the combined view for combat.weapons#LASER-01 and follows its source link. Regenerating unchanged inputs produces identical output.
 - [DOC-11] AUTOCANNON-01 is rejected. A rerun of document omits it. After the autocannon code changes, the behavior may be proposed again under a new ID.
+- [DOC-12] With `tags: {feature: combat}` and `rule_tags: {LASER-01: {feature: [combat, lasers]}}`, LASER-01 is in both features and HIT-01 in combat only. Superseding LASER-01 moves its entry to LASER-02.
+- [DOC-13] `speckeeper book > Project-spec.md` saves a copy outside specs/. Saved under specs/ by mistake, the copy is reported by `check` as a generated copy and adds no document and no rule.
 
 ## Rationale
 Stable addresses let an agent find a rule after a file move. An inline marker travels with the rule wherever the text is read, so nobody mistakes observed behavior for a decision. Provenance stays in a side file to keep the Markdown readable.

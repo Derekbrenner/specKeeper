@@ -89,6 +89,8 @@ export const API = {
   implement: "/api/requirements/implement",
   /** POST {address, note?}: `speckeeper implement <address> --clear`. */
   clearImplementation: "/api/requirements/clear",
+  /** POST {implemented, targets?, all?, filter?}: `speckeeper implement ... --mark | --unmark`: implemented without a citation, and back. */
+  markUncited: "/api/requirements/mark",
   /** POST {targets, set?, remove?, inherit?}: `speckeeper tag`. */
   tagRequirements: "/api/requirements/tag",
   /** GET ?q=&limit=: the project's files that may be cited, by name. Opens no file. */

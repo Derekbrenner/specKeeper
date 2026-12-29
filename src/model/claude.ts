@@ -91,16 +91,16 @@ const real = (path: string): string => {
     return path;
   }
 };
-const isInside = (root: string, path: string): boolean => {
+export const isInside = (root: string, path: string): boolean => {
   const from = relative(real(root), real(path));
   return from === "" || (from !== ".." && !from.startsWith(`..${sep}`) && !isAbsolute(from));
 };
 
 /** The PATH without the project: a repository must not get to supply the `claude` that is run. */
-const outsidePath = (env: NodeJS.ProcessEnv, projectRoot: string): string[] =>
+export const outsidePath = (env: NodeJS.ProcessEnv, projectRoot: string): string[] =>
   (env["PATH"] ?? env["Path"] ?? "").split(delimiter).filter((d) => isAbsolute(d) && !isInside(projectRoot, d));
 
-function findClaude(path: readonly string[], projectRoot: string): string | null {
+export function findClaude(path: readonly string[], projectRoot: string): string | null {
   for (const dir of path) {
     for (const name of process.platform === "win32" ? ["claude.exe"] : ["claude"]) {
       const file = join(dir, name);
@@ -113,6 +113,17 @@ function findClaude(path: readonly string[], projectRoot: string): string | null
     }
   }
   return null;
+}
+
+/** The environment of a child `claude`: the short list, the switches, a PATH without the project, and no profiles. */
+export function claudeEnvironment(source: NodeJS.ProcessEnv, path: readonly string[], noProfiles: string): NodeJS.ProcessEnv {
+  return {
+    ...Object.fromEntries(Object.entries(source).filter(([k]) => PASSED.has(k) || k.startsWith("LC_"))),
+    ...SWITCHES,
+    PATH: path.join(delimiter),
+    // Profiles bill a Console account. An empty directory holds none.
+    ANTHROPIC_CONFIG_DIR: noProfiles,
+  };
 }
 
 interface Finished {
@@ -224,30 +235,31 @@ const excerpt = (text: string): string => {
 
 const AuthSchema = z.looseObject({ loggedIn: z.boolean(), authMethod: z.string(), apiProvider: z.string().optional() });
 
+/** Why usage would not stay on the person's Claude plan; null when it would. Local: nothing is sent. */
+export async function checkClaudeLogin(file: string, cwd: string, env: NodeJS.ProcessEnv, signal: AbortSignal | undefined): Promise<string | null> {
+  const done = await runChild(file, ["auth", "status"], { cwd, env, input: "", timeoutMs: AUTH_TIMEOUT_MS, signal });
+  if (done.stopped === "cancelled") throw new ModelError("cancelled", "stopped on request");
+  let status: z.infer<typeof AuthSchema> | undefined;
+  try {
+    status = AuthSchema.safeParse(JSON.parse(done.stdout)).data;
+  } catch {
+    // Handled as unknown.
+  }
+  if (!status) return `\`claude auth status\` gave no answer that can be read, so it is not certain that usage would stay on your Claude plan. Update Claude Code with \`claude update\`. ${excerpt(done.stderr)}`.trim();
+  if (!status.loggedIn) return "Claude Code is not logged in. Run `claude auth login` with your Claude subscription, then try again.";
+  const onPlan = status.authMethod === "claude.ai" || (status.authMethod === "oauth_token" && Boolean(env["CLAUDE_CODE_OAUTH_TOKEN"]));
+  if (!onPlan || (status.apiProvider ?? "firstParty") !== "firstParty") {
+    return `Claude Code would use ${excerpt(status.authMethod)} (${excerpt(status.apiProvider ?? "unknown provider")}), which bills an API account and not your Claude plan. Run \`claude auth login\` with your subscription, and remove apiKeyHelper from Claude Code's settings if it is set.`;
+  }
+  return null;
+}
+
 export function claudeCodeProvider(options: ClaudeCodeOptions): ModelProvider {
   const source = options.env ?? process.env;
   const path = outsidePath(source, options.projectRoot);
   const { model, timeoutMs } = options;
   /** Why no request may be made; null when one may. Settled once. */
   let login: string | null | undefined;
-
-  const checkLogin = async (file: string, cwd: string, env: NodeJS.ProcessEnv, signal: AbortSignal | undefined): Promise<string | null> => {
-    const done = await runChild(file, ["auth", "status"], { cwd, env, input: "", timeoutMs: AUTH_TIMEOUT_MS, signal });
-    if (done.stopped === "cancelled") throw new ModelError("cancelled", "stopped on request");
-    let status: z.infer<typeof AuthSchema> | undefined;
-    try {
-      status = AuthSchema.safeParse(JSON.parse(done.stdout)).data;
-    } catch {
-      // Handled as unknown.
-    }
-    if (!status) return `\`claude auth status\` gave no answer that can be read, so it is not certain that usage would stay on your Claude plan. Update Claude Code with \`claude update\`. ${excerpt(done.stderr)}`.trim();
-    if (!status.loggedIn) return "Claude Code is not logged in. Run `claude auth login` with your Claude subscription, then try again.";
-    const onPlan = status.authMethod === "claude.ai" || (status.authMethod === "oauth_token" && Boolean(env["CLAUDE_CODE_OAUTH_TOKEN"]));
-    if (!onPlan || (status.apiProvider ?? "firstParty") !== "firstParty") {
-      return `Claude Code would use ${excerpt(status.authMethod)} (${excerpt(status.apiProvider ?? "unknown provider")}), which bills an API account and not your Claude plan. Run \`claude auth login\` with your subscription, and remove apiKeyHelper from Claude Code's settings if it is set.`;
-    }
-    return null;
-  };
 
   return {
     name: "claude-code",
@@ -267,14 +279,8 @@ export function claudeCodeProvider(options: ClaudeCodeOptions): ModelProvider {
         const noProfiles = join(base, "anthropic");
         mkdirSync(cwd);
         mkdirSync(noProfiles);
-        const env: NodeJS.ProcessEnv = {
-          ...Object.fromEntries(Object.entries(source).filter(([k]) => PASSED.has(k) || k.startsWith("LC_"))),
-          ...SWITCHES,
-          PATH: path.join(delimiter),
-          // Profiles bill a Console account. An empty directory holds none.
-          ANTHROPIC_CONFIG_DIR: noProfiles,
-        };
-        if (login === undefined) login = await checkLogin(file, cwd, env, signal);
+        const env = claudeEnvironment(source, path, noProfiles);
+        if (login === undefined) login = await checkClaudeLogin(file, cwd, env, signal);
         if (login !== null) {
           const reason = login;
           login = undefined; // Look again next time: a login may have happened since.

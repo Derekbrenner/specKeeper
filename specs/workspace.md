@@ -4,10 +4,16 @@ id: keeper.workspace
 kind: behavior
 status: draft
 title: Workspace for seeing and reviewing
+paths:
+  - src/server/**
+  - src/web/**
+  - src/projects/**
+  - src/viewer/**
 links:
   - {rel: depends_on, target: keeper.review}
   - {rel: depends_on, target: keeper.apply}
   - {rel: depends_on, target: keeper.privacy}
+  - {rel: depends_on, target: keeper.requirements}
 ---
 
 ## Intent
@@ -24,6 +30,9 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-07] Provide a reader that browses the spec by document with labels visibly distinct, searches rule text and IDs, and opens any rule to its evidence and the runs that touched it. Show per-document and project totals of confirmed, observed and disputed rules and list uncovered paths.
 - [UI-08] Let the developer start document and sync from the workspace, with the same outbound preview and cost estimate as the CLI before anything is sent.
 - [UI-09] Offer opt-in automatic sync while the workspace is running. Poll HEAD, run sync when it moves and record the run as automatic. Respect a daily spend limit and a pause control. Never commit.
+- [UI-10] One workspace serves every tracked project. Keep the list of tracked folders in a user-level registry outside any project, so no local path is ever committed. `speckeeper serve` in a project folder tracks it and opens it; anywhere else it opens the list of projects. When a workspace is already running, `serve` opens that one instead of starting a second. `speckeeper projects` lists the tracked projects with their rules by label and status and their open disputes.
+- [UI-11] Let the developer add a project from the browser by choosing or typing a folder: set the folder up as `init` would, then track it. Dropping a project removes it from the list and changes nothing in its folder. Address every project by its registry ID, never by a path taken from a request. List a project whose folder is gone as missing and offer to drop it.
+- [UI-12] Provide a requirements view of every rule with its label, implementation status, origin and tags, filtered and grouped by any of them. Offer add, cite implementing code, clear a citation, tag and copy to another folder there, each through the function its CLI command calls. Show how to connect a coding agent and what agents did recently.
 
 ## Examples
 
@@ -36,6 +45,9 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-07] The reader shows combat.weapons with one confirmed and two observed rules. Searching LASER-01 opens the rule and lists the run that added it.
 - [UI-08] Starting document from the workspace shows two files and an estimated cost and sends nothing until approved.
 - [UI-09] With automatic sync on, committing the fixture patch produces an automatic run and one dispute in the inbox within a polling interval. With the daily limit reached, the run is recorded as paused with the reason.
+- [UI-10] With two projects tracked, confirming a rule in one changes no file and no count in the other. Running `serve` in a third project while the workspace is up opens that project in the same workspace.
+- [UI-11] Adding a folder that holds only source code creates its project.toml and lists it with zero rules. After the folder is renamed the list shows it as missing, and dropping it deletes no file.
+- [UI-12] Adding "Shields absorb damage before health." in the browser gives the same file as `speckeeper add`. Filtering by origin agent lists OVERHEAT-01 with the tool that added it.
 
 ## Rationale
 Trust comes from seeing the work. A developer who can watch a run, open the lines behind a rule and approve with one key will review more than one who has to read diffs in a terminal. The workspace reads the same files as the CLI so that neither can drift from the other.

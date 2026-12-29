@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { LOCAL_ID_PATTERN, TagKeySchema, TagValueSchema, isBarePrefix } from "../documents/index.ts";
+import { DOCUMENT_ID_PATTERN, LINK_RELS, LOCAL_ID_PATTERN, TagKeySchema, TagValueSchema, isBarePrefix } from "../documents/index.ts";
 
 /**
  * Edit operations (APP-02). Each is plain data, validated here, so later
@@ -151,6 +151,14 @@ export const AllocateIdsOperationSchema = z.strictObject({
 });
 
 /**
+ * Take out every entry of `rule_tags` that names no rule of the document:
+ * what is left when someone deletes a rule by hand. `check` names each one.
+ */
+export const DropStaleTagsOperationSchema = z.strictObject({
+  op: z.literal("drop-stale-tags"),
+});
+
+/**
  * Change the tags of one rule, or of the document when no `id` is given. The
  * document's tags are defaults for all its rules.
  */
@@ -173,6 +181,62 @@ export const TagOperationSchema = z
     return new Set(keys).size === keys.length;
   }, { error: "a tag can be in only one of set, remove and inherit" });
 
+/**
+ * Take a confirmed or observed rule and its examples out of the document
+ * because it is being moved to another one, which adds it in the same call
+ * (`moveRequirements`). Unlike `remove` it is no rejection, and unlike
+ * `retire` it leaves nothing in History: the rule lives on elsewhere.
+ */
+export const CutOperationSchema = z.strictObject({
+  op: z.literal("cut"),
+  id: RuleIdSchema,
+  expectLabel,
+});
+
+/** The sections whose list items are rules, examples and archived rules. Operations on rules write them; prose never does. */
+export const RULE_SECTIONS = ["Requirements", "Examples", "History"] as const;
+export const isRuleSection = (heading: string): boolean => RULE_SECTIONS.some((s) => s.toLowerCase() === heading.trim().toLowerCase());
+
+/** The heading of a prose section: one line, without the `##`. */
+export const SectionHeadingSchema = z
+  .string({ error: "must be a string" })
+  .trim()
+  .min(1, { error: "must not be blank" })
+  .max(120, { error: "must be at most 120 characters" })
+  .refine((s) => !/[\r\n\u2028\u2029]/.test(s), { error: "must be a single line" })
+  .refine((s) => !s.startsWith("#"), { error: "must be the heading's text, without #" })
+  .refine((s) => !isRuleSection(s), { error: "Requirements, Examples and History hold rules and are changed only by operations on rules" });
+
+/**
+ * Write the body of a prose section (Intent or any other `##` section that is
+ * not Requirements, Examples or History), replacing what it holds. A section
+ * that does not exist is added, before History or at the end. `body` null
+ * takes the section out. Every byte outside the section stays as it is.
+ */
+export const SetSectionOperationSchema = z.strictObject({
+  op: z.literal("set-section"),
+  heading: SectionHeadingSchema,
+  /** Markdown. It may use `###` and deeper headings, not `#` or `##`. */
+  body: z.string({ error: "must be a string" }).max(100_000, { error: "must be at most 100000 characters" }).nullable(),
+});
+
+const metaLine = z
+  .string({ error: "must be a string" })
+  .min(1, { error: "must not be empty" })
+  .refine((s) => !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(s), { error: "must be a single line" });
+
+/** Change the document's title, the globs of the code it covers, or its links to other documents. A field left out stays. */
+export const SetMetaOperationSchema = z
+  .strictObject({
+    op: z.literal("set-meta"),
+    title: metaLine.refine((s) => s.trim() !== "", { error: "must not be blank" }).optional(),
+    /** Replaces the whole list. Empty takes the field out. */
+    paths: z.array(metaLine).max(200).optional(),
+    /** Replaces the whole list. Empty takes the field out. */
+    links: z.array(z.strictObject({ rel: z.enum(LINK_RELS), target: z.string().regex(DOCUMENT_ID_PATTERN, { error: "must be a document ID" }) })).max(100).optional(),
+  })
+  .refine((v) => v.title !== undefined || v.paths !== undefined || v.links !== undefined, { error: "give title, paths or links" });
+
 export const EditOperationSchema = z.discriminatedUnion("op", [
   AddOperationSchema,
   RewriteOperationSchema,
@@ -181,7 +245,11 @@ export const EditOperationSchema = z.discriminatedUnion("op", [
   RemoveOperationSchema,
   SupersedeOperationSchema,
   AllocateIdsOperationSchema,
+  DropStaleTagsOperationSchema,
   TagOperationSchema,
+  CutOperationSchema,
+  SetSectionOperationSchema,
+  SetMetaOperationSchema,
 ]);
 
 export type AddOperation = z.infer<typeof AddOperationSchema>;
@@ -191,7 +259,11 @@ export type RetireOperation = z.infer<typeof RetireOperationSchema>;
 export type RemoveOperation = z.infer<typeof RemoveOperationSchema>;
 export type SupersedeOperation = z.infer<typeof SupersedeOperationSchema>;
 export type AllocateIdsOperation = z.infer<typeof AllocateIdsOperationSchema>;
+export type DropStaleTagsOperation = z.infer<typeof DropStaleTagsOperationSchema>;
 export type TagOperation = z.infer<typeof TagOperationSchema>;
+export type CutOperation = z.infer<typeof CutOperationSchema>;
+export type SetSectionOperation = z.infer<typeof SetSectionOperationSchema>;
+export type SetMetaOperation = z.infer<typeof SetMetaOperationSchema>;
 export type EditOperation = z.infer<typeof EditOperationSchema>;
 
 /** The examples an operation names, whichever field it used; undefined when it names none. */

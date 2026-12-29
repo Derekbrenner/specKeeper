@@ -1,0 +1,381 @@
+{
+  "schema": 1,
+  "document": "keeper.product",
+  "rules": {
+    "BOOK-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:45.423Z",
+      "model": null,
+      "digest": "sha256:e49c247a36c4fc73fa3d54874f5075c9cf413777ab5e7886fac2779131dd60ef",
+      "sources": [
+        {
+          "path": "src/documents/book.ts",
+          "lines": [
+            119,
+            172
+          ],
+          "quote": "const product = readable.filter((d) => d.meta!.kind === \"product\")"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/book.test.ts",
+          "name": "DOC-10: the fixture's combined view has a contents list, a source link, and every rule under its qualified ID with its label"
+        },
+        {
+          "path": "test/book.test.ts",
+          "name": "DOC-10: product intent comes first, then documents grouped by folder in path order, whatever order they are found in"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:45.423Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ENTRY-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:44.400Z",
+      "model": null,
+      "digest": "sha256:0859864db2ad4f7b5d6f2d33cb786fd01c75fa9d8103e9960892a74d3cec6bf4",
+      "sources": [
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            268,
+            280
+          ],
+          "quote": "export async function documentCode(project: Project,"
+        },
+        {
+          "path": "src/cli/new.ts",
+          "lines": [
+            50,
+            57
+          ],
+          "quote": "const write = await applyAsRun(project, { documents: [{ path, create }] },"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            326,
+            336
+          ],
+          "quote": "await withRun(project, { command: \"sync\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+        },
+        {
+          "path": "test/fix.test.ts",
+          "name": "NEW-07: check --fix numbers a [SHIELD] rule and example someone just typed"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-01: the first run records HEAD as the baseline and writes nothing; uncommitted code is ignored"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:44.400Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "FLOW-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:44.753Z",
+      "model": null,
+      "digest": "sha256:c50f2ca3fed86b3a9361e20504e539b95e0360ea92cdef11c6dbdaa640ccdb7a",
+      "sources": [
+        {
+          "path": "src/write/apply.ts",
+          "lines": [
+            222,
+            252
+          ],
+          "quote": "if (replaceFile(project, plan.path, \"spec\", plan.base, plan.next, observe) === \"written\") {"
+        },
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            160,
+            180
+          ],
+          "quote": "slice(0, MAX_WORTH_CONFIRMING);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:44.753Z",
+        "client": "claude-code 2.1.358",
+        "note": "The test asserts that HEAD does not move. No test asserts that no Git hook is installed."
+      }
+    },
+    "GIT-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:44.577Z",
+      "model": null,
+      "digest": "sha256:3cb3e179784a13c0607fac3788b36d0603df7de8fe592a916f9080a8580f0eea",
+      "sources": [
+        {
+          "path": "src/pipeline/session-outcomes.ts",
+          "lines": [
+            138,
+            153
+          ],
+          "quote": "if (!context.changedByCommit(address)) out.ignored.push(unused(reason, \"the matched commit wrote none of the lines the rule cites\"));"
+        },
+        {
+          "path": "src/pipeline/session-match.ts",
+          "lines": [
+            95,
+            137
+          ],
+          "quote": "if (named.has(f)) add(c.id, byPath(f));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-02: the fixture matches the commit that added src/combat, not a later one; an unrelated repository has no match"
+        },
+        {
+          "path": "test/session.test.ts",
+          "name": "CAP-05: talk about shields with no shield code changes no file"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:44.577Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "LOCAL-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:44.220Z",
+      "model": null,
+      "digest": "sha256:12566f6ef71c1ef40188d1ac534815937fbf896108308a4533fc53eba68c33e9",
+      "sources": [
+        {
+          "path": "src/server/inbox.ts",
+          "lines": [
+            141,
+            149
+          ],
+          "quote": "const report = await confirmRules(project, targets, { yes: body.acceptNoUndo === true });"
+        },
+        {
+          "path": "src/cli/confirm.ts",
+          "lines": [
+            24,
+            41
+          ],
+          "quote": "const report = await confirmRules(await resolveProject(io.cwd), positionals.map((address) => ({ address })), options);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/inbox.test.ts",
+          "name": "UI-01, NEW-08: a confirm request for LASER-01 gives expected-confirmed.md byte for byte, as the CLI does"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:44.220Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "READ-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:45.258Z",
+      "model": null,
+      "digest": "sha256:6ddecab2bb180a11ecd58799f3d21dcc69c4fa4ca78577722c9a8672d5f54a8a",
+      "sources": [
+        {
+          "path": "src/context/index.ts",
+          "lines": [
+            110,
+            145
+          ],
+          "quote": "if (!paths.some((p) => covers(document, p)) && !matches()) continue;"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            308,
+            346
+          ],
+          "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-09, REV-05: context gives the rules for a path, intent and behavior apart, and claims nothing about tests"
+        },
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:45.258Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REVIEW-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:44.926Z",
+      "model": null,
+      "digest": "sha256:6c8c02d45b7e230ff8faf250d52023d94264606c970b02d45faf6be654e929eb",
+      "sources": [
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            98,
+            110
+          ],
+          "quote": "awaitingReview: reviewMode === \"all\" ? observed.map(reviewRule) : [],"
+        },
+        {
+          "path": "src/server/inbox.ts",
+          "lines": [
+            49,
+            56
+          ],
+          "quote": "[\"awaiting-review\", review.awaitingReview],"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "REV-08: in full review every observed rule waits, and --strict passes once all are confirmed"
+        },
+        {
+          "path": "test/server/inbox.test.ts",
+          "name": "gate 1 step 6: the inbox's review is what status --json prints, in both review modes"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:44.926Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "SEE-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:45.096Z",
+      "model": null,
+      "digest": "sha256:08c3b6d9a8143e3ac13d5721d70d727ea9ce2a7a8b8bb4ba3d8932262123a3fc",
+      "sources": [
+        {
+          "path": "src/runs/run.ts",
+          "lines": [
+            425,
+            445
+          ],
+          "quote": "const summary = await run.apply(request, write);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/runs.test.ts",
+          "name": "SEE-01: confirm, reject, new and check --fix each leave one record that says what they did"
+        },
+        {
+          "path": "test/runs.test.ts",
+          "name": "only runs call the write path, so no command can change a spec unrecorded"
+        },
+        {
+          "path": "test/server/activity.test.ts",
+          "name": "SEE-01: a confirm request is recorded, appears in the activity view and is linked from the rule"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:45.096Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "TRUST-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:31:32.569Z",
+      "model": null,
+      "digest": "sha256:61ed94ffd6fb9720d4ab04a02c11af0fffd7abc599a62a08307e4c7fdc6e47e8",
+      "sources": [
+        {
+          "path": "src/write/plan.ts",
+          "lines": [
+            370,
+            389
+          ],
+          "quote": "return { reason: \"human-decision\", message: `rule [${id}] is ${rule.label}; only a person changes it` };"
+        },
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            168,
+            192
+          ],
+          "quote": "{ op: \"add\", ...named, label: \"confirmed\", text, examples,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/write.test.ts",
+          "name": "a tool run leaves confirmed, reworded and hand-written rules alone; a person may change them"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "add writes a confirmed rule with its examples; a person's is of hand origin, an agent's of agent origin, and both are runs"
+        },
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:32.569Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

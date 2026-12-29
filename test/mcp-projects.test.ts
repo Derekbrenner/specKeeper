@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdirSync, readdirSync, realpathSync, renameSync, symlinkSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, realpathSync, renameSync, symlinkSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterEach, test } from "node:test";
@@ -159,6 +159,7 @@ test("a call reads and writes another tracked project by id, name or path, and t
   assert.deepEqual(tree(a), before);
 
   // A failure in B says so, in the text as well.
+  appendFileSync(join(b, SPEC), "\n"); // typed by a person, so the file is no longer as the server left it
   const dirty = await client.call("add_requirement", { ...ADD, text: "Another.", project: B });
   assert.equal(kind(dirty), "uncommitted-changes");
   assert.equal(dirty.data["error"].in_project.id, B);

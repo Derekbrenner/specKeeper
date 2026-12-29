@@ -58,8 +58,12 @@ export function citedPaths(evidence: EvidenceMap): string[] {
   for (const parsed of evidence.values()) {
     if (!parsed.ok) continue;
     for (const entry of Object.values(parsed.file.rules)) {
-      for (const s of entry.sources) paths.add(s.path);
-      for (const t of entry.tests) paths.add(t.path);
+      for (const s of [...entry.sources, ...(entry.replaces?.sources ?? [])]) paths.add(s.path);
+      for (const t of [...entry.tests, ...(entry.replaces?.tests ?? [])]) paths.add(t.path);
+    }
+    for (const r of parsed.file.removed ?? []) {
+      for (const s of r.sources) paths.add(s.path);
+      for (const t of r.tests) paths.add(t.path);
     }
   }
   return [...paths];
@@ -104,7 +108,8 @@ export async function loadRequirement(project: Project, address: string): Promis
   const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
   const item = addressedRules(set, evidence).find((r) => formatAddress(r.documentId, r.ruleId) === formatAddress(parsed.documentId, parsed.localId!));
   if (!item) return null;
-  const cited = [...(item.entry?.sources ?? []).map((s) => s.path), ...(item.entry?.tests ?? []).map((t) => t.path)];
+  const was = item.entry?.replaces;
+  const cited = [...(item.entry?.sources ?? []), ...(item.entry?.tests ?? []), ...(was?.sources ?? []), ...(was?.tests ?? [])].map((r) => r.path);
   const requirement = toRequirement(item, await readWorkingTree(project, cited), sessionReader(project));
   const codePaths = [...new Set(requirement.code.map((c) => c.path))];
   let codeState: RequirementDetail["codeState"] = null;

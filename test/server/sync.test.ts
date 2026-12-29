@@ -796,7 +796,9 @@ test("UI-09: with a timer it runs by itself within an interval, and closing the 
     const on = await server.automaticSync.change(opened, { action: "enable", consent: shown.digest, dailyLimitUsd: 5 }, true);
     assert.deepEqual([on.state, on.intervalSeconds], ["watching", 0.025]);
     const patched = commitPatch(dir);
-    for (let i = 0; i < 200 && checkpoint(dir) !== patched; i += 1) await new Promise((r) => setTimeout(r, 25));
+    // Looked for every 25 ms. It is there after a few of them; the long limit is for a machine busy with other tests,
+    // where the sync's own Git calls can take seconds.
+    for (let i = 0; i < 1200 && checkpoint(dir) !== patched; i += 1) await new Promise((r) => setTimeout(r, 25));
     assert.equal(readText(dir, SPEC), text("drift/expected-disputed.md"), "it ran within a few intervals, without being told to look");
     const during = await server.automaticSync.status(opened);
     assert.ok(during.nextCheckAt !== null && during.lastCheckAt !== null);

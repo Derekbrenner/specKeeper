@@ -121,6 +121,23 @@ export const ImplementationSchema = z.strictObject({
   note: line.optional(),
 });
 
+/**
+ * What a rule's present wording took the place of (PLAN-01): the wording
+ * before, and the code and tests that wording cited, which is how the rule
+ * is implemented today. Written when a rule in force is reworded at a
+ * person's request; the rule itself then cites nothing, so it is
+ * unimplemented until the new wording is cited.
+ */
+export const ReplacedSchema = z.strictObject({
+  /** The ID the old wording had: another ID when it was superseded, the rule's own when it was reworded in place. */
+  id: LocalIdSchema,
+  /** The wording before; null when it was reworded in a file and the old words are not known. */
+  text: line.nullable(),
+  sources: z.array(SourceReferenceSchema),
+  tests: z.array(TestReferenceSchema),
+  time: TimeSchema,
+});
+
 /** Provenance of one rule. */
 export const RuleEvidenceSchema = z.strictObject({
   origin: z.enum(ORIGINS),
@@ -140,6 +157,28 @@ export const RuleEvidenceSchema = z.strictObject({
   sessions: z.array(SessionCitationSchema).optional(),
   entered: EntrySchema.optional(),
   implemented: ImplementationSchema.optional(),
+  replaces: ReplacedSchema.optional(),
+});
+
+/**
+ * A rule a person removed while the code it cited was still there (PLAN-03):
+ * code to remove. It stays until its quotes are gone from the code or the
+ * person dismisses it.
+ */
+export const RemovedRuleSchema = z.strictObject({
+  id: LocalIdSchema,
+  /** The rule's wording; null when it was deleted from a file and the words are not known. */
+  text: line.nullable(),
+  sources: z.array(SourceReferenceSchema).min(1),
+  tests: z.array(TestReferenceSchema),
+  /** The tags the rule had, so that it is still found by them. */
+  tags: z.record(z.string(), z.array(z.string())).optional(),
+  time: TimeSchema,
+  /** `cli` or `agent`, and the command or tool, as in `entered`. */
+  via: z.enum(["cli", "agent"]),
+  tool: line,
+  client: line.optional(),
+  note: line.optional(),
 });
 
 /** A rule a person rejected, not proposed again while the cited lines are unchanged (DOC-11). */
@@ -157,6 +196,13 @@ export const EvidenceFileSchema = z.strictObject({
   document: z.string().regex(DOCUMENT_ID_PATTERN, { error: "must be a document ID" }),
   rules: z.record(LocalIdSchema, RuleEvidenceSchema),
   rejected: z.array(RejectedRuleSchema).default([]),
+  removed: z.array(RemovedRuleSchema).optional(),
+  /**
+   * IDs the document has used and its text no longer shows: of a rule that was
+   * moved to another document, deleted from the file, or that the document had
+   * when it was removed. They are never allocated again (DOC-03).
+   */
+  spent: z.array(LocalIdSchema).optional(),
 });
 
 export type SourceReference = z.infer<typeof SourceReferenceSchema>;
@@ -168,5 +214,7 @@ export type Origin = (typeof ORIGINS)[number];
 export type Entry = z.infer<typeof EntrySchema>;
 export type Implementation = z.infer<typeof ImplementationSchema>;
 export type RuleEvidence = z.infer<typeof RuleEvidenceSchema>;
+export type Replaced = z.infer<typeof ReplacedSchema>;
+export type RemovedRule = z.infer<typeof RemovedRuleSchema>;
 export type RejectedRule = z.infer<typeof RejectedRuleSchema>;
 export type EvidenceFile = z.infer<typeof EvidenceFileSchema>;

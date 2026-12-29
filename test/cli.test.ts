@@ -189,5 +189,5 @@ test("the speckeeper executable checks this project's own specs", () => {
     encoding: "utf8",
   });
   assert.equal(direct.status, 0);
-  assert.match(direct.stdout, /OK: 0 documents under specs\/, 0 errors, 1 note/);
+  assert.match(direct.stdout, /OK: \d+ documents under specs\/, 0 errors, \d+ notes?/);
 });

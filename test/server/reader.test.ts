@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { API } from "../../src/server/shared/api.ts";
@@ -10,6 +11,9 @@ import {
 } from "../../src/server/shared/model.ts";
 import type { RichBlock, RichInline } from "../../src/server/shared/model.ts";
 import { PROJECT_ROOT, spec } from "../helpers.ts";
+
+/** A copy of this project's spec as it was on 2026-12-29: the live `specs/` changes while the tool is built. */
+const OWN_SPEC = join(PROJECT_ROOT, "test", "data", "own-spec");
 import { fixture, project, testApp } from "./helpers.ts";
 
 const document = (key: string): string => `${API.document}?key=${encodeURIComponent(key)}`;
@@ -101,10 +105,10 @@ test("disputed rules come first in needs attention; History shows superseded rul
   assert.notEqual(old.key, successor.key);
 });
 
-test("this project's own specs: ten documents, product intent first, links and backlinks", async () => {
-  const { get } = testApp(PROJECT_ROOT);
+test("a copy of this project's own specs: fourteen documents, product intent first, links and backlinks", async () => {
+  const { get } = testApp(OWN_SPEC);
   const summary = ProjectSummarySchema.parse((await get(API.project)).body);
-  assert.equal(summary.totals.documents, 10);
+  assert.equal(summary.totals.documents, 14);
   assert.equal(summary.order[0], "keeper.product");
   assert.equal(summary.groups[0]!.folder, "specs");
   assert.equal(summary.groups[0]!.documents[0]!.kind, "product");
@@ -121,6 +125,7 @@ test("this project's own specs: ten documents, product intent first, links and b
     ["depends_on", "keeper.review", "keeper.review"],
     ["depends_on", "keeper.apply", "keeper.apply"],
     ["depends_on", "keeper.privacy", "keeper.privacy"],
+    ["depends_on", "keeper.requirements", "keeper.requirements"],
   ]);
   const privacy = list.documents.find((d) => d.id === "keeper.privacy")!;
   assert.ok(privacy.linkedFrom.some((l) => l.docKey === "keeper.workspace" && l.rel === "depends_on"));
@@ -193,7 +198,7 @@ test("search finds rules by text, ID and address, and filters by label", async (
 });
 
 test("search across this project's specs ranks an exact ID first", async () => {
-  const { get } = testApp(PROJECT_ROOT);
+  const { get } = testApp(OWN_SPEC);
   const res = SearchResponseSchema.parse((await get(`${API.search}?q=UI-07`)).body);
   assert.equal(res.hits[0]!.address, "keeper.workspace#UI-07");
 });

@@ -233,7 +233,7 @@ test("UI-04: edit then confirm rewords the rule and makes it a decision in one w
   assert.deepEqual(result.filesWritten, [SPEC, EVIDENCE]);
   assert.equal(readText(dir, SPEC), fixtureText("document/expected.md").replace(`{observed} ${LASER_TEXT}`, text));
   const entry = evidenceOf(dir).rules["LASER-01"]!;
-  assert.deepEqual([entry.origin, entry.model, entry.confirm_hint, entry.sources.length, entry.tests.length], ["hand", null, undefined, 1, 1]);
+  assert.deepEqual([entry.origin, entry.model, entry.confirm_hint, entry.sources.length, entry.tests.length, entry.replaces?.sources.length, entry.replaces?.tests.length], ["hand", null, undefined, 0, 0, 1, 1]);
   const rule = await laser(t);
   assert.deepEqual([rule.label, rule.text, rule.evidence!.provenance, rule.examples.length], ["confirmed", text, "hand", 1]);
   const { runs } = await listRuns({ projectRoot: dir, specRoot: "specs" });

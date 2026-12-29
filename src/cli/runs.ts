@@ -93,6 +93,7 @@ export function formatRun(run: RunDetail): string {
   list("Files written", write.filesWritten);
   list("Files skipped", write.filesSkipped.map((f) => `${f.path}: ${f.message}`));
   list("Rules changed", run.touched.map((t) => `${t.address}: ${t.change}${t.other === null ? "" : ` (${t.other})`}`));
+  list("Tags changed", write.rules.tagged ?? []);
   list("Rules left alone", write.rules.skipped.map((s) => `${s.documentId}#${s.ruleId}: ${s.message}`));
   list("Evidence rejected", write.evidenceRejected.map((r) => `${r.rule}: ${r.reason}`));
   list("Evidence repaired", write.evidenceRepaired.map((r) => r.message));

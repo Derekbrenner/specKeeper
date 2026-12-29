@@ -31,6 +31,7 @@ import {
   loadRequirement,
   loadRequirements,
   markImplemented,
+  markUncited,
   readWorkingTree,
   statusPhrase,
   tagFilters,
@@ -59,6 +60,8 @@ import {
   FileResponseSchema,
   ImplementRequestSchema,
   ImplementResponseSchema,
+  MarkUncitedRequestSchema,
+  MarkUncitedResponseSchema,
   RequirementResponseSchema,
   RequirementsResponseSchema,
   TagRequestSchema,
@@ -270,7 +273,7 @@ export function registerRequirements(app: FastifyInstance, host: ProjectHost, op
       return {
         revision: snapshot.revision,
         requirement: JSON.parse(JSON.stringify(requirement)) as RequirementResponse["requirement"],
-        phrase: statusPhrase(requirement.status),
+        phrase: statusPhrase(requirement.status, requirement.marked),
         rule,
         docKey: document?.key ?? null,
         docTitle: document?.title ?? null,
@@ -328,6 +331,16 @@ export function registerRequirements(app: FastifyInstance, host: ProjectHost, op
       const { acceptNoUndo, ...input } = body;
       const report = await clearImplementation(project, input, { yes: acceptNoUndo === true });
       return implemented(report, await after(report.write));
+    }),
+  );
+
+  // Implemented on the person's word, with no citation, for one rule, a document or everything the list shows; and back.
+  mutation(app, scoped(API.markUncited), { body: MarkUncitedRequestSchema, response: MarkUncitedResponseSchema }, (body, request) =>
+    act(request, async (project, after) => {
+      const { acceptNoUndo, filter: given = {}, ...input } = body;
+      const { filter } = filterFromQuery(given);
+      const report = await markUncited(project, input, filter, { yes: acceptNoUndo === true });
+      return { ok: report.ok, outcome: report.outcome, changed: [...report.changed], skipped: report.skipped.map((s) => ({ ...s })), message: report.message, ...(await after(report.write)) };
     }),
   );
 
@@ -444,11 +457,15 @@ export function registerRequirements(app: FastifyInstance, host: ProjectHost, op
     const projectDir = opened.entry.path;
     const bin = BIN;
     const quote = shellWord;
-    const args = [bin, "mcp", "--project", projectDir];
+    // One server serves every tracked project: its default is the project of the folder the session is in,
+    // or the one named with --project. Registered once for the user, it works in every folder.
+    const args = [bin, "mcp"];
+    const projectArgs = ["--project", projectDir];
     const runs = (await listRuns(opened.workspace.location, { limit: 500 })).runs.filter((r) => r.command.startsWith("mcp.")).slice(0, 20);
     return {
-      command: `claude mcp add speckeeper -- node ${args.map(quote).join(" ")}`,
-      server: { command: "node", args },
+      userCommand: `claude mcp add --scope user speckeeper -- node ${args.map(quote).join(" ")}`,
+      command: `claude mcp add speckeeper -- node ${[...args, ...projectArgs].map(quote).join(" ")}`,
+      server: { command: "node", args, projectArgs },
       projectDir,
       problem: existsSync(bin) ? null : `${bin} is not there: this server was not started from a SpecKeeper checkout with its bin/ folder`,
       tools: TOOLS.map((t) => ({ name: t.name, title: t.title, description: t.description, writes: !t.annotations.readOnlyHint })),

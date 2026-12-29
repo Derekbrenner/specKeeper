@@ -61,7 +61,8 @@ test("copying the weapons fixture into an empty folder gives the same three rule
   const laser = parsed.file.rules["LASER-01"]!;
   assert.deepEqual([laser.origin, laser.commit, laser.model, laser.sources, laser.tests, laser.implemented], ["hand", "unknown", null, [], [], undefined]);
   assert.deepEqual({ ...laser.entered, time: null }, { via: "import", tool: "copy", time: null, from: { project: "game", commit: head, label: "observed" } });
-  assert.deepEqual(parsed.file.rejected ?? [], [], "rejections stay behind");
+  // DOC-11: of the rejection only the ID arrives, spent, so that it never names another rule here.
+  assert.deepEqual(parsed.file.rejected.map((r) => [r.id, r.sources, r.reason]), [["SPLASH-01", [], "rejected in the source project"]], "the reason and the citation stay behind");
   const all = JSON.stringify(tree(dest));
   assert.ok(!all.includes("target.health") && !all.includes(source) && !all.includes(basename(source)) && !all.includes("private"), "no source code, no path of the source project, no local state");
 
@@ -192,4 +193,18 @@ test("copyRequirements takes a confirmation in place of --yes and reports a dry 
   assert.deepEqual([no.outcome, asked.length], ["declined", 1]);
   const yes = await copyRequirements(project, { to: dest }, { confirm: async () => true });
   assert.deepEqual([yes.ok, yes.outcome, yes.documents[0]!.rules.length], [true, "copied", 3]);
+});
+
+test("DOC-11: an ID the source spent on a rejected rule is not given to a new rule in the copy", async () => {
+  const source = documented({
+    change: (file) => void (file.rejected = [{ id: "SPLASH-01", digest: `sha256:${"a".repeat(64)}`, sources: [], reason: "private reason", time: null }, { id: null, digest: `sha256:${"b".repeat(64)}`, sources: [], time: null }]),
+    files: SETUP,
+  });
+  commitAll(source);
+  const dest = repository();
+  assert.equal((await copy(source, "--to", dest, "--yes")).code, 0);
+  const added = await run(dest, "add", "combat.weapons", "--text", "Splash damage hits every ship in range.", "--example", "Two ships in range both lose health.", "--prefix", "SPLASH", "--yes");
+  assert.equal(added.code, 0, added.out + added.err);
+  assert.match(readText(dest, SPEC), /^- \[SPLASH-02\] Splash damage hits every ship in range\.$/m);
+  assert.equal(readText(dest, SPEC).includes("[SPLASH-01]"), false);
 });

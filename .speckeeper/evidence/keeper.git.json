@@ -1,0 +1,357 @@
+{
+  "schema": 1,
+  "document": "keeper.git",
+  "rules": {
+    "GIT-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:00.720Z",
+      "model": null,
+      "digest": "sha256:f6be70ec8c598d82b71c97c4e12f3abde0735d97ac0189e51873207645cb97ac",
+      "sources": [
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            360,
+            400
+          ],
+          "quote": "if (start.kind === \"none\") return baseline();"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-01: the first run records HEAD as the baseline and writes nothing; uncommitted code is ignored"
+        },
+        {
+          "path": "test/server/sync.test.ts",
+          "name": "GIT-01, GIT-07: the first sync records a baseline and analyzes nothing; an up-to-date one records no run; `from` backfills"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:00.720Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "GIT-02": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:01.000Z",
+      "model": null,
+      "digest": "sha256:bfc3f324da50080c5898033427f16753baddbb238d9ece0a0c759f61470c0a02",
+      "sources": [
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            396,
+            400
+          ],
+          "quote": "const changed = await changedFiles(repository, from, head);"
+        },
+        {
+          "path": "src/git/index.ts",
+          "lines": [
+            244,
+            262
+          ],
+          "quote": "git(repo, [...DIFF_CONFIG, \"diff\", ...PLAIN_DIFF, \"-z\", \"--name-status\", from, to, \"--\"]),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 4, GIT-02: the same dispute whether the change arrives as a commit, a merge, a squash or a fast-forward"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-02: a branch that delays laser damage and restores it before merging yields no laser finding, merged or squashed"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:01.000Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "GIT-03": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:01.350Z",
+      "model": null,
+      "digest": "sha256:9b4880988659772574726501f8fee68f486b4cf54eb7b3026a7be15aa9509558",
+      "sources": [
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            405,
+            460
+          ],
+          "quote": "if (documents.length === 0 && what !== \"deleted\") nowUncovered.push(path);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-03: changed code no document covers is listed with the command to document it; spec-only changes and excluded paths are skipped"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-03: a rule named in a commit message or in the changed code is asked about, though its document does not cover the file"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:01.350Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "GIT-04": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:01.644Z",
+      "model": null,
+      "digest": "sha256:9029ed9868e472155fe67736e8ed9e8de6aa8acd991e89349045f2a967837517",
+      "sources": [
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            625,
+            635
+          ],
+          "quote": "const verified = verifySyncResponse(answer.response,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/model.test.ts",
+          "name": "GIT-04: each finding kind has its own shape"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "GIT-04: the drift response verifies only once the patch is committed"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:01.644Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "GIT-05": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:01.877Z",
+      "model": null,
+      "digest": "sha256:2f7ae948026d63097b6955121bf0bdc08db84d4926d62a5cd2cbec945b0b6860",
+      "sources": [
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            212,
+            233
+          ],
+          "quote": "out.steps.push({ operation: { op: \"retire\", id, expectLabel: \"observed\" }, expectText: rule.text });"
+        },
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            262,
+            288
+          ],
+          "quote": "label: \"disputed\", expectLabel: \"confirmed\" }"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 1: with LASER-01 observed, sync gives expected-observed.md and raises no dispute"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 2: with LASER-01 confirmed, sync gives expected-disputed.md, and status shows the dispute with its hunk and the proposed text"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-05: removed behavior retires an observed rule and disputes a confirmed one; new behavior is added as observed"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:01.877Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "GIT-06": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:02.209Z",
+      "model": null,
+      "digest": "sha256:a6e62615055b044f695f91897cf46d09e4364cab91594e68af8a5daeaa4515b0",
+      "sources": [
+        {
+          "path": "src/review/resolve.ts",
+          "lines": [
+            104,
+            122
+          ],
+          "quote": "return { ...rest, dispute: { ...current.dispute, status: \"regression\" } };"
+        },
+        {
+          "path": "src/review/resolve.ts",
+          "lines": [
+            150,
+            170
+          ],
+          "quote": "operation: { op: \"supersede\", id"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 3: resolve --intended gives expected-intended.md; resolve --regression changes no rule text and status shows one known regression"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-06: --dismiss removes the marker, and a sync of the same change raises nothing, however it arrives"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-06: a known regression is cleared when a later sync finds the behavior restored, and not before"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:02.209Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "GIT-07": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:02.487Z",
+      "model": null,
+      "digest": "sha256:e8cb903f12dbea5322357aafc4f8d02615c79bc045bdc42261a5cf6aebefa7f2",
+      "sources": [
+        {
+          "path": "src/review/sync-state.ts",
+          "lines": [
+            70,
+            90
+          ],
+          "quote": "if (own) return (await reachable(own.commit)) ? { kind: \"own\", commit: own.commit } : { kind: \"gap\", commit: own.commit };"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            684,
+            689
+          ],
+          "quote": "if (complete) advance(head, uncovered);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 6, GIT-07: after the synced commit is replaced, sync reports a gap; --from and --baseline get past it"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-07: checkpoints are per branch; a branch cut from a synced one starts from that one's checkpoint"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:02.487Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "GIT-08": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:02.782Z",
+      "model": null,
+      "digest": "sha256:4bd1a73c063d9c915433331506f5319757197affdaec9bed33cb1d867087d889",
+      "sources": [
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            484,
+            494
+          ],
+          "quote": ": size > budget"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            608,
+            622
+          ],
+          "quote": "run.notAnalyzed(id, e.message);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-08: binary files and ranges over the budget are reported as not analyzed, never as clean"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 6, GIT-08: with the provider failing, the range is marked not analyzed and the checkpoint is unchanged"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:02.782Z",
+        "client": "claude-code 2.1.358",
+        "note": "Binary files and rules the model did not report on are listed as not analyzed, but the checkpoint still advances past them."
+      }
+    },
+    "GIT-09": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:03.088Z",
+      "model": null,
+      "digest": "sha256:2bc4af46933d3f20e264bfc0da270d728c97d94f50c9a89cf935cdb7a8c0ef30",
+      "sources": [
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            200,
+            210
+          ],
+          "quote": "leave(\"the finding cites tests only, and a changed test alone changes no rule\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-09: the patch edits the test too, and LASER-01 stays confirmed text, disputed, until a person resolves it"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:03.088Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

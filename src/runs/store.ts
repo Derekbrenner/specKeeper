@@ -88,7 +88,7 @@ export interface RunFilter {
   readonly trigger?: RunTrigger | undefined;
   /** A document's ID or its path. */
   readonly document?: string | undefined;
-  /** A rule's address: runs that changed it, or were interrupted while changing it. */
+  /** A rule's address: runs that changed it or its tags, or were interrupted while changing it. */
   readonly rule?: string | undefined;
 }
 
@@ -98,7 +98,8 @@ export function matchesRun(record: RunRecord, filter: RunFilter): boolean {
   if (outcomes !== undefined && !outcomes.includes(record.outcome)) return false;
   if (trigger !== undefined && record.trigger !== trigger) return false;
   const touched = [...record.touched, ...(record.pendingWrite?.touched ?? [])];
-  if (rule !== undefined && !touched.some((t) => t.address === rule)) return false;
+  // A run that only tagged the rule changed none of its words, and names it in what it wrote.
+  if (rule !== undefined && !touched.some((t) => t.address === rule) && !(record.write.rules.tagged ?? []).includes(rule)) return false;
   if (document !== undefined) {
     const named =
       record.documents.some((d) => d.id === document || d.path === document) ||
@@ -162,10 +163,13 @@ export async function requestCancel(location: SpecLocation, id: string): Promise
   if (run === null) return "not-found";
   if (run.outcome !== "running") return "not-running";
   replaceFile(location, cancelPath(id), "state", null, Buffer.from(""));
-  // The run may have ended meanwhile, and would not tidy this away.
-  if ((await getRun(location, id))?.outcome === "running") return "requested";
+  const now = await getRun(location, id);
+  if (now?.outcome === "running") return "requested";
+  // The run ended meanwhile, and would not tidy this away.
   clearCancel(location, id);
-  return "not-running";
+  // It was running when asked and has stopped as cancelled since: it saw the
+  // request before this second look, so the request was made, and kept.
+  return now?.outcome === "cancelled" ? "requested" : "not-running";
 }
 
 export const isCancelRequested = (location: SpecLocation, id: string): boolean => existsSync(join(location.projectRoot, cancelPath(id)));

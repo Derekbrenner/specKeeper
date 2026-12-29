@@ -1,0 +1,150 @@
+{
+  "schema": 1,
+  "document": "keeper.upkeep",
+  "rules": {
+    "UPKEEP-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:0d96150afb10ed807f3a52583e8e621025cb13a9f98332f0f7e958dbc22711fe",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-02": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:60b04f0d4a2a8d7e720d1aa0ce1aeda9ef9d5e271125d9bc659c0cb385506ec3",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-03": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:63955da09e60805ff767895bb520d67bfbcb5b23543babb111d94067d67091d8",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-04": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:2fd8d985b8c0ca50ad0771ee09a64daa3cc6c4fb7919d9968c56d275b2958e63",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-05": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:023f0979c5f115486b7e089387fb6572cfdb555e16f855b14feeef1000a2f2b7",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-06": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:5b4e83f5ed6b8b78854940a317556e10aadbf2233c9c04c1433182dac347ccca",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-07": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:e6a6e911bf9eeb634f15b886b8cd5c09e91d8721ecf0c40083128ec033879930",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-08": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:15a8f9baab458e72b0aeff9ea5bee1334e28f89821ca2224a490b9650741237b",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    },
+    "UPKEEP-09": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:25.991Z",
+      "model": null,
+      "digest": "sha256:fcf9b0045e8dcd38931257202942cb2d26241f20b682f522a5db942f3f921af7",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:25.991Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of keeping specs current autonomously from commits made without the spec tools"
+      }
+    }
+  }
+}

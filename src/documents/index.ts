@@ -48,6 +48,7 @@ export {
   findRule,
   findSection,
   parseDocument,
+  staleTagIds,
   tagsFor,
   usedLocalIds,
 } from "./document.ts";
@@ -66,6 +67,9 @@ export type { FrontMatterTags, RuleTagEntry, TagEntry, Tags } from "./tags.ts";
 
 export { buildSpecSet, resolveAddress } from "./set.ts";
 export type { Resolution, SpecSet } from "./set.ts";
+
+export { GENERATED_MARKER, isGeneratedBook, renderBook } from "./book.ts";
+export type { Book, BookEntry } from "./book.ts";
 
 export { loadSpecSet } from "./load.ts";
 export type { SpecLocation } from "./load.ts";

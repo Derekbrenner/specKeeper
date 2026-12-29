@@ -1,6 +1,6 @@
 import { activeRules, allocateLocalId, examplesFor, formatAddress, isLocalId, parseLocalId } from "../documents/index.ts";
 import type { SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
-import { inspectEvidence, ruleProvenance } from "../evidence/index.ts";
+import { inspectEvidence, ruleProvenance, spentIds } from "../evidence/index.ts";
 import type { EvidenceFile, EvidenceMap, RuleEvidence } from "../evidence/index.ts";
 import type { ReviewMode } from "../project/index.ts";
 import type { ConfirmCandidate, ConfirmSignal, DisputedRule, ReviewModel, ReviewRule } from "./schema.ts";
@@ -127,7 +127,7 @@ function disputedRule(item: AddressedRule): DisputedRule {
   const d = entry?.dispute;
   if (!d) return { ...rule, dispute: null, commands };
   const { prefix, number } = parseLocalId(ruleId);
-  const spent = (file?.rejected ?? []).flatMap((r) => (r.id === null ? [] : [r.id]));
+  const spent = spentIds(file);
   return {
     ...rule,
     dispute: {

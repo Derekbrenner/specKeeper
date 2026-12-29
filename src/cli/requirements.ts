@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { formatTags } from "../documents/index.ts";
 import { STATUS_TAGS, coveredPaths, groupRequirements, isKnownStatus, loadRequirements, statusPhrase, tagFilters } from "../requirements/index.ts";
-import type { GroupCounts, Requirement, RequirementGroups, RequirementsFilter, RequirementsModel } from "../requirements/index.ts";
+import type { CitedCode, GroupCounts, Requirement, RequirementGroups, RequirementsFilter, RequirementsModel } from "../requirements/index.ts";
 import { describeCitation } from "../sessions/index.ts";
 import { EXIT_OK, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
@@ -19,20 +19,27 @@ export interface RequirementsReport extends RequirementsModel {
 }
 
 /** What `speckeeper requirements --group-by <tag> --json` prints: the same, with counts per value in place of the list. */
-export interface RequirementsGroupReport extends Omit<RequirementsReport, "requirements"> {
+export interface RequirementsGroupReport extends Omit<RequirementsReport, "requirements" | "toRemove"> {
   readonly groupedBy: RequirementGroups;
 }
 
+const codeAt = (c: CitedCode): string => `${c.path}:${c.lines[0]}-${c.lines[1]}${c.state === "moved" ? `, now at lines ${c.now![0]}-${c.now![1]}` : c.state === "missing" ? ", no longer there" : c.state === "unread" ? ", not read" : ""}`;
+
 function where(r: Requirement): string[] {
   const lines: string[] = [];
-  for (const c of r.code) {
-    const state = c.state === "moved" ? `, now at lines ${c.now![0]}-${c.now![1]}` : c.state === "missing" ? ", no longer there" : c.state === "unread" ? ", not read" : "";
-    lines.push(`    Code: ${c.path}:${c.lines[0]}-${c.lines[1]}${state}`);
+  // A changed rule: the wording before, and the code written for it, which is what there is today (PLAN-04).
+  if (r.change === "changed" && r.replaces) {
+    lines.push(`    Was${r.replaces.address === r.address ? "" : ` ${r.replaces.address}`}: ${r.replaces.text ?? "(the wording before was not recorded)"}`);
+    for (const c of r.replaces.code) lines.push(`    Implemented today, for the wording before: ${codeAt(c)}`);
   }
+  for (const c of r.code) lines.push(`    Code: ${codeAt(c)}`);
   // A test is named and looked for, never run (REV-05).
   for (const t of r.tests) lines.push(`    Test, not run: ${t.path} "${t.name}"${t.state === "missing" ? ", not found" : ""}`);
   for (const c of r.sessions) lines.push(`    Session: ${describeCitation(c)}`);
-  if (r.implemented) {
+  if (r.implemented && r.marked) {
+    const who = r.implemented.by === "agent" ? "an agent" : "a person";
+    lines.push(`    No code cited: marked implemented by ${who} (${r.implemented.tool}${r.implemented.client === undefined ? "" : `, ${r.implemented.client}`}) on ${r.implemented.time.slice(0, 10)}${r.implemented.note === undefined ? "" : `: ${r.implemented.note}`}`);
+  } else if (r.implemented) {
     const who = r.implemented.by === "agent" ? "an agent" : r.implemented.by === "sync" ? "sync" : "a person";
     lines.push(`    Cited by ${who} (${r.implemented.tool}) on ${r.implemented.time.slice(0, 10)}, ${r.implemented.commit === null ? "code then in the working tree" : `code committed at ${r.implemented.commit.slice(0, 12)}`}`);
   }
@@ -49,18 +56,33 @@ export function formatRequirements(report: RequirementsReport): string {
     `${plural(counts.total, "rule")}${tags.length > 0 ? `: ${tags.map((t) => `${counts.status[t]} ${t}`).join(", ")}` : ""}.`,
     ...(report.matched === counts.total ? [] : [`${report.matched} shown.`]),
   ];
+  // What is left to do, told apart: never built, built for other wording, and code whose rule is gone (PLAN-04).
+  const fresh = report.requirements.filter((r) => r.change === "new").length;
+  const changed = report.requirements.filter((r) => r.change === "changed").length;
+  if (changed + report.toRemove.length > 0) lines.push(`Not implemented yet: ${fresh} new, ${changed} changed, ${report.toRemove.length} to remove.`);
   let document = "";
   for (const r of report.requirements) {
     if (r.documentId !== document) {
       document = r.documentId;
       lines.push("", `${r.documentId} (${r.path})`);
     }
-    lines.push(`- ${r.address} [${r.label}; ${statusPhrase(r.status)}] ${r.text}`);
+    lines.push(`- ${r.address} [${r.label}; ${statusPhrase(r.status, r.marked)}${r.change === null ? "" : `, ${r.change}`}] ${r.text}`);
     for (const example of r.examples) lines.push(`    Example: ${example}`);
     if (Object.keys(r.tags).length > 0) lines.push(`    Tags: ${formatTags(r.tags)}`);
     lines.push(...where(r));
   }
   if (report.requirements.length === 0) lines.push("", "No requirements match.");
+  if (report.toRemove.length > 0) {
+    lines.push("", "To remove: these rules were removed and the code they cited is still there.");
+    for (const r of report.toRemove) {
+      lines.push(`- ${r.address} [removed ${r.removed.time.slice(0, 10)}] ${r.text ?? "(the wording was not recorded)"}`);
+      if (Object.keys(r.tags).length > 0) lines.push(`    Tags: ${formatTags(r.tags)}`);
+      for (const c of r.code) lines.push(`    Code to remove: ${codeAt(c)}`);
+      for (const t of r.tests) lines.push(`    Test, not run: ${t.path} "${t.name}"${t.state === "missing" ? ", not found" : ""}`);
+      if (r.removed.note !== undefined) lines.push(`    Why: ${r.removed.note}`);
+      lines.push(`    If the code stays: speckeeper remove ${r.address} --dismiss`);
+    }
+  }
   if (report.notes.length > 0) lines.push("", ...report.notes.map((n) => `Note: ${n}`));
   return printable(lines.join("\n") + "\n");
 }
@@ -131,7 +153,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     ...model,
   };
   if (by !== null) {
-    const { requirements, ...rest } = report;
+    const { requirements, toRemove: _, ...rest } = report;
     const grouped: RequirementsGroupReport = { ...rest, groupedBy: groupRequirements(requirements, by, project.tagDimensions) };
     io.stdout(values.json ? JSON.stringify(grouped, null, 2) + "\n" : formatGroups(grouped));
     return EXIT_OK;

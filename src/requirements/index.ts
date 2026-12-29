@@ -12,12 +12,15 @@
  * Status is worked out from evidence and the cited files (`ruleStatus`); it
  * is never written in the Markdown and is not part of the review model.
  */
-export { STATUS_TAGS, checkCode, checkTest, isKnownStatus, locateQuote, ruleStatus, statusPhrase, testNamed } from "./status.ts";
+export { STATUS_TAGS, checkCode, checkTest, evidenceInForce, isKnownStatus, locateQuote, ruleStatus, statusPhrase, testNamed } from "./status.ts";
 export type { CitationState, CitedCode, CitedTest, KnownStatus, RequirementStatus, SourceReader, SourceText, StatusReport } from "./status.ts";
-export { buildRequirements, documentCovers, requirementOrigin, toRequirement } from "./model.ts";
+export { buildRequirements, documentCovers, removedRequirements, requirementOrigin, toRequirement } from "./model.ts";
 export type {
   CoveredPath,
+  RemovedRequirement,
+  ReplacedWording,
   Requirement,
+  RequirementChange,
   RequirementCounts,
   RequirementLabel,
   RequirementOrigin,
@@ -40,12 +43,19 @@ export {
   MAX_TEXT_CHARS,
   MAX_TAG_TARGETS,
   MarkImplementedSchema,
+  MarkUncitedSchema,
+  RemoveRequirementSchema,
+  RewordRequirementSchema,
   TagRulesSchema,
   TestReferenceInputSchema,
 } from "./schema.ts";
-export type { AddRequirementInput, ClearImplementationInput, CodeReference, MarkImplementedInput, TagRulesInput, TestReferenceInput } from "./schema.ts";
+export type { AddRequirementInput, ClearImplementationInput, CodeReference, MarkImplementedInput, MarkUncitedInput, RemoveRequirementInput, RewordRequirementInput, TagRulesInput, TestReferenceInput } from "./schema.ts";
 export { addRequirement, checkCitations, clearImplementation, defaultPrefix, documentPathFor, markImplemented } from "./actions.ts";
 export type { Acting, AddRequirementReport, CheckedCitations, CitationProblem, ImplementReport, RequirementActionOptions } from "./actions.ts";
+export { dismissRemoval, removeRequirement, rewordRequirement } from "./planning.ts";
+export type { RemoveReport, RewordReport } from "./planning.ts";
+export { markUncited } from "./mark.ts";
+export type { MarkUncitedReport } from "./mark.ts";
 export { tagRules } from "./tag-rules.ts";
 export type { TagReport, TagResult } from "./tag-rules.ts";
 export { dimensionsInUse, groupRequirements, inspectTags, matchesTags, tagFilters } from "./tags.ts";

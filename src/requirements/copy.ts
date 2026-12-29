@@ -12,7 +12,8 @@
  *   new entry saying that it was imported, from which project and commit, and
  *   the label it had there.
  * - Rejections, dismissals, run records, checkpoints and everything under
- *   `.speckeeper/local/` stay behind.
+ *   `.speckeeper/local/` stay behind. Of a rejection only the ID arrives, as
+ *   spent, so that it is never given to another rule (DOC-11).
  *
  * The source is only read. The destination is written through the run
  * lifecycle, so the copy is one run record there, and nothing is committed.
@@ -22,7 +23,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { activeRules, examplesFor, formatAddress, isBarePrefix, loadSpecSet } from "../documents/index.ts";
 import type { SpecDocument, SpecLocation, SpecSet } from "../documents/index.ts";
-import { digestText, loadEvidence } from "../evidence/index.ts";
+import { digestText, loadEvidence, spentIds } from "../evidence/index.ts";
 import type { Entry, RejectedRule } from "../evidence/index.ts";
 import { headCommit, openRepository } from "../git/index.ts";
 import { CONFIG_PATH, findConfiguredRoot, loadProject } from "../project/index.ts";
@@ -115,7 +116,7 @@ interface Planned {
 }
 
 /** One source document as a change to the destination; a string when it cannot be copied. */
-function planCopy(doc: SpecDocument, set: SpecSet, target: string, side: DisputedSide, disputes: (id: string) => { text: string; example?: string | undefined } | null | undefined, entry: (label: "confirmed" | "observed" | "disputed") => EvidenceDraft, time: string): Planned | string {
+function planCopy(doc: SpecDocument, set: SpecSet, target: string, side: DisputedSide, disputes: (id: string) => { text: string; example?: string | undefined } | null | undefined, entry: (label: "confirmed" | "observed" | "disputed") => EvidenceDraft, time: string, spent: readonly string[] = []): Planned | string {
   if (doc.id === null || doc.meta === null) return "the source document has no readable ID or front matter; run `speckeeper check` in the source";
   if ((set.byId.get(doc.id) ?? []).length > 1) return `several source files use the document ID ${doc.id}; run \`speckeeper check\` in the source`;
   if (!doc.writable || set.readOnlyPaths.has(doc.path)) return "the source document has errors; run `speckeeper check` in the source";
@@ -165,6 +166,13 @@ function planCopy(doc: SpecDocument, set: SpecSet, target: string, side: Dispute
         });
       }
     }
+  }
+  // An ID the source spent on a rejected rule is spent here too (DOC-11), so one address never names two rules.
+  // Only the ID travels: what was rejected, where it was cited and why stay behind.
+  const taken = new Set([...doc.sections.flatMap((x) => x.items).map((i) => i.id), ...reject.map((r) => r.id)]);
+  for (const id of new Set(spent)) {
+    if (taken.has(id)) continue;
+    reject.push({ id, digest: digestText(`rejected in the source: ${formatAddress(documentId, id)}`), sources: [], reason: "rejected in the source project", time });
   }
   return {
     change: { path: target, createFrom: doc.bytes, steps, evidence, ...(reject.length > 0 ? { reject } : {}) },
@@ -239,7 +247,8 @@ export async function copyRequirements(source: Project, target: CopyTarget, opti
       const dispute = file?.ok ? file.file.rules[id]?.dispute : undefined;
       return dispute === undefined ? undefined : dispute.proposed;
     };
-    const plan = planCopy(doc, set, to, side, disputes, entry, time);
+    const spent = file?.ok ? spentIds(file.file) : [];
+    const plan = planCopy(doc, set, to, side, disputes, entry, time, spent);
     if (typeof plan === "string") skip(plan);
     else {
       planned.push(plan);

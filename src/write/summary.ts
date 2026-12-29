@@ -47,6 +47,10 @@ export interface WriteSummary {
     readonly skipped: readonly SkippedRule[];
     /** Rules, and documents by their ID, whose tags were changed. Absent when there are none. */
     readonly tagged?: readonly string[];
+    /** Rules taken out of their document to go on in another, where they are among `added`. Absent when there are none. */
+    readonly cut?: readonly string[];
+    /** Prose written, as `document: heading`, and `document: front matter` for title, paths and links. Absent when there is none. */
+    readonly prose?: readonly string[];
   };
   readonly evidenceRejected: readonly EvidenceRejection[];
   readonly evidenceRepaired: readonly EvidenceRepair[];
@@ -65,6 +69,8 @@ export function summarizeRules(
   const marked = { confirmed: [] as string[], disputed: [] as string[], observed: [] as string[] };
   const allocated: { from: string; to: string }[] = [];
   const tagged = new Set<string>();
+  const cut: string[] = [];
+  const prose: string[] = [];
   for (const { documentId, effects } of files) {
     const address = (id: string): string => formatAddress(documentId, id);
     for (const e of effects) {
@@ -76,10 +82,13 @@ export function summarizeRules(
       else if (e.op === "supersede") superseded.push({ from: address(e.id), to: address(e.newId) });
       else if (e.op === "tag") tagged.add(e.id === null ? documentId : address(e.id));
       else if (e.op === "set-marker") marked[e.to].push(address(e.id));
+      else if (e.op === "cut") cut.push(address(e.id));
+      else if (e.op === "section") prose.push(`${documentId}: ${e.heading}`);
+      else if (e.op === "meta") prose.push(`${documentId}: front matter`);
       else allocated.push(...e.allocated.map((a) => ({ from: address(a.from), to: address(a.to) })));
     }
   }
-  return { added, rewritten: [...rewritten], retired, removed, superseded, ...marked, allocated, skipped: files.flatMap((f) => f.skippedRules), ...(tagged.size > 0 ? { tagged: [...tagged] } : {}) };
+  return { added, rewritten: [...rewritten], retired, removed, superseded, ...marked, allocated, skipped: files.flatMap((f) => f.skippedRules), ...(tagged.size > 0 ? { tagged: [...tagged] } : {}), ...(cut.length > 0 ? { cut } : {}), ...(prose.length > 0 ? { prose: [...new Set(prose)] } : {}) };
 }
 
 /** The summary as every writing command prints it. A dry run or a declined write starts with the diff. */
@@ -103,6 +112,8 @@ export function formatWriteSummary(summary: WriteSummary): string {
   list("Rules marked observed", rules.observed);
   list("IDs allocated", moves(rules.allocated));
   list("Tags changed", rules.tagged ?? []);
+  list("Rules moved out", rules.cut ?? []);
+  list("Prose written", rules.prose ?? []);
   list("Disputes raised", rules.disputed);
   list("Rules left alone", rules.skipped.map((s) => `${formatAddress(s.documentId, s.ruleId)}: ${s.message}`));
   list("Evidence rejected", summary.evidenceRejected.map((r) => `${r.rule}: ${r.reason}`));

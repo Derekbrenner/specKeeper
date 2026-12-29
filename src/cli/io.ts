@@ -5,6 +5,8 @@ export interface CliIo {
   readonly stderr: (text: string) => void;
   /** Asks the person a yes or no question. Absent when nobody can answer, as in a script. */
   readonly ask?: (question: string) => Promise<boolean>;
+  /** The environment a command that starts another program gives it. Absent: the process's own. A test passes its stand-in's. */
+  readonly env?: NodeJS.ProcessEnv;
 }
 
 /** Exit codes shared by every command (REV-06). */

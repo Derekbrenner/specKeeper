@@ -4,6 +4,12 @@ id: keeper.capture
 kind: behavior
 status: draft
 title: Sessions as supporting evidence
+paths:
+  - src/sessions/**
+  - src/pipeline/session.ts
+  - src/pipeline/session-match.ts
+  - src/pipeline/session-outcomes.ts
+  - src/model/session.ts
 links:
   - {rel: depends_on, target: keeper.git}
   - {rel: depends_on, target: keeper.privacy}

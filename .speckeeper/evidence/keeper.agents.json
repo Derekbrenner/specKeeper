@@ -1,0 +1,377 @@
+{
+  "schema": 1,
+  "document": "keeper.agents",
+  "rules": {
+    "MCP-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:29:07.695Z",
+      "model": null,
+      "digest": "sha256:bcdc559db6fa7d3d167b2bc1113125277d36b51f9567e7de94f83020e553197b",
+      "sources": [
+        {
+          "path": "src/mcp/protocol.ts",
+          "lines": [
+            188,
+            214
+          ],
+          "quote": "if (reply !== null) streams.write("
+        },
+        {
+          "path": "src/cli/mcp.ts",
+          "lines": [
+            10,
+            22
+          ],
+          "quote": "await serveMcp({ projectDir, cwd: io.cwd"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        },
+        {
+          "path": "test/mcp.test.ts",
+          "name": "the endpoint without a transport: one line in, one line out, and a tool that throws is a tool error"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:29:07.695Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "MCP-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:13.806Z",
+      "model": null,
+      "digest": "sha256:ff5689b3c5d856f97f1f38f4d09b68a8d39c8ac772f28e9c66cd2fb7b4d1be7c",
+      "sources": [
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            221,
+            258
+          ],
+          "quote": "const status = input.status === undefined ? [\"unimplemented\"]"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            308,
+            346
+          ],
+          "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query });"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            420,
+            475
+          ],
+          "quote": "const report = await markImplemented("
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        },
+        {
+          "path": "test/tags-mcp.test.ts",
+          "name": "over stdio an agent tags requirements, finds the dimensions in use, filters by them and sees what is left per feature"
+        },
+        {
+          "path": "test/mcp-projects.test.ts",
+          "name": "list_projects: identity, state, default, totals and pages; it writes nothing"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:32:00.513Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "MCP-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:13.943Z",
+      "model": null,
+      "digest": "sha256:38f3e2bbb3e5a640d57e314719d19da5ddd9656e1765e39af67c864f2d0cfd79",
+      "sources": [
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            349,
+            385
+          ],
+          "quote": "acting: { via: \"agent\", tool: \"mcp.add_requirement\", client: context.client ?? undefined },"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            433,
+            469
+          ],
+          "quote": "const acting = { via: \"agent\" as const, tool: \"mcp.mark_implemented\", client: context.client ?? undefined };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:00.138Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "MCP-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:14.085Z",
+      "model": null,
+      "digest": "sha256:f40d7432b53410e2b22f38d119825f757492c186a233750debefc77622c85983",
+      "sources": [
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            470,
+            486
+          ],
+          "quote": "if (rule.label === \"observed\") {"
+        },
+        {
+          "path": "src/mcp/index.ts",
+          "lines": [
+            40,
+            48
+          ],
+          "quote": "Confirming observed rules, settling disputes and removing rules are the user's decisions and are not offered here."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "implement is for confirmed rules: observed and disputed ones are refused with what to do instead"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:14.085Z",
+        "client": "claude-code 2.1.358",
+        "note": "The rule holds by absence: none of the registered tools does these things."
+      }
+    },
+    "MCP-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:14.215Z",
+      "model": null,
+      "digest": "sha256:b93b7a9a6b6c46072a365c6140ea05d27faf9fb5f6f7d1f32bcdafc912746451",
+      "sources": [
+        {
+          "path": "src/mcp/projects.ts",
+          "lines": [
+            32,
+            60
+          ],
+          "quote": "const matches = known.projects.filter((p) => p.id === given || p.name === given);"
+        },
+        {
+          "path": "src/projects/index.ts",
+          "lines": [
+            132,
+            139
+          ],
+          "quote": "const { entries, problem } = launch.only ? { entries: [], problem: null } : readTracked();"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            510,
+            532
+          ],
+          "quote": "in_project: named(selected) };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-projects.test.ts",
+          "name": "the default is the project of the working directory, tracked or not, and --project comes before it"
+        },
+        {
+          "path": "test/mcp-projects.test.ts",
+          "name": "a call reads and writes another tracked project by id, name or path, and the run is recorded there"
+        },
+        {
+          "path": "test/mcp-projects.test.ts",
+          "name": "outside any project there is no default: the error lists what is tracked, and naming one works"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:32:00.652Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "MCP-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:00.468Z",
+      "model": null,
+      "digest": "sha256:7e09d48592eda680c9bfdb21aafc3514b9dcc707cd8cdea99a45930e212fb5c0",
+      "sources": [
+        {
+          "path": "src/write/apply.ts",
+          "lines": [
+            140,
+            156
+          ],
+          "quote": "skip(p.path, \"uncommitted-changes\","
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            358,
+            375
+          ],
+          "quote": "allowDirty: allowDirty === true,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "add leaves a spec file with uncommitted changes alone when told to respect them, and says so"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:00.468Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "MCP-07": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:14.416Z",
+      "model": null,
+      "digest": "sha256:b04ef28c22a3bb14b88b3fd02e71af0da50d00b933062cbfc4a74f9d2205f38d",
+      "sources": [
+        {
+          "path": "src/mcp/index.ts",
+          "lines": [
+            92,
+            114
+          ],
+          "quote": "structuredContent: structured, isError: true };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "hostile and mistaken input comes back as a tool error and changes nothing"
+        },
+        {
+          "path": "test/mcp.test.ts",
+          "name": "the endpoint without a transport: one line in, one line out, and a tool that throws is a tool error"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:14.416Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "MCP-08": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.713Z",
+      "model": null,
+      "digest": "sha256:35e3f368e36bce8e3fbb87d2c3568162e8aea554485b2fa07da719b4a2fc6802",
+      "sources": [
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            180,
+            418
+          ],
+          "quote": "export const AUTHORING_TOOLS: readonly ProjectTool[] = ["
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.713Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "MCP-09": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.713Z",
+      "model": null,
+      "digest": "sha256:2b6e0cabff0a835c49cc129878598e25b1111ce7427074b5f735bf41cd1aaded",
+      "sources": [
+        {
+          "path": "src/guide/index.ts",
+          "lines": [
+            20,
+            24
+          ],
+          "quote": "call ${PLAYBOOK_TOOL} first and follow the playbook it returns"
+        },
+        {
+          "path": "src/mcp/index.ts",
+          "lines": [
+            85,
+            93
+          ],
+          "quote": "playbookTask(focus === \"\" ? \"\" : `Pay particular attention to: ${focus}`)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "the playbook is one text, served by the tool, the prompt, the command line and the headless job, and the tool list leads to it"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.713Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    }
+  }
+}

@@ -2,14 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { activeRules, loadSpecSet } from "../../src/documents/index.ts";
 import { VIEW_MODEL_VERSION } from "../../src/viewer/model.ts";
-import { PROJECT_ROOT, doc, model, project, rule } from "./helpers.ts";
+import { OWN_SPEC, doc, model, project, rule } from "./helpers.ts";
 
-test("the project's own specs: ten documents, product first, grouped by folder", async () => {
-  const m = await model({ projectRoot: PROJECT_ROOT, specRoot: "specs" });
+test("a copy of the project's own specs: fourteen documents, product first, grouped by folder", async () => {
+  const m = await model({ projectRoot: OWN_SPEC, specRoot: "specs" });
   assert.equal(m.modelVersion, VIEW_MODEL_VERSION);
-  // The specs are edited while the tool is built, so compare with what the loader reads.
-  const set = await loadSpecSet({ projectRoot: PROJECT_ROOT, specRoot: "specs" });
-  assert.ok(set.documents.length >= 8);
+  const set = await loadSpecSet({ projectRoot: OWN_SPEC, specRoot: "specs" });
+  assert.equal(set.documents.length, 14);
   assert.equal(m.totals.documents, set.documents.length);
   assert.deepEqual(m.documents.map((d) => d.path), set.documents.map((d) => d.path));
   assert.equal(m.order[0], "keeper.product");
@@ -56,7 +55,7 @@ test("the project's own specs: ten documents, product first, grouped by folder",
 });
 
 test("addresses in rule text link across documents and give backlinks", async () => {
-  const m = await model({ projectRoot: PROJECT_ROOT, specRoot: "specs" });
+  const m = await model({ projectRoot: OWN_SPEC, specRoot: "specs" });
   const sources = m.documents.flatMap((d) => d.rules).filter((r) => r.mentions.some((x) => x.text === "keeper.document#NEW-04"));
   assert.ok(sources.length > 0, "some rule mentions keeper.document#NEW-04");
   assert.match(sources[0]!.html, /<a class="ref ref-rule" href="#keeper\.document#NEW-04"/);
@@ -158,6 +157,6 @@ test("a project with no spec root gives an empty model with a note", async () =>
 });
 
 test("building the model twice from the same files gives the same JSON", async () => {
-  const location = { projectRoot: PROJECT_ROOT, specRoot: "specs" };
+  const location = { projectRoot: OWN_SPEC, specRoot: "specs" };
   assert.equal(JSON.stringify(await model(location)), JSON.stringify(await model(location)));
 });

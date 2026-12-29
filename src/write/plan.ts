@@ -1,9 +1,10 @@
-import { findRule, isBarePrefix, parseDocument } from "../documents/index.ts";
+import { activeRules, findRule, isBarePrefix, parseDocument, usedLocalIds } from "../documents/index.ts";
 import type { SpecDocument, SpecItem } from "../documents/index.ts";
 import { applyOperation, createDocument } from "../edits/index.ts";
 import type { EditEffect, EditFailureReason, EditOperation, NewDocument } from "../edits/index.ts";
 import {
   RejectedRuleSchema,
+  RemovedRuleSchema,
   RuleEvidenceSchema,
   digestText,
   emptyEvidence,
@@ -14,8 +15,9 @@ import {
   ruleProvenance,
   sameEvidence,
   serializeEvidence,
+  spentIds,
 } from "../evidence/index.ts";
-import type { EvidenceFile, EvidenceRepair, RejectedRule, RuleEvidence } from "../evidence/index.ts";
+import type { EvidenceFile, EvidenceRepair, RejectedRule, RemovedRule, RuleEvidence } from "../evidence/index.ts";
 
 /**
  * A rule's evidence as a caller gives it. Leave `digest` out: the write path
@@ -31,7 +33,14 @@ export type EvidenceDraft = Omit<RuleEvidence, "digest"> & { readonly digest?: s
 export type EvidenceUpdate =
   | EvidenceDraft
   | null
-  | ((current: RuleEvidence | null, rule: SpecItem) => EvidenceDraft | null);
+  | ((current: RuleEvidence | null, rule: SpecItem, superseded?: SupersededRule) => EvidenceDraft | null);
+
+/** For the evidence of a `supersede` step's replacement: the rule it took the place of, as it was. */
+export interface SupersededRule {
+  readonly id: string;
+  readonly text: string;
+  readonly entry: RuleEvidence | null;
+}
 
 /** One edit operation and the evidence for the rule it produces. */
 export interface ChangeStep {
@@ -63,8 +72,20 @@ export interface DocumentChange {
    * not recorded. The IDs are never allocated again.
    */
   readonly reject?: readonly RejectedRule[];
+  /**
+   * Rules a person removed whose cited code is still there (PLAN-03), to
+   * record as code to remove. One with an ID already recorded replaces it.
+   */
+  readonly removed?: readonly RemovedRule[];
+  /** IDs of recorded removals to take off the list: the person dismissed them. */
+  readonly dismissRemoved?: readonly string[];
   /** Bring the evidence in line with the Markdown afterwards (APP-06). */
   readonly repairEvidence?: boolean;
+  /**
+   * Delete the document and the evidence of its rules. Refused while it has a
+   * rule in force: move or retire those first. Not with steps or `create`.
+   */
+  readonly delete?: boolean;
 }
 
 /** Who is acting. A tool run may touch only observed rules whose text is its own (TRUST-01, DOC-08). */
@@ -86,6 +107,7 @@ export type SkipReason =
   | "not-writable"
   | "invalid-evidence"
   | "write-failed"
+  | "has-rules"
   | Exclude<EditFailureReason, StepSkipReason>;
 
 type StepSkipReason = Extract<EditFailureReason, "unknown-rule" | "rule-archived" | "label-mismatch"> | "rule-changed" | "hand-edited" | "human-decision";
@@ -104,7 +126,8 @@ export interface FilePlan {
   readonly documentId: string;
   readonly document: SpecDocument;
   readonly base: Uint8Array | null;
-  readonly next: Uint8Array;
+  /** Null when the document is deleted. */
+  readonly next: Uint8Array | null;
   readonly markdownChanged: boolean;
   readonly evidenceFile: string;
   readonly evidenceBase: Uint8Array | null;
@@ -164,7 +187,12 @@ export function planDocument(
     bytes = base;
   }
   let doc = parseDocument(bytes, path);
-  if (!doc.writable || doc.id === null) return { ok: false, reason: "not-writable", message: blockedMessage(doc) };
+  if (change.delete) {
+    if (change.create || change.createFrom || (change.steps ?? []).length > 0) throw new Error(`a document that is deleted takes no other change: ${path}`);
+    if (doc.id === null) return { ok: false, reason: "not-writable", message: blockedMessage(doc) };
+    const inForce = activeRules(doc).length;
+    if (inForce > 0) return { ok: false, reason: "has-rules", message: `the document still has ${inForce} ${inForce === 1 ? "rule" : "rules"} in force; move or retire ${inForce === 1 ? "it" : "them"} first` };
+  } else if (!doc.writable || doc.id === null) return { ok: false, reason: "not-writable", message: blockedMessage(doc) };
   const documentId = doc.id;
 
   const evidenceFile = evidencePath(documentId);
@@ -177,14 +205,14 @@ export function planDocument(
     }
     before = parsed.file;
   }
-  const rules: Record<string, RuleEvidence> = { ...before?.rules };
+  const rules: Record<string, RuleEvidence> = change.delete ? {} : { ...before?.rules };
   const rejected: RejectedRule[] = [...(before?.rejected ?? [])];
 
   /** Applies an update. `written` is true when the tool or person just wrote this very text. */
-  const record = (id: string, update: EvidenceUpdate, written: boolean): void => {
+  const record = (id: string, update: EvidenceUpdate, written: boolean, superseded?: SupersededRule): void => {
     const rule = findRule(doc, id)!;
     const current = rules[id] ?? null;
-    const draft = typeof update === "function" ? update(current, rule) : update;
+    const draft = typeof update === "function" ? update(current, rule, superseded) : update;
     if (draft === null) {
       delete rules[id];
       return;
@@ -201,13 +229,15 @@ export function planDocument(
     rules[id] = rest;
   };
 
-  // Spent IDs: rejected before, or by this very change.
-  const reservedIds = [...rejected, ...(change.reject ?? [])].flatMap((r) => (r.id === null ? [] : [r.id]));
+  // Spent IDs: rejected, removed or recorded as spent before, or by this very change.
+  const reservedIds = [...spentIds(before), ...[...(change.reject ?? []), ...(change.removed ?? [])].flatMap((r) => (r.id === null ? [] : [r.id]))];
+  // IDs that leave the text with this change: they stay spent (DOC-03). A document that is deleted leaves all it ever used.
+  const leaving = new Set<string>(change.delete ? usedLocalIds(doc) : []);
 
   const effects: EditEffect[] = [];
   const skippedRules: SkippedRule[] = [];
   for (const { operation, evidence, expectText } of change.steps ?? []) {
-    const named = operation.op === "add" || operation.op === "allocate-ids" ? null : (operation.id ?? null);
+    const named = operation.op === "add" || operation.op === "allocate-ids" || operation.op === "drop-stale-tags" || operation.op === "set-section" || operation.op === "set-meta" ? null : (operation.id ?? null);
     if (named !== null) {
       const refusal = guard(doc, operation, named, rules[named] ?? null, expectText, context.actor);
       if (refusal) {
@@ -215,6 +245,7 @@ export function planDocument(
         continue;
       }
     }
+    const was = operation.op === "supersede" ? findRule(doc, operation.id) : undefined;
     const result = applyOperation(bytes, operation, { path, reservedIds });
     if (!result.ok) {
       const { reason, message, id } = result.error;
@@ -237,10 +268,15 @@ export function planDocument(
       case "supersede":
         dropDispute(effect.id);
         delete rules[effect.newId];
-        if (evidence !== undefined) record(effect.newId, evidence, true);
+        if (evidence !== undefined) record(effect.newId, evidence, true, { id: effect.id, text: was?.text ?? "", entry: rules[effect.id] ?? null });
         break;
       case "remove":
+      case "cut":
         delete rules[effect.id];
+        leaving.add(effect.id);
+        break;
+      case "section":
+      case "meta":
         break;
       case "allocate-ids":
         for (const { to } of effect.allocated) delete rules[to];
@@ -264,7 +300,7 @@ export function planDocument(
     }
   }
 
-  for (const [id, update] of Object.entries(change.evidence ?? {})) {
+  for (const [id, update] of Object.entries(change.delete ? {} : (change.evidence ?? {}))) {
     if (findRule(doc, id)) record(id, update, false);
     else skippedRules.push({ documentId, ruleId: id, reason: "unknown-rule", message: `no rule [${id}] in ${documentId}` });
   }
@@ -275,9 +311,26 @@ export function planDocument(
     if (!rejected.some((r) => key(r) === key(next))) rejected.push(next);
   }
 
-  let after: EvidenceFile = { ...(before ?? emptyEvidence(documentId)), rules, rejected };
+  let removed: RemovedRule[] = [...(before?.removed ?? [])];
+  for (const item of change.removed ?? []) {
+    const next = RemovedRuleSchema.parse(item);
+    // A rule that is still in force, because its step was skipped, was not removed.
+    if (activeRules(doc).some((r) => r.id === next.id)) continue;
+    removed = [...removed.filter((r) => r.id !== next.id), next];
+  }
+  const dismissed = new Set(change.dismissRemoved ?? []);
+  removed = removed.filter((r) => !dismissed.has(r.id));
+  const { removed: _removed, spent: _spent, ...kept } = before ?? emptyEvidence(documentId);
+  let after: EvidenceFile = { ...kept, rules, rejected, ...(removed.length > 0 ? { removed } : {}) };
   let repairs: readonly EvidenceRepair[] = [];
   if (change.repairEvidence) ({ file: after, repairs } = repairEvidence(doc, after, context));
+  // A rule someone deleted from the file left only its evidence, which is dropped here: its ID stays spent.
+  for (const r of repairs) if (r.kind === "removed" && r.ruleId !== null) leaving.add(r.ruleId);
+  // Only what the text does not show is written down; what it shows is counted from the text.
+  const shown = new Set(change.delete ? [] : usedLocalIds(doc));
+  const known = new Set(spentIds(after));
+  const spent = [...new Set([...(before?.spent ?? []), ...leaving])].filter((id) => !shown.has(id) && (before?.spent?.includes(id) || !known.has(id))).sort();
+  if (spent.length > 0) after = { ...after, spent };
 
   // Compared by meaning, so a file someone reformatted is not rewritten for that alone.
   const evidenceChanged =
@@ -295,8 +348,8 @@ export function planDocument(
       documentId,
       document: doc,
       base,
-      next: bytes,
-      markdownChanged: base === null || Buffer.compare(base, bytes) !== 0,
+      next: change.delete ? null : bytes,
+      markdownChanged: change.delete === true || base === null || Buffer.compare(base, bytes) !== 0,
       evidenceFile,
       evidenceBase,
       evidenceNext,

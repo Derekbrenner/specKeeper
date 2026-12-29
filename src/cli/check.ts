@@ -1,4 +1,4 @@
-import { activeRules, archivedRules, isBarePrefix, loadSpecSet } from "../documents/index.ts";
+import { activeRules, archivedRules, isBarePrefix, loadSpecSet, staleTagIds } from "../documents/index.ts";
 import type { Diagnostic, DiagnosticCode, SpecLocation, SpecSet } from "../documents/index.ts";
 import { inspectEvidence, loadEvidence } from "../evidence/index.ts";
 import type { EvidenceFinding, EvidenceFindingCode } from "../evidence/index.ts";
@@ -100,8 +100,8 @@ async function inspect(location: Project): Promise<CheckReport> {
 }
 
 /**
- * Allocates IDs for bare tags and repairs evidence from the Markdown (NEW-07,
- * APP-06). The person just typed the tags, so the files it is for always
+ * Allocates IDs for bare tags, takes out `rule_tags` entries that name no
+ * rule, and repairs evidence from the Markdown (NEW-07, APP-06). The person just typed the tags, so the files it is for always
  * have uncommitted changes: those are no reason to skip them here. Recorded
  * as a run, unless there is neither a document nor evidence to look at.
  */
@@ -111,7 +111,9 @@ export async function fixProject(location: SpecLocation, options: Omit<WriteOpti
     const bare = doc.rules.some((r) => r.id !== null && isBarePrefix(r.id));
     // A malformed file is in the report already. One with tags to allocate is also named as skipped.
     if (set.readOnlyPaths.has(doc.path) && !bare) return [];
-    return [{ path: doc.path, steps: bare ? [{ operation: { op: "allocate-ids" as const } }] : [], repairEvidence: true }];
+    // Tags left behind by a rule someone deleted go with it, as its evidence does.
+    const steps = [...(bare ? [{ operation: { op: "allocate-ids" as const } }] : []), ...(staleTagIds(doc).length > 0 ? [{ operation: { op: "drop-stale-tags" as const } }] : [])];
+    return [{ path: doc.path, steps, repairEvidence: true }];
   });
   const dropOrphanEvidence = (await loadEvidence(location.projectRoot)).size > 0;
   return applyAsRun(location, { documents, dropOrphanEvidence }, { ...options, command: "check", args: ["--fix"], actor: "person", allowDirty: true });

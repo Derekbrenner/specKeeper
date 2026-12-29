@@ -4,7 +4,7 @@ import { headCommit, openRepository } from "../git/index.ts";
 import { acquireLock, applyChanges, writeFailed } from "../write/index.ts";
 import type { EvidenceRejection, PlannedDocument, ProjectLock, WriteOptions, WriteRequest, WriteSummary } from "../write/index.ts";
 import { RunRecordSchema, emptyWrite } from "./schema.ts";
-import type { OutboundPreview, RunDocument, RunOutcome, RunProgress, RunRecord, RunTrigger, RunUsage, RunWrite, TouchedRule } from "./schema.ts";
+import type { OutboundPreview, RunAgent, RunDocument, RunOutcome, RunProgress, RunRecord, RunTrigger, RunUsage, RunWrite, TouchedRule } from "./schema.ts";
 import { scrubber } from "./scrub.ts";
 import type { Scrubber } from "./scrub.ts";
 import { clearCancel, isCancelRequested, newRunId, saveRecord } from "./store.ts";
@@ -42,7 +42,7 @@ export interface UsageReport {
   readonly costBasis?: RunUsage["costBasis"] | undefined;
 }
 
-export type RunWriteOptions = Omit<WriteOptions, "command" | "dryRun" | "lock" | "beforeWrite" | "now">;
+export type RunWriteOptions = Omit<WriteOptions, "command" | "dryRun" | "lock" | "beforeWrite" | "now" | "recordOwnWrites">;
 
 const CANCEL_POLL_MS = 200;
 const nowhere: RunUsage = {
@@ -224,6 +224,11 @@ export class Run {
     this.#usageReported = true;
   }
 
+  /** What an agent working by itself has done so far. */
+  agent(agent: RunAgent): void {
+    this.#save({ agent });
+  }
+
   /** What would be sent, before the first request; again with the approval once it is given. */
   preview(preview: OutboundPreview): void {
     this.#save({ preview });
@@ -243,6 +248,18 @@ export class Run {
   /** Something that went wrong. The run may go on, and ends as failed unless told otherwise. */
   error(message: string, subject: string | null = null): void {
     this.#save({ errors: [...this.#record.errors, { message: this.#scrub.message(message), subject: subject === null ? null : this.#scrub.path(subject) }] });
+  }
+
+  /** Rules a write of this run moved to another document: each new address with the one it had. */
+  moved(pairs: readonly { readonly from: string; readonly to: string }[]): void {
+    if (pairs.length === 0) return;
+    this.#save({ touched: [...this.#record.touched, ...pairs.map(({ from, to }): TouchedRule => ({ address: to, change: "moved", other: from }))] });
+  }
+
+  /** Rules whose label somebody changed in the file, which this run adopted: each as confirmed, observed or disputed now. */
+  marked(changes: readonly { readonly address: string; readonly to: string }[]): void {
+    const touched = changes.flatMap(({ address, to }): TouchedRule[] => (to === "confirmed" || to === "observed" || to === "disputed" ? [{ address, change: to, other: null }] : []));
+    if (touched.length > 0) this.#save({ touched: [...this.#record.touched, ...touched] });
   }
 
   /** Proposals dropped before any write. Do not also pass them to `apply`. */
@@ -285,6 +302,7 @@ export class Run {
       command: this.#record.command,
       lock: this.lock,
       now: this.#now,
+      recordOwnWrites: true,
       beforeWrite: (intended, documents) => {
         this.throwIfCancelled();
         planned = documents;
@@ -469,6 +487,8 @@ function addWrite(total: RunWrite, more: Omit<WriteSummary, "outcome" | "revisio
       allocated: [...r.allocated, ...m.allocated],
       skipped: [...r.skipped, ...m.skipped],
       ...(r.tagged || m.tagged ? { tagged: once(r.tagged ?? [], m.tagged ?? []) } : {}),
+      ...(r.cut || m.cut ? { cut: once(r.cut ?? [], m.cut ?? []) } : {}),
+      ...(r.prose || m.prose ? { prose: once(r.prose ?? [], m.prose ?? []) } : {}),
     },
     evidenceRejected: [...total.evidenceRejected, ...more.evidenceRejected],
     evidenceRepaired: [...total.evidenceRepaired, ...more.evidenceRepaired],

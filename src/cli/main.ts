@@ -2,23 +2,31 @@ import { realpathSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { addCommand } from "./add.ts";
+import { adoptCommand } from "./adopt.ts";
+import { bookCommand } from "./book.ts";
 import { checkCommand } from "./check.ts";
 import { confirmCommand } from "./confirm.ts";
 import { contextCommand } from "./context.ts";
 import { copyCommand } from "./copy.ts";
+import { describeCommand } from "./describe.ts";
 import { documentCommand } from "./document.ts";
+import { extractCommand } from "./extract.ts";
+import { guideCommand } from "./guide.ts";
 import { implementCommand } from "./implement.ts";
 import { initCommand } from "./init.ts";
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
 import { mcpCommand } from "./mcp.ts";
+import { moveCommand } from "./move.ts";
 import { newCommand } from "./new.ts";
 import { projectsCommand } from "./projects.ts";
 import { purgeCommand } from "./purge.ts";
 import { rejectCommand } from "./reject.ts";
+import { removeCommand } from "./remove.ts";
 import { requirementsCommand } from "./requirements.ts";
 import { resolveCommand } from "./resolve.ts";
 import { reviewCommand } from "./review.ts";
+import { rewordCommand } from "./reword.ts";
 import { runsCommand } from "./runs.ts";
 import { sessionCommand } from "./session.ts";
 import { statusCommand } from "./status.ts";
@@ -30,7 +38,10 @@ import { viewCommand } from "../viewer/command.ts";
 /** Add a command here to make it available. */
 export const COMMANDS: readonly Command[] = [
   initCommand,
+  guideCommand,
+  describeCommand,
   documentCommand,
+  extractCommand,
   newCommand,
   checkCommand,
   statusCommand,
@@ -41,8 +52,13 @@ export const COMMANDS: readonly Command[] = [
   resolveCommand,
   sessionCommand,
   contextCommand,
+  bookCommand,
   requirementsCommand,
   addCommand,
+  rewordCommand,
+  removeCommand,
+  moveCommand,
+  adoptCommand,
   implementCommand,
   tagCommand,
   copyCommand,

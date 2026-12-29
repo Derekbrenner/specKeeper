@@ -1,0 +1,558 @@
+{
+  "schema": 1,
+  "document": "keeper.format",
+  "rules": {
+    "DOC-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:22:49.513Z",
+      "model": null,
+      "digest": "sha256:cc8f7e9dd73c3df78522c4bffd42ab79e6861c5fe2a3f03f8d7e7ec0e4d95b81",
+      "sources": [
+        {
+          "path": "src/documents/frontmatter.ts",
+          "lines": [
+            26,
+            38
+          ],
+          "quote": "schema: z.literal(SUPPORTED_SCHEMA),"
+        },
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            51,
+            58
+          ],
+          "quote": "report(doc, \"error\", \"duplicate-document-id\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-01: front matter fields are required and checked, with line numbers"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-01: an ID belongs to the document, not its path; a second file with it blocks both"
+        },
+        {
+          "path": "test/fix.test.ts",
+          "name": "DOC-01: two files with one document ID fail validation, and no command writes to either"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:49.513Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:49.653Z",
+      "model": null,
+      "digest": "sha256:47bcd8a6e5556f5d8de23ddc3029afb604ff0ae82b4414373083d7149996bfe6",
+      "sources": [
+        {
+          "path": "src/documents/document.ts",
+          "lines": [
+            350,
+            390
+          ],
+          "quote": "label: role === \"rule\" ? (marker === null ? \"confirmed\" : marker.kind) : null,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-02: the marker decides the label; deleting {observed} makes the rule confirmed"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-02: headings and list items inside code are ignored"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-02: rules need a well-formed unique ID; examples carry no marker"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:49.653Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:49.797Z",
+      "model": null,
+      "digest": "sha256:e581045de269931cb81607ae39682f209d91d150aaab5ed10cc0dbcf191fa5a7",
+      "sources": [
+        {
+          "path": "src/documents/ids.ts",
+          "lines": [
+            41,
+            48
+          ],
+          "quote": "return `${prefix}-${String(max + 1).padStart(2, \"0\")}`;"
+        },
+        {
+          "path": "src/edits/apply.ts",
+          "lines": [
+            425,
+            436
+          ],
+          "quote": "moveToHistory(draft, rule, `superseded ${newId}`, expected);"
+        },
+        {
+          "path": "src/edits/apply.ts",
+          "lines": [
+            346,
+            349
+          ],
+          "quote": "moveToHistory(draft, rule, \"retired\", expected);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-03: the next ID is one above every active or archived ID with the prefix"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "supersede: a fresh ID that never reuses an archived one"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:49.797Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:49.928Z",
+      "model": null,
+      "digest": "sha256:57b9aed318e623b14bd5cc7d536cab0303924bc16567556e7d30efc7f8f85bfc",
+      "sources": [
+        {
+          "path": "src/documents/document.ts",
+          "lines": [
+            475,
+            502
+          ],
+          "quote": "report(\"error\", \"orphan-example\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-04: an accepted document needs an example for every confirmed rule"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-04: an accepted document needs a nonempty Intent"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-04: an orphan example is an error in any document"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:49.928Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-05": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:22:50.061Z",
+      "model": null,
+      "digest": "sha256:c5cc7727169afeac694345f22ac00b8a581b26a6c0c97e73a3372552bfefe02b",
+      "sources": [
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            66,
+            78
+          ],
+          "quote": "accepted ? \"error\" : \"note\","
+        },
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            112,
+            124
+          ],
+          "quote": "report(edge.doc, \"error\", \"refines-cycle\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-05: a link to a missing document blocks acceptance and is a note on a draft"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-05: two documents that refine each other fail validation"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-05: dependency cycles are reported for review; mutual related_to is allowed"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.061Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:50.184Z",
+      "model": null,
+      "digest": "sha256:f5e2d2da67bcac014112c370aac61ab7415f8bca33cca585b5356d86487de382",
+      "sources": [
+        {
+          "path": "src/documents/frontmatter.ts",
+          "lines": [
+            213,
+            219
+          ],
+          "quote": "if (schemaVersion !== SUPPORTED_SCHEMA) {"
+        },
+        {
+          "path": "src/documents/document.ts",
+          "lines": [
+            228,
+            238
+          ],
+          "quote": "writable: !diagnostics.some((d) => d.blocksWrites),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-06: schema 2 beside a valid schema 1 file is reported and the valid file is still read"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-06: an unknown marker opens the file read-only"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "DOC-06: mixed line endings, BOM, comments, unknown fields and sections survive every edit"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.184Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-07": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:50.315Z",
+      "model": null,
+      "digest": "sha256:34349b3189c3f7d7802d8bda71c76a1d0fede158c73693e96b1e5af38379f4f2",
+      "sources": [
+        {
+          "path": "src/evidence/schema.ts",
+          "lines": [
+            136,
+            156
+          ],
+          "quote": "origin: z.enum(ORIGINS),"
+        },
+        {
+          "path": "src/evidence/inspect.ts",
+          "lines": [
+            14,
+            20
+          ],
+          "quote": "if (!entry) return \"hand\";"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+        },
+        {
+          "path": "test/fix.test.ts",
+          "name": "DOC-07: deleting the evidence leaves the document valid and check silent"
+        },
+        {
+          "path": "test/evidence.test.ts",
+          "name": "DOC-07: evidence has one serialization whatever order it was built in"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.315Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-08": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:22:50.442Z",
+      "model": null,
+      "digest": "sha256:84a3b847f2a13aa097260db400c27e0b3cd97df1efad8f1b11b37c319122c584",
+      "sources": [
+        {
+          "path": "src/evidence/inspect.ts",
+          "lines": [
+            14,
+            20
+          ],
+          "quote": "return rule.label === \"observed\" && entry.origin !== \"hand\" ? \"hand-edited\" : \"stale\";"
+        },
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            212,
+            218
+          ],
+          "quote": "if (!mayRewrite(rule, entry)) {"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "DOC-08: an observed rule a person reworded is never rewritten or retired, and a person's rule is never touched"
+        },
+        {
+          "path": "test/review.test.ts",
+          "name": "DOC-08: a reworded observed rule is reported and confirm removes its marker on request"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.442Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-10": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:50.576Z",
+      "model": null,
+      "digest": "sha256:6cf187790e0a204c431776a2d1de7f3acfba241d85ecfd16a5f8c5f64f608836",
+      "sources": [
+        {
+          "path": "src/documents/book.ts",
+          "lines": [
+            119,
+            172
+          ],
+          "quote": "const product = readable.filter((d) => d.meta!.kind === \"product\")"
+        },
+        {
+          "path": "src/documents/load.ts",
+          "lines": [
+            52,
+            58
+          ],
+          "quote": "if (isGeneratedBook(bytes)) note(\"note\", \"generated-copy\", path,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/book.test.ts",
+          "name": "DOC-10: the fixture's combined view has a contents list, a source link, and every rule under its qualified ID with its label"
+        },
+        {
+          "path": "test/book.test.ts",
+          "name": "DOC-10: product intent comes first, then documents grouped by folder in path order, whatever order they are found in"
+        },
+        {
+          "path": "test/book.test.ts",
+          "name": "DOC-10: the generated copy is never indexed as a source: not as a spec document, and not as code to send"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.576Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-11": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:22:50.710Z",
+      "model": null,
+      "digest": "sha256:f3557544d52c52e08848e3b044c3734a91c1fbc8534c76a101e9be6c21124840",
+      "sources": [
+        {
+          "path": "src/evidence/rejection.ts",
+          "lines": [
+            45,
+            66
+          ],
+          "quote": "if (sameText) return { rejected, match: \"same-text\" };"
+        },
+        {
+          "path": "src/review/actions.ts",
+          "lines": [
+            198,
+            206
+          ],
+          "quote": "const operation = { op: \"remove\" as const, id: rule.id!, expectLabel: \"observed\" as const };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "DOC-11: a rejected rule stays rejected while its cited lines are unchanged"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "a rejected rule does not come back while its cited lines are unchanged, in the same words or others"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "DOC-11: new behavior a person rejected is not proposed again by sync while its lines are unchanged"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.710Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-12": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:23:28.843Z",
+      "model": null,
+      "digest": "sha256:6752979c785da0896f6d32b16cf106c82aaabb584a7a1e890767e380c58e644b",
+      "sources": [
+        {
+          "path": "src/documents/tags.ts",
+          "lines": [
+            76,
+            79
+          ],
+          "quote": "return Object.fromEntries(Object.entries({ ...defaults, ...own }).filter(([, values]) => values.length > 0));"
+        },
+        {
+          "path": "src/documents/document.ts",
+          "lines": [
+            205,
+            211
+          ],
+          "quote": "if (!ruleIds.has(id)) report(\"note\", \"tags-without-rule\","
+        },
+        {
+          "path": "src/edits/apply.ts",
+          "lines": [
+            425,
+            436
+          ],
+          "quote": "follow(draft, expected, op.id, newId);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/tags.test.ts",
+          "name": "a rule has its document's tags, with its own laid over them: added, replaced or taken away"
+        },
+        {
+          "path": "test/tags.test.ts",
+          "name": "malformed tags are errors at their line that hide no rule and block no edit; an entry for no rule is a note"
+        },
+        {
+          "path": "test/tags.test.ts",
+          "name": "rule_tags follow a rule: to its new ID, and out when it leaves Requirements"
+        },
+        {
+          "path": "test/fix.test.ts",
+          "name": "check --fix takes out rule_tags entries that name no rule, and leaves every other tag as it was"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:28.843Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "DOC-13": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:22:50.829Z",
+      "model": null,
+      "digest": "sha256:fb05bb4fd91b73f1ba7a3c030fa3f6e1deeadf7836c32ce0b79e808fafd6150a",
+      "sources": [
+        {
+          "path": "src/cli/book.ts",
+          "lines": [
+            14,
+            27
+          ],
+          "quote": "const book = renderBook(await loadSpecSet(project), { project: project.id, linkBase });"
+        },
+        {
+          "path": "src/documents/book.ts",
+          "lines": [
+            21,
+            28
+          ],
+          "quote": "startsWith(GENERATED_MARKER);"
+        },
+        {
+          "path": "src/model/outbound.ts",
+          "lines": [
+            94,
+            98
+          ],
+          "quote": "if (isGeneratedBook(found)) return [path, { ok: false, reason: \"generated\" }];"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/book.test.ts",
+          "name": "DOC-10: the generated copy is never indexed as a source: not as a spec document, and not as code to send"
+        },
+        {
+          "path": "test/book.test.ts",
+          "name": "DOC-10: the fixture's combined view has a contents list, a source link, and every rule under its qualified ID with its label"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:22:50.829Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

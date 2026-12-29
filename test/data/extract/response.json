@@ -1,0 +1,74 @@
+{
+  "claims": [
+    {
+      "source": { "text": "The app turns typed text into spoken audio on the user's own machine.", "line": 10, "column": null },
+      "kind": "intent", "checkable": false, "rule": null, "verdict": null, "evidence": [], "difference": null, "existing": []
+    },
+    {
+      "source": { "text": "| Speed control | Yes, 0.5 to 2.0 | No |", "line": 16, "column": "Kokoro" },
+      "kind": "behavior", "checkable": true,
+      "rule": { "prefix": "SPEED", "text": "Kokoro voices accept a speed from 0.5 to 2.0." },
+      "verdict": "supported",
+      "evidence": [{ "path": "app.py", "lines": [9, 11], "quote": "return max(MIN_SPEED, min(MAX_SPEED, speed))" }],
+      "difference": null,
+      "existing": [{ "address": "speech.generation#SPEED-01", "relation": "states" }]
+    },
+    {
+      "source": { "text": "180 characters", "line": 17, "column": null },
+      "kind": "constraint", "checkable": true,
+      "rule": { "prefix": "segment", "text": "Orpheus speaks text in segments of at most 180 characters." },
+      "verdict": "supported",
+      "evidence": [{ "path": "app.py", "lines": [5, 5], "quote": "\"orpheus\": 180" }],
+      "difference": null,
+      "existing": [{ "address": "speech.generation#SEGMENT-09", "relation": "states" }]
+    },
+    {
+      "source": { "text": "About 330 MB", "line": 18, "column": null },
+      "kind": "constraint", "checkable": true,
+      "rule": { "prefix": "DOWNLOAD", "text": "The Kokoro model is a download of about 330 MB." },
+      "verdict": "not-found", "evidence": [], "difference": null, "existing": []
+    },
+    {
+      "source": { "text": "POST /tts, poll status every 400 ms", "line": 24, "column": null },
+      "kind": "interface", "checkable": true,
+      "rule": { "prefix": "POLL", "text": "The page polls a job's status every 400 ms." },
+      "verdict": "supported",
+      "evidence": [{ "path": "app.py", "lines": [6, 6], "quote": "POLL_MS = 400" }],
+      "difference": null, "existing": []
+    },
+    {
+      "source": { "text": "A pause is at most 60 seconds long.", "line": 31, "column": null },
+      "kind": "constraint", "checkable": true,
+      "rule": { "prefix": "PAUSE", "text": "A single pause inserts at most 60 seconds of silence." },
+      "verdict": "contradicted",
+      "evidence": [{ "path": "app.py", "lines": [4, 4], "quote": "MAX_PAUSE_SECONDS = 30" }],
+      "difference": "The code limits a pause to 30 seconds, not 60.",
+      "existing": []
+    },
+    {
+      "source": { "text": "An empty text is rejected.", "line": 31, "column": null },
+      "kind": "behavior", "checkable": true,
+      "rule": { "prefix": "REQUEST", "text": "A speech request with empty text is rejected." },
+      "verdict": "supported",
+      "evidence": [{ "path": "app.py", "lines": [15, 16], "quote": "raise ValueError(\"Text is blank\")" }],
+      "difference": null, "existing": []
+    },
+    {
+      "source": { "text": "The library lists saved results newest first.", "line": 32, "column": null },
+      "kind": "behavior", "checkable": true,
+      "rule": { "prefix": "LIBRARY", "text": "The library lists saved results newest first." },
+      "verdict": "contradicted",
+      "evidence": [{ "path": "app.py", "lines": [20, 22], "quote": "# Oldest first." }],
+      "difference": "The code sorts the library oldest first.",
+      "existing": [{ "address": "speech.generation#LIBRARY-01", "relation": "conflicts" }]
+    },
+    {
+      "source": { "text": "A request without a voice uses the Heart voice.", "line": 33, "column": null },
+      "kind": "behavior", "checkable": true,
+      "rule": { "prefix": "REQUEST", "text": "A speech request without a voice uses af_heart." },
+      "verdict": "supported",
+      "evidence": [{ "path": "app.py", "lines": [14, 14], "quote": "voice=\"af_heart\"" }],
+      "difference": null, "existing": []
+    }
+  ]
+}

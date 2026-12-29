@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "document": "keeper.review",
+  "rules": {
+    "REV-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:03.361Z",
+      "model": null,
+      "digest": "sha256:883cab1f3c279089296d7cb275b39fa0e1458a79322cde960ba63d16d681083d",
+      "sources": [
+        {
+          "path": "src/cli/status.ts",
+          "lines": [
+            28,
+            64
+          ],
+          "quote": "\"Provider requests: 0\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "REV-01, REV-02: a dispute is shown first, whole, with the three ways to resolve it"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:03.361Z",
+        "client": "claude-code 2.1.358",
+        "note": "The test does not assert where hand-edited rules, uncovered paths and the last synced commit come in the order."
+      }
+    },
+    "REV-02": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:03.657Z",
+      "model": null,
+      "digest": "sha256:fc166afb1d769ba0a50950ce111bc00aa60c5efece3e9def2c4c54d9f1b5f7ff",
+      "sources": [
+        {
+          "path": "src/cli/status.ts",
+          "lines": [
+            10,
+            25
+          ],
+          "quote": "return [...lines, \"    Resolve with one of:\", ...Object.values(rule.commands).map((c) => `      ${c}`)];"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "REV-01, REV-02: a dispute is shown first, whole, with the three ways to resolve it"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 2: with LASER-01 confirmed, sync gives expected-disputed.md, and status shows the dispute with its hunk and the proposed text"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:03.657Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REV-03": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:03.974Z",
+      "model": null,
+      "digest": "sha256:07f7b61c6052086338e9ebbe7bf83746b3c93d9bb28b52646db321d8b71b2e75",
+      "sources": [
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            212,
+            233
+          ],
+          "quote": "operation: { op: \"rewrite\", id,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "gate 2 step 1: with LASER-01 observed, sync gives expected-observed.md and raises no dispute"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:03.974Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REV-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:04.271Z",
+      "model": null,
+      "digest": "sha256:aadbebb4509a46a6818201fbff72c83ac4f9a8a8d5411f0a9c5aade1126d7c1c",
+      "sources": [
+        {
+          "path": "src/context/index.ts",
+          "lines": [
+            126,
+            145
+          ],
+          "quote": "standing: rule.label === \"confirmed\" ? \"intent\" : rule.label === \"observed\" ? \"behavior\" : \"disputed\","
+        },
+        {
+          "path": "src/cli/context.ts",
+          "lines": [
+            12,
+            39
+          ],
+          "quote": "Related test, not run:"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-09, REV-05: context gives the rules for a path, intent and behavior apart, and claims nothing about tests"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:04.271Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REV-08": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:30:04.519Z",
+      "model": null,
+      "digest": "sha256:a10230641197e775760055633cf4799c99b1a8480bbca8aff3f8076892c9d4e8",
+      "sources": [
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            98,
+            110
+          ],
+          "quote": "awaitingReview: reviewMode === \"all\" ? observed.map(reviewRule) : [],"
+        },
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            183,
+            190
+          ],
+          "quote": "add(model.totals.rules.awaitingReview, \"rule awaiting review\", \"rules awaiting review\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "REV-08: in full review every observed rule waits, and --strict passes once all are confirmed"
+        },
+        {
+          "path": "test/review-edit.test.ts",
+          "name": "the review mode is set by a checked rewrite of project.toml that keeps everything else"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:04.519Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REV-09": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:04.797Z",
+      "model": null,
+      "digest": "sha256:9c1b2ced13c3de98c3b3578321423eb7aa1ed1fea59e40bd333962d84a8bcae3",
+      "sources": [
+        {
+          "path": "src/cli/main.ts",
+          "lines": [
+            106,
+            130
+          ],
+          "quote": "if (e instanceof UsageError) return fail(EXIT_USAGE, \"usage\", e.message, `Usage: ${command.usage}`);"
+        },
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            183,
+            190
+          ],
+          "quote": "add(model.totals.rules.disputed, \"disputed rule\", \"disputed rules\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/cli.test.ts",
+          "name": "REV-06: check --json fails on an orphan example"
+        },
+        {
+          "path": "test/review.test.ts",
+          "name": "REV-06: disputes exit zero unless --strict; a known regression has its own list and still fails --strict"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:04.797Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

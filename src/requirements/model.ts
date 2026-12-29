@@ -6,6 +6,7 @@
  */
 import { examplesFor, formatAddress, tagsFor } from "../documents/index.ts";
 import type { SpecDocument, SpecSet, Tags } from "../documents/index.ts";
+import { evidencePath } from "../evidence/index.ts";
 import type { Entry, EvidenceMap, Implementation, RuleEvidence } from "../evidence/index.ts";
 import { globReachesInto, isExcluded, matchesAnyGlob } from "../project/index.ts";
 import type { Project, TagDimension } from "../project/index.ts";
@@ -13,7 +14,7 @@ import { addressedRules } from "../review/model.ts";
 import type { AddressedRule } from "../review/model.ts";
 import { uncheckedSession } from "../sessions/index.ts";
 import type { CitedSession, SessionReader } from "../sessions/index.ts";
-import { STATUS_TAGS, ruleStatus } from "./status.ts";
+import { STATUS_TAGS, checkCode, checkTest, evidenceInForce, ruleStatus } from "./status.ts";
 import type { CitedCode, CitedTest, RequirementStatus, SourceReader } from "./status.ts";
 import { dimensionsInUse, documentTags, matchesTags } from "./tags.ts";
 import type { DimensionInUse, TagFilter } from "./tags.ts";
@@ -25,6 +26,42 @@ import type { DimensionInUse, TagFilter } from "./tags.ts";
  */
 export type RequirementOrigin = "hand" | "document" | "sync" | "session" | "agent" | "import" | (string & {});
 export type RequirementLabel = "confirmed" | "observed" | "disputed";
+
+/**
+ * How a requirement that is not implemented yet came to be on the work list
+ * (PLAN-04): `new`, no code was ever cited for it; `changed`, its wording
+ * took the place of one that code was written for.
+ */
+export type RequirementChange = "new" | "changed";
+
+/** The wording a rule's present wording replaced, and the code that wording cited: how the rule is implemented today (PLAN-01). */
+export interface ReplacedWording {
+  /** The address the old wording had: the rule's own when it was reworded in place, otherwise a superseded rule in History. */
+  readonly address: string;
+  /** Null when the old words are not known. */
+  readonly text: string | null;
+  readonly code: readonly CitedCode[];
+  readonly tests: readonly CitedTest[];
+  readonly time: string;
+}
+
+/** A rule a person removed while the code it cited is still there: code to remove (PLAN-03). */
+export interface RemovedRequirement {
+  /** The address the rule had. */
+  readonly address: string;
+  readonly documentId: string;
+  readonly ruleId: string;
+  /** The spec file it was in; the evidence file when the document is gone. */
+  readonly path: string;
+  /** Null when the words are not known. */
+  readonly text: string | null;
+  readonly tags: Tags;
+  /** The code it cited, and whether each quote is still there. At least one is. */
+  readonly code: readonly CitedCode[];
+  readonly tests: readonly CitedTest[];
+  /** When it was removed, and through what. */
+  readonly removed: { readonly time: string; readonly via: "cli" | "agent"; readonly tool: string; readonly client?: string | undefined; readonly note?: string | undefined };
+}
 
 export interface Requirement {
   /** `combat.weapons#LASER-01` */
@@ -56,6 +93,12 @@ export interface Requirement {
   readonly sessions: readonly CitedSession[];
   /** Why the status is what it is, when that needs saying. */
   readonly notes: readonly string[];
+  /** True when it is implemented on someone's word: marked without citing code, so nothing is compared with the code (MARK-02). `implemented` says who and when. */
+  readonly marked: boolean;
+  /** For an unimplemented rule: whether it is new or a changed one. Null for any other status. */
+  readonly change: RequirementChange | null;
+  /** What the present wording replaced, when a person reworded the rule. Kept after the new wording is implemented, as history. */
+  readonly replaces: ReplacedWording | null;
 }
 
 /** A path asked about, relative to the project root; empty for the root itself. */
@@ -102,6 +145,13 @@ export interface RequirementsModel {
   readonly matched: number;
   /** Those that matched, in path and file order. */
   readonly requirements: readonly Requirement[];
+  /**
+   * Removed rules whose cited code is still there, that match the filter:
+   * code to remove. They are no rules in force, so they are in no count.
+   * Left out by a filter on label or origin, and by one on status that does
+   * not ask for `unimplemented`.
+   */
+  readonly toRemove: readonly RemovedRequirement[];
   /** Documents that could not be read in full, and paths no document covers. */
   readonly notes: readonly string[];
 }
@@ -136,8 +186,13 @@ export function documentCovers(document: SpecDocument, { path, tree }: CoveredPa
 const folded = (s: string): string => s.normalize("NFC").toLowerCase();
 
 export function toRequirement(item: AddressedRule, readSource: SourceReader | null, readSession: SessionReader = uncheckedSession): Requirement {
-  const { document, documentId, ruleId, rule, entry } = item;
+  const { document, documentId, ruleId, rule } = item;
+  const entry = evidenceInForce(rule, item.entry);
   const report = ruleStatus(entry, readSource);
+  const was = entry?.replaces;
+  const replaces: ReplacedWording | null = was
+    ? { address: formatAddress(documentId, was.id), text: was.text, code: was.sources.map((s) => checkCode(s, readSource)), tests: was.tests.map((t) => checkTest(t, readSource)), time: was.time }
+    : null;
   return {
     address: formatAddress(documentId, ruleId),
     documentId,
@@ -157,7 +212,36 @@ export function toRequirement(item: AddressedRule, readSource: SourceReader | nu
     commit: entry?.commit ?? null,
     sessions: (entry?.sessions ?? []).map(readSession),
     notes: report.notes,
+    // Only a rule that was built makes a changed one: a rule reworded before anything was cited or marked is still new.
+    change: report.status === "unimplemented" ? (replaces !== null ? "changed" : "new") : null,
+    marked: report.marked,
+    replaces,
   };
+}
+
+/** Removed rules whose cited code is still there (PLAN-03). One whose quotes are all gone is done and is not listed. */
+export function removedRequirements(set: SpecSet, evidence: EvidenceMap, readSource: SourceReader | null): RemovedRequirement[] {
+  const out: RemovedRequirement[] = [];
+  for (const [documentId, parsed] of evidence) {
+    if (!parsed.ok) continue;
+    for (const r of parsed.file.removed ?? []) {
+      const code = r.sources.map((s) => checkCode(s, readSource));
+      if (!code.some((c) => c.state === "found" || c.state === "moved" || c.state === "unchecked")) continue;
+      const { time, via, tool, client, note } = r;
+      out.push({
+        address: formatAddress(documentId, r.id),
+        documentId,
+        ruleId: r.id,
+        path: set.byId.get(documentId)?.[0]?.path ?? evidencePath(documentId),
+        text: r.text,
+        tags: r.tags ?? {},
+        code,
+        tests: r.tests.map((t) => checkTest(t, readSource)),
+        removed: { time, via, tool, ...(client === undefined ? {} : { client }), ...(note === undefined ? {} : { note }) },
+      });
+    }
+  }
+  return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.ruleId < b.ruleId ? -1 : 1));
 }
 
 function tally(items: readonly Requirement[], key: (r: Requirement) => string): Record<string, number> {
@@ -191,6 +275,20 @@ export function buildRequirements(input: RequirementsInput): RequirementsModel {
     return words.every((w) => haystack.includes(w));
   });
 
+  const only = (list: readonly string[] | undefined): boolean => list === undefined || list.length === 0;
+  const toRemove =
+    !only(filter.label) || !only(filter.origin) || !any(filter.status, "unimplemented")
+      ? []
+      : removedRequirements(set, evidence, input.readSource).filter((r) => {
+          const document = set.byId.get(r.documentId)?.[0];
+          if (!any(filter.document, r.documentId)) return false;
+          if (filter.paths !== undefined && filter.paths.length > 0 && !(document !== undefined && paths.some((p) => documentCovers(document, p)))) return false;
+          if (!matchesTags(r.tags, filter.tags ?? [])) return false;
+          if (words.length === 0) return true;
+          const haystack = folded([r.address, document?.meta?.title ?? "", r.text ?? ""].join("\n"));
+          return words.every((w) => haystack.includes(w));
+        });
+
   const unread = new Set(set.diagnostics.filter((d) => d.severity === "error" && d.blocksWrites).map((d) => d.path));
   for (const path of unread) notes.push(`${path} has errors and may be missing rules here; run \`speckeeper check\``);
   for (const [id, parsed] of evidence) if (!parsed.ok) notes.push(`the evidence of ${id} cannot be read, so its rules show as unimplemented; run \`speckeeper check\``);
@@ -203,6 +301,7 @@ export function buildRequirements(input: RequirementsInput): RequirementsModel {
     dimensions: dimensionsInUse(all, input.tagDimensions, documentTags(set)),
     matched: requirements.length,
     requirements,
+    toRemove,
     notes,
   };
 }

@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "document": "keeper.checks",
+  "rules": {
+    "CHECK-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:26.144Z",
+      "model": null,
+      "digest": "sha256:5dafcef8eaaac661b188628b8767d3a0b291f6a40649518596cebcde42bdeed4",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:26.144Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      }
+    },
+    "CHECK-02": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:26.144Z",
+      "model": null,
+      "digest": "sha256:805652fd1bd9354e8e5b8c803b07118057d27387c8e989f246d42e61755af3f6",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:26.144Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      }
+    },
+    "CHECK-03": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:26.144Z",
+      "model": null,
+      "digest": "sha256:093f2d6eefb9b70befbd06a49584e0c477e50b40e192b1651c9d565172dae3bc",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:26.144Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      }
+    },
+    "CHECK-04": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:26.144Z",
+      "model": null,
+      "digest": "sha256:f83cfde5d6dc89e86fc8d39a4b35960df88e0785ea49bd70e1da768533a44390",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:26.144Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      }
+    },
+    "CHECK-05": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:26.144Z",
+      "model": null,
+      "digest": "sha256:8177fe0b61d0599a54b25cca651c5465abec9155996a7fd72b8376de8360c88d",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:26.144Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      }
+    },
+    "CHECK-06": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:26.144Z",
+      "model": null,
+      "digest": "sha256:132e5bd9e38e5646bbde9e80b0a1847d206c7723825e5cdfd49cec66d982ee00",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:26.144Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      }
+    },
+    "CHECK-07": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:55:26.144Z",
+      "model": null,
+      "digest": "sha256:2911c083e9ef860ecf46cb69c62d29252528358ddf80ca813870888e87c9a08d",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:55:26.144Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      }
+    }
+  }
+}

@@ -1,0 +1,738 @@
+{
+  "schema": 1,
+  "document": "keeper.authoring",
+  "rules": {
+    "ADOPT-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:4ea3a7c07f69d596b240f4cd199fc0b9b30e8bfa3b59a2644cc177b8aff88cd6",
+      "sources": [
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            161,
+            163
+          ],
+          "quote": "return { ...empty, ok: errors.length === 0, clean: true, errors"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            182,
+            191
+          ],
+          "quote": "operation: { op: \"allocate-ids\" as const }"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            269,
+            282
+          ],
+          "quote": "for (const u of added) put(u.document, u.rule.id!"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/adopt.test.ts",
+          "name": "direct edits are adopted as one run of the agent: IDs given, a moved rule keeps its citations, new and reworded rules are the agent's, gone ones lose their evidence"
+        },
+        {
+          "path": "test/adopt.test.ts",
+          "name": "with nothing edited outside a run, adopt writes nothing and records no run"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "ADOPT-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:a342571e5cc89b160cd127d37c5ae020f3e85974c0b5467b63ee5b12d20bfb65",
+      "sources": [
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            216,
+            231
+          ],
+          "quote": "if (exact.length === 1 && rivals.length === 0) {"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            202,
+            211
+          ],
+          "quote": "const told = carry.get(o.address);"
+        },
+        {
+          "path": "src/cli/adopt.ts",
+          "lines": [
+            45,
+            49
+          ],
+          "quote": "--carry takes <old address>=<new address>"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/adopt.test.ts",
+          "name": "what cannot be matched without guessing is left as it is and listed, and carry settles it"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "ADOPT-03": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:0ebafa9f6363107fc67093ab0ef68a2c6f447f77769fb7fb27a4f7a8b79a158c",
+      "sources": [
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            99,
+            99
+          ],
+          "quote": "!set.readOnlyPaths.has(d.path)"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            330,
+            331
+          ],
+          "quote": "ok: errors.length === 0 && failed.length === 0 && unreconciled.length === 0,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/adopt.test.ts",
+          "name": "a document with errors is named and left alone, and the rest is adopted"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "ADOPT-04": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:8463516465a75943bd048547d35bfa270c39f7da01b7b6e88e609aee03b5d047",
+      "sources": [
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            164,
+            173
+          ],
+          "quote": "dry run: nothing was written. New and removed rules are listed before any is matched as moved"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/adopt.test.ts",
+          "name": "direct edits are adopted as one run of the agent: IDs given, a moved rule keeps its citations, new and reworded rules are the agent's, gone ones lose their evidence"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "ADVICE-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:e8db3cc0260150994c01bf8c4abf0f713b667774cebad509c61f47e1a162fa01",
+      "sources": [
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            132,
+            144
+          ],
+          "quote": "ok: errors === 0,"
+        },
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            114,
+            117
+          ],
+          "quote": "say(\"no-decisions\", record.document"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "BATCH-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:b9183f1bbfa40dde23d5a71c8a995632620baada6a10f847a3201a0576850aa0",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            128,
+            132
+          ],
+          "quote": "await checkCitations(project, r.code ?? [], r.tests ?? [])"
+        },
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            81,
+            82
+          ],
+          "quote": "const label = basis === \"code\" ? \"observed\" : \"confirmed\";"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "BATCH-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:b702cb9973659fb3bbdda4f5d4576406e7006aa03aa1dda98fe2954934b2b3a2",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            136,
+            139
+          ],
+          "quote": "basis is request, so the requirement starts unimplemented and cites nothing"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "BATCH-03": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:a6bc5a071c482b67053aad70f4ad9b4f5d2a8fe4afe12cb5b03e8b3785f9abe5",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            140,
+            149
+          ],
+          "quote": "results.push({ index, ok: false, address: null, problems });"
+        },
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            285,
+            298
+          ],
+          "quote": "if (report.written === 0) throw refusal("
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "BATCH-04": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:3011046bff7bb503ddaeb3dd91aacfa0f6739494f0168a4a895016357017ce6b",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            112,
+            116
+          ],
+          "quote": "which is no rule in force; add the general rule first"
+        },
+        {
+          "path": "src/authoring/documents.ts",
+          "lines": [
+            107,
+            113
+          ],
+          "quote": "{ refined_by: by }"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "DECIDE-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:8c6c23ed9c90a783ac1c796ecd0b7f899c683265b509b309466a0a7a1d598d9f",
+      "sources": [
+        {
+          "path": "src/authoring/decisions.ts",
+          "lines": [
+            52,
+            62
+          ],
+          "quote": "[\"choice\", \"Choice today\"],"
+        },
+        {
+          "path": "src/authoring/decisions.ts",
+          "lines": [
+            324,
+            325
+          ],
+          "quote": "the choice today, why, what depends on it and where to change it"
+        },
+        {
+          "path": "src/authoring/decisions.ts",
+          "lines": [
+            206,
+            214
+          ],
+          "quote": "return [...shared, \"decisions\"].join(\".\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "DECIDE-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:3a51bd3d16539161ad3ffe4d64fa14485347cffe8cc01f4672a1990ff8bc7036",
+      "sources": [
+        {
+          "path": "src/authoring/decisions.ts",
+          "lines": [
+            277,
+            303
+          ],
+          "quote": "const at = parts.findIndex((p) => same(p.title, item.title));"
+        },
+        {
+          "path": "src/authoring/decisions.ts",
+          "lines": [
+            344,
+            347
+          ],
+          "quote": "if (refused.length > 0) {"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "GUIDE-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:b79fd631839cd280aef48b4d10cc0b4b185fca08b9c31711ca4bc6293f3a0f64",
+      "sources": [
+        {
+          "path": "src/guide/index.ts",
+          "lines": [
+            14,
+            18
+          ],
+          "quote": "export const PLAYBOOK: string = readFileSync("
+        },
+        {
+          "path": "src/cli/guide.ts",
+          "lines": [
+            11,
+            15
+          ],
+          "quote": "playbook: PLAYBOOK }, null, 2) + \"\\n\" : PLAYBOOK);"
+        },
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            190,
+            196
+          ],
+          "quote": "playbook: PLAYBOOK,"
+        },
+        {
+          "path": "src/guide/index.ts",
+          "lines": [
+            26,
+            29
+          ],
+          "quote": "return `${PLAYBOOK}\\n---\\n\\nDocument this project now"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "the playbook is one text, served by the tool, the prompt, the command line and the headless job, and the tool list leads to it"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "GUIDE-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:39b079983db101b3cb33e53e49a7c3eb5ac67bb36de5f15e430a1211f63ac55b",
+      "sources": [
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            190,
+            210
+          ],
+          "quote": "set_up: found.configured,"
+        },
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            204,
+            208
+          ],
+          "quote": "This folder is not set up for SpecKeeper. Run"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "the playbook is one text, served by the tool, the prompt, the command line and the headless job, and the tool list leads to it"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "MOVE-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:239074dbbfa226c64932f6e6c3d67e53e3924feecfe5fb9e3dd474975d7d6ac5",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            229,
+            232
+          ],
+          "quote": "const id = used.has(old) ? nextLocalId(parseLocalId(old).prefix, used) : old;"
+        },
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            241,
+            259
+          ],
+          "quote": "evidence: carried as EvidenceDraft"
+        },
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            271,
+            274
+          ],
+          "quote": "run.moved(moves.filter("
+        },
+        {
+          "path": "src/cli/move.ts",
+          "lines": [
+            30,
+            30
+          ],
+          "quote": "await moveRequirements(await resolveProject(io.cwd)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "speckeeper move does what move_requirements does, and says where the rules went"
+        },
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "MOVE-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.777Z",
+      "model": null,
+      "digest": "sha256:48d29733224b24a1855c7591bff227005b4b72712d516fa8efa69014160d225f",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            214,
+            235
+          ],
+          "quote": "if (problems.length > 0) return report(await nothing(), { problems, message: `nothing was moved:"
+        },
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            278,
+            281
+          ],
+          "quote": "still names ${from} in its text; it is ${to} now"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.777Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "PROSE-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:b770df0746b583313b8e69de4f71b8d20fee067b0c3b6b56d1ab5562151ec43f",
+      "sources": [
+        {
+          "path": "src/authoring/documents.ts",
+          "lines": [
+            168,
+            178
+          ],
+          "quote": "op: \"set-section\", heading: s.heading, body: s.body"
+        },
+        {
+          "path": "src/authoring/documents.ts",
+          "lines": [
+            157,
+            157
+          ],
+          "quote": "and a new document needs a title"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "PROSE-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:0d335edffd713a33a1ed4c2701228132c00729c39fcbaec2f26041eab81e2529",
+      "sources": [
+        {
+          "path": "src/edits/operations.ts",
+          "lines": [
+            201,
+            208
+          ],
+          "quote": "Requirements, Examples and History hold rules and are changed only by operations on rules"
+        },
+        {
+          "path": "src/authoring/documents.ts",
+          "lines": [
+            161,
+            164
+          ],
+          "quote": "in the decisions document has a fixed shape; record entries with record_decisions"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "PROSE-03": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:09.379Z",
+      "model": null,
+      "digest": "sha256:574efdb925fa9b2416a00cda38aa1d54e864c8647c9c1ee341208840e39d8151",
+      "sources": [
+        {
+          "path": "src/authoring/documents.ts",
+          "lines": [
+            211,
+            213
+          ],
+          "quote": "if (linking.length > 0) return report(await nothing()"
+        },
+        {
+          "path": "src/write/plan.ts",
+          "lines": [
+            193,
+            193
+          ],
+          "quote": "if (inForce > 0) return { ok: false, reason: \"has-rules\""
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:09.379Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    }
+  }
+}

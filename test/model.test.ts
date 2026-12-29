@@ -372,8 +372,10 @@ test("a run cancelled from elsewhere stops the request and is recorded as cancel
     await sendInRun(run, model, prepared);
   });
   const pid = await called(fake);
-  await requestCancel(project, id);
-  await assert.rejects(running, failure("cancelled", /./));
+  // Watched before the request is made: the run may end while the request is still being answered.
+  const stopped = assert.rejects(running, failure("cancelled", /./));
+  assert.equal(await requestCancel(project, id), "requested");
+  await stopped;
   assert.ok(gone(pid));
   assert.equal((await getRun(project, id))!.outcome, "cancelled");
 });

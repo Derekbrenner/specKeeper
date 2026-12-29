@@ -15,7 +15,7 @@ import { globReachesInto, isExcluded, matchesAnyGlob } from "../project/index.ts
 import type { Project } from "../project/index.ts";
 import { requirementOrigin } from "../requirements/model.ts";
 import type { RequirementOrigin } from "../requirements/model.ts";
-import { ruleStatus } from "../requirements/status.ts";
+import { evidenceInForce, ruleStatus } from "../requirements/status.ts";
 import type { RequirementStatus, SourceReader } from "../requirements/status.ts";
 import { readWorkingTree } from "../requirements/load.ts";
 import { sessionReader, uncheckedSession } from "../sessions/index.ts";
@@ -137,7 +137,7 @@ export function selectContext(
       sources: rule.evidence?.sources ?? [],
       tests: rule.evidence?.tests ?? [],
       dispute: dispute ? { status: dispute.status, commit: dispute.commit, after: dispute.after } : null,
-      status: ruleStatus(entry, readSource).status,
+      status: ruleStatus(evidenceInForce(item.rule, entry), readSource).status,
       origin: requirementOrigin(entry),
       tags: tagsFor(document, item.ruleId),
       sessions: (entry?.sessions ?? []).map(readSession),

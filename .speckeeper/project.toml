@@ -1,0 +1,18 @@
+# SpecKeeper project settings. Commit this file. Never put credentials in it.
+schema = 1
+id = "speckeeper"
+
+# Where the specification lives.
+spec_root = "specs"
+
+# Globs never read as source, in addition to .gitignore.
+exclude = [
+  "**/node_modules/**",
+  "**/.env",
+  "**/.env.*",
+  "**/*.pem",
+  "**/*.key",
+]
+
+# What waits for a decision: exceptions (disputes and a short list) or all (every observed rule).
+review = "exceptions"

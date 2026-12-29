@@ -7,7 +7,7 @@
  * Pure. `readSource` gives the present text of a cited file; without it the
  * status is what the record alone says and nothing is checked.
  */
-import { sourceLines } from "../evidence/index.ts";
+import { digestText, isMarkedUncited, sourceLines, supplant } from "../evidence/index.ts";
 import type { RuleEvidence, SourceReference, TestReference } from "../evidence/index.ts";
 import { findQuote } from "../model/verify.ts";
 
@@ -32,8 +32,9 @@ export type RequirementStatus = KnownStatus | (string & {});
 
 export const isKnownStatus = (tag: string): tag is KnownStatus => STATUS_TAGS.some((s) => s.tag === tag);
 
-/** What a status reads as beside a rule. Never a claim that a test passes (REV-05). */
-export function statusPhrase(status: RequirementStatus): string {
+/** What a status reads as beside a rule. Never a claim that a test passes (REV-05). `marked`: implemented on someone's word, with no code cited. */
+export function statusPhrase(status: RequirementStatus, marked = false): string {
+  if (marked && status === "implemented") return "implemented, no code cited";
   switch (status) {
     case "unimplemented":
       return "not implemented";
@@ -83,6 +84,22 @@ export interface StatusReport {
   readonly tests: readonly CitedTest[];
   /** What is behind a `stale` status or a test that was not found, in words. */
   readonly notes: readonly string[];
+  /** True when the rule was marked implemented without citing code: nothing is compared with the code (MARK-02). */
+  readonly marked: boolean;
+}
+
+/**
+ * The evidence that counts for a rule as it reads now. A confirmed rule whose
+ * words are not the ones its evidence was recorded for was reworded, by
+ * whatever route, and nobody has cited code for the new words: its citations
+ * and its mark belong to the wording before, so they are set aside as what
+ * the rule replaced and the rule is unimplemented (PLAN-02). The old words
+ * are not known here; `adopt` records them when Git has them.
+ */
+export function evidenceInForce<T extends RuleEvidence>(rule: { readonly id: string | null; readonly label: string | null; readonly text: string }, entry: T | null | undefined): T | null {
+  if (!entry) return null;
+  if (rule.label !== "confirmed" || rule.id === null || entry.digest === digestText(rule.text)) return entry;
+  return supplant(entry, { id: rule.id, text: null, time: entry.implemented?.time ?? entry.time ?? "1970-01-01T00:00:00.000Z" });
 }
 
 const lf = (s: string): string => s.replace(/\r\n?/g, "\n");
@@ -140,13 +157,19 @@ export function checkTest(test: TestReference, readSource: SourceReader | null):
  * A source that only `moved` still counts: the code is there, a few lines on.
  * One that may not be read counts as the record has it.
  */
-export function ruleStatus(entry: Pick<RuleEvidence, "sources" | "tests"> | null | undefined, readSource: SourceReader | null): StatusReport {
+export function ruleStatus(entry: Pick<RuleEvidence, "sources" | "tests" | "implemented"> | null | undefined, readSource: SourceReader | null): StatusReport {
   const code = (entry?.sources ?? []).map((s) => checkCode(s, readSource));
   const tests = (entry?.tests ?? []).map((t) => checkTest(t, readSource));
   const notes: string[] = [];
   if (code.length === 0) {
+    // Marked implemented on someone's word: no code is cited, so nothing can go stale (MARK-02).
+    if (isMarkedUncited(entry)) {
+      const by = entry!.implemented!;
+      notes.push(`no code is cited: marked implemented by ${by.by === "agent" ? "an agent" : "a person"} (${by.tool}) on ${by.time.slice(0, 10)}`);
+      return { status: "implemented", code, tests, notes, marked: true };
+    }
     if (tests.length > 0) notes.push("tests are named but no code is cited");
-    return { status: "unimplemented", code, tests, notes };
+    return { status: "unimplemented", code, tests, notes, marked: false };
   }
   for (const c of code) {
     if (c.state === "missing") notes.push(`${at(c)} no longer holds the cited ${c.quote === null ? "lines" : "quote"}`);
@@ -154,7 +177,7 @@ export function ruleStatus(entry: Pick<RuleEvidence, "sources" | "tests"> | null
     else if (c.state === "unread") notes.push(`${c.path} is excluded and was not read`);
   }
   for (const t of tests) if (t.state === "missing") notes.push(`${t.path} has no test named "${t.name}"`);
-  if (code.some((c) => c.state === "missing")) return { status: "stale", code, tests, notes };
+  if (code.some((c) => c.state === "missing")) return { status: "stale", code, tests, notes, marked: false };
   const tested = tests.some((t) => t.state === "found" || t.state === "unchecked" || t.state === "unread");
-  return { status: tested ? "verified" : "implemented", code, tests, notes };
+  return { status: tested ? "verified" : "implemented", code, tests, notes, marked: false };
 }

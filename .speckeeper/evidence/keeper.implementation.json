@@ -1,0 +1,271 @@
+{
+  "schema": 1,
+  "document": "keeper.implementation",
+  "rules": {
+    "HOME-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:24:14.943Z",
+      "model": null,
+      "digest": "sha256:5f6484b7ad17a39af948fda3003ed4bcb7e8a9b32d6414fbf354e9387eb2dfff",
+      "sources": [
+        {
+          "path": "src/server/registry.ts",
+          "lines": [
+            35,
+            47
+          ],
+          "quote": "if (platform === \"darwin\") return join(home, \"Library\", \"Application Support\", \"SpecKeeper\");"
+        },
+        {
+          "path": "src/server/registry.ts",
+          "lines": [
+            131,
+            143
+          ],
+          "quote": "renameSync(file, moved);"
+        },
+        {
+          "path": "src/server/automatic.ts",
+          "lines": [
+            149,
+            151
+          ],
+          "quote": "const file = join(dirname(host.registry.file), AUTOMATIC_FILE);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "the registry's place follows the platform, SPECKEEPER_HOME replaces it, and a test can never reach the real one"
+        },
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "a registry that cannot be read is set aside, never deleted, and a newer one is left alone"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:14.943Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "JOB-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:20.035Z",
+      "model": null,
+      "digest": "sha256:1bce8eaa407c9ea0fd97f927250cfae8c7060a55059529cdd65a929fffcafd7b",
+      "sources": [
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            45,
+            49
+          ],
+          "quote": "const DEFAULT_TIMEOUT_MS = 60 * 60 * 1000;"
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            364,
+            364
+          ],
+          "quote": "const model = options.model ?? DESCRIBE_MODEL;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/describe.test.ts",
+          "name": "a dry run says what the agent could read and how it would be started, and starts nothing"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:20.035Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "MODEL-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:24:14.537Z",
+      "model": null,
+      "digest": "sha256:73a60f9d071ce15240ef470f9ef7140e0bc46b63b4bb4f49a4893a9ced7a70e0",
+      "sources": [
+        {
+          "path": "src/project/config.ts",
+          "lines": [
+            77,
+            82
+          ],
+          "quote": "timeout_seconds: z.int().min(10).max(3600).default(DEFAULT_TIMEOUT_SECONDS),"
+        },
+        {
+          "path": "src/model/model.ts",
+          "lines": [
+            74,
+            88
+          ],
+          "quote": "ModelNameSchema.safeParse(options.model ?? project.model.name);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/project.test.ts",
+          "name": "resolveProject finds the project from below, stops at a nested repository and works with no config"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "live: a request reaches claude with no tools, outside the project, and its usage is an estimate"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:14.537Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "PORT-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:24:14.665Z",
+      "model": null,
+      "digest": "sha256:7c41e7f3c9468b535c40b3d7fff29cf2f30a393982f4a8586dcfe43950493b3c",
+      "sources": [
+        {
+          "path": "src/server/index.ts",
+          "lines": [
+            112,
+            120
+          ],
+          "quote": "await app.listen({ port, host: LOOPBACK });"
+        },
+        {
+          "path": "src/server/security.ts",
+          "lines": [
+            212,
+            220
+          ],
+          "quote": "return `http://${LOOPBACK}${port !== null ? `:${port}` : \"\"}${url}`;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/security.test.ts",
+          "name": "the server listens on 127.0.0.1 only and checks Host against its port"
+        },
+        {
+          "path": "test/server/security.test.ts",
+          "name": "the page asked for at localhost is sent on to 127.0.0.1, where the browser's session is; the API is never redirected"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:14.665Z",
+        "client": "claude-code 2.1.358",
+        "note": "When 4747 is taken by another program and no --port is given, a free port is used instead."
+      }
+    },
+    "PROTO-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:24:15.072Z",
+      "model": null,
+      "digest": "sha256:5b8c9567391fa5425d75d8c88db0470a423b3235afa9dd7a0c023cee76cf8f5b",
+      "sources": [
+        {
+          "path": "src/mcp/protocol.ts",
+          "lines": [
+            18,
+            38
+          ],
+          "quote": "export const LEGACY_VERSIONS = [\"2025-11-25\", \"2025-06-18\", \"2025-03-26\", \"2024-11-05\"] as const;"
+        },
+        {
+          "path": "src/mcp/protocol.ts",
+          "lines": [
+            105,
+            112
+          ],
+          "quote": "if (Buffer.byteLength(line) > MAX_MESSAGE_BYTES)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "the 2026-07-28 protocol: no handshake, the version and capabilities in each request, discovery, and its error codes"
+        },
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:15.072Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "SECRET-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:24:14.806Z",
+      "model": null,
+      "digest": "sha256:4a9a1c079e9b00c366c4bc3467505aa0e9823e49886d20921053386e8d44f341",
+      "sources": [
+        {
+          "path": "src/server/security.ts",
+          "lines": [
+            170,
+            181
+          ],
+          "quote": "Max-Age=${SESSION_MAX_AGE_SECONDS}; HttpOnly; SameSite=Strict`;"
+        },
+        {
+          "path": "src/server/security.ts",
+          "lines": [
+            84,
+            90
+          ],
+          "quote": "writeSecret(dir, secret);"
+        },
+        {
+          "path": "src/server/command.ts",
+          "lines": [
+            91,
+            95
+          ],
+          "quote": "rotateSecret(home);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/security.test.ts",
+          "name": "the launch secret is exchanged for an HttpOnly, SameSite=Strict cookie"
+        },
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "the secret is the installation's: kept owner-only beside the registry, it admits the same cookie after a restart"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:24:14.806Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

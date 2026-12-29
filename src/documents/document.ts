@@ -553,6 +553,12 @@ export function examplesFor(doc: SpecDocument, rule: SpecItem): SpecItem[] {
   return pool.filter((i) => i.role === "example" && i.id === rule.id);
 }
 
+/** The entries of `rule_tags` that name no rule of the document, active or archived: the ones `check` notes as `tags-without-rule`. */
+export function staleTagIds(doc: SpecDocument): string[] {
+  const ruleIds = new Set(doc.sections.flatMap((s) => s.items).filter((i) => i.role === "rule").map((i) => i.id));
+  return [...doc.ruleTags.keys()].filter((id) => !ruleIds.has(id));
+}
+
 /** A rule's tags: the document's, with what `rule_tags` says about the rule laid over them. */
 export function tagsFor(doc: SpecDocument, localId: string | null): Tags {
   return mergeTags(doc.tags, localId === null ? undefined : doc.ruleTags.get(localId));

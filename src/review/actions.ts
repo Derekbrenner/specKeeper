@@ -1,6 +1,6 @@
 import { examplesFor, formatAddress, loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
 import type { Address, SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
-import { digestText, loadEvidence, readCitedLines } from "../evidence/index.ts";
+import { digestText, loadEvidence, readCitedLines, supplant } from "../evidence/index.ts";
 import type { RejectedRule } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
 import { applyAsRun } from "../runs/index.ts";
@@ -150,7 +150,10 @@ export function confirmedEvidence(time: string): EvidenceUpdate {
     if (current === null) return null;
     const { confirm_hint: _, ...rest } = current;
     const digest = digestText(rule.text);
-    return digest === current.digest ? rest : { ...rest, origin: "hand", model: null, time, digest };
+    if (digest === current.digest) return rest;
+    // Reworded by hand since it was recorded, and now a decision: the cited lines were read for the wording before,
+    // so they are kept as what the rule replaced and it is not implemented until the new wording is cited (PLAN-02).
+    return supplant({ ...rest, origin: "hand" as const, model: null, time, digest }, { id: rule.id!, text: null, time });
   };
 }
 

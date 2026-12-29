@@ -145,3 +145,14 @@ export async function withProjectLock<T>(
     lock.release();
   }
 }
+
+/**
+ * The lock another live process holds, for a process that works for it: the
+ * holder passes its token on (`speckeeper describe` to the MCP server it
+ * starts), and the helper's writes then count as the holder's. Null when no
+ * such lock is held. Releasing it does nothing: it is the holder's to release.
+ */
+export function adoptLock(location: SpecLocation, token: string): ProjectLock | null {
+  if (token === "" || !isLockLive(location, token)) return null;
+  return { projectRoot: location.projectRoot, command: "adopted", recovered: false, token, isHeld: () => isLockLive(location, token), release: () => {} };
+}

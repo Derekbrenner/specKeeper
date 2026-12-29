@@ -14,7 +14,7 @@ import { commitAll, readText, run } from "./temp.ts";
 const OLD = "A shot that misses deals no damage.";
 const NEW = "A shot that misses its target deals no damage.";
 
-test("edit then confirm rewords the rule and removes its marker in one write, keeping its ID, example and cited lines", async () => {
+test("edit then confirm rewords the rule and removes its marker in one write, keeping its ID and example, with its cited lines kept as those of the wording before", async () => {
   const dir = documented();
   const before = evidenceOf(dir).rules["HIT-01"]!;
   const report = await editAndConfirmRule(await resolveProject(dir), { address: HIT, text: NEW, expectText: OLD }, { yes: true });
@@ -24,7 +24,9 @@ test("edit then confirm rewords the rule and removes its marker in one write, ke
   assert.equal(readText(dir, SPEC), fixtureText("document/expected.md").replace(`- [HIT-01] {observed} ${OLD}`, `- [HIT-01] ${NEW}`));
   const after = evidenceOf(dir).rules["HIT-01"]!;
   assert.equal(after.origin, "hand");
-  assert.deepEqual(after.sources, before.sources);
+  // PLAN-02: the lines were cited for the wording before, so they are kept as what the rule replaced and the rule cites nothing.
+  assert.deepEqual(after.sources, []);
+  assert.deepEqual([after.replaces?.id, after.replaces?.text, after.replaces?.sources], ["HIT-01", OLD, before.sources]);
   // The other rules are as they were.
   assert.equal(evidenceOf(dir).rules["LASER-01"]!.origin, "document");
   assert.match(readText(dir, SPEC), /- \[LASER-01\] \{observed\} /);

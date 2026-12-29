@@ -1,0 +1,54 @@
+---
+schema: 1
+id: keeper.agents
+kind: behavior
+status: draft
+title: Requirements for coding agents
+paths:
+  - src/mcp/**
+links:
+  - {rel: refines, target: keeper.product}
+  - {rel: depends_on, target: keeper.requirements}
+  - {rel: depends_on, target: keeper.privacy}
+---
+
+## Intent
+A coding agent working in any of the developer's projects can read the rules that cover the code it is about to change, see what is left to build, add a requirement the developer asked for and say which code implements a rule, each with one tool call. The decisions stay with the developer.
+
+## Requirements
+
+- [MCP-01] `speckeeper mcp` serves requirements to coding agents over the Model Context Protocol on standard input and output. It writes nothing but protocol messages to standard output, starts no model and executes nothing it is given.
+- [MCP-02] Offer tools that read: list requirements, by default those not implemented yet; count them per tag; get one rule with its evidence; get the rules that cover given paths or match a text; and list the projects. Offer tools that write: add one requirement the person asked for, tag requirements, and cite the code and tests that implement a confirmed rule.
+- [MCP-03] Every write goes through the same validation and safe write as its CLI command, is recorded as a run named after the tool with the client's name as it gave it, and commits nothing.
+- [MCP-04] No tool confirms an observed rule, rewords or removes a rule in force, settles a dispute, clears a citation, sets a project up or tracks one. Those stay the person's own acts.
+- [MCP-05] Every tool acts on a default project: the one whose folder the server was started in, or the one named when it was started. Any call may name another tracked project by ID, name or path. Nothing is remembered between calls, and every result and error says which project it was. With `--only` the server serves the default project alone. The server reads the registry of tracked projects and never changes it.
+- [MCP-06] A write tool leaves alone a spec file that a person has edited and not committed, and says so, unless the call sets `allow_dirty`.
+- [MCP-07] A tool's own failure comes back as a result the agent can read, with a kind and a message, and changes nothing. Only a failure of the protocol itself is a protocol error.
+
+## Examples
+
+- [MCP-01] A client writes a `tools/list` request as one line on standard input and reads one line of JSON back. The server's note about which project it serves appears on standard error only.
+- [MCP-02] With no arguments, `list_requirements` returns OVERHEAT-01 and SHIELD-01, the two rules that cite no code. `get_context` for src/combat/weapons.ts returns the three weapon rules with their labels.
+- [MCP-03] `mark_implemented` on OVERHEAT-01 leaves its text and label unchanged and appears in `speckeeper runs` as mcp.mark_implemented, with nothing staged or committed.
+- [MCP-04] An agent that wants observed AUTOCANNON-01 confirmed finds no tool for it. `mark_implemented` on that rule is refused with the advice that the user confirms it first.
+- [MCP-05] Registered once for all projects, a session in project A reads A's rules by default and B's with `project` set to B's ID. Started outside any project, a call without `project` fails with the list of tracked projects.
+- [MCP-06] With uncommitted edits in weapons.md, `add_requirement` for that document is refused as uncommitted changes and the file is as it was. With `allow_dirty: true` the rule is added.
+- [MCP-07] `mark_implemented` with a quote that is not in the cited lines returns an error result naming the reference, and records nothing. A request for an unknown tool is a protocol error.
+
+## Tools
+
+The names an agent sees. Each takes an optional `project`, except `list_projects`.
+
+| Tool | Reads or writes | What it does |
+|---|---|---|
+| `list_requirements` | reads | Rules with address, label, status, text, examples and citations; unimplemented ones by default; paged |
+| `summarize_requirements` | reads | Counts per value of a tag, by status and label |
+| `get_requirement` | reads | One rule with its evidence |
+| `get_context` | reads | The rules covering paths or matching a text, as `speckeeper context` prints them |
+| `list_projects` | reads | Every tracked project with its state and totals, and which is the default |
+| `add_requirement` | writes | One confirmed, unimplemented rule with its examples (keeper.requirements#REQ-05) |
+| `tag_requirements` | writes | Sets or removes tags (keeper.requirements#REQ-10) |
+| `mark_implemented` | writes | Cites code and tests for a confirmed rule (keeper.requirements#REQ-02) |
+
+## Rationale
+An agent that can read the rules before it writes code breaks fewer of them, and one that can record a requested requirement keeps the spec ahead of the code. The label is the product's one trust signal, so everything that turns an observation into a decision, or takes a decision away, is kept out of an agent's reach. What an agent adds is recorded by tool and client so the developer can list it and review it afterwards.

@@ -11,7 +11,7 @@ The model writes the spec. A person decides only where code and a human decision
 | Label | Written as | Who can change it |
 |---|---|---|
 | Observed | `- [LASER-01] {observed} text` | The model, on any run, with no review |
-| Confirmed | `- [LASER-01] text` | A person only. Hand-written text is confirmed. |
+| Confirmed | `- [LASER-01] text` | A person only. Hand-written text is confirmed, and so is a requirement an agent adds at the person's request, which is recorded as agent-entered. |
 | Disputed | `- [LASER-01] {disputed} text` | Raised when code contradicts a confirmed rule. A person resolves it. |
 
 An observed rule describes what the code does. It never counts as intent. When code drifts from an observed rule the rule is rewritten. When code drifts from a confirmed rule the developer is asked whether the change is intended or a regression.
@@ -49,9 +49,19 @@ speckeeper sync [--from <commit>]    # update specs from commits
 speckeeper resolve <address> --regression | --intended | --dismiss <reason>
 speckeeper context <paths or query>  # rules for an agent to read
 speckeeper session <export>          # gate 3
+speckeeper review [exceptions|all]   # show or set how much waits for review
+speckeeper requirements              # every rule with its implementation status
+speckeeper add <document> --text <rule> --example <text>   # a confirmed, unimplemented rule
+speckeeper implement <address> --code <path>:<from>-<to> --quote <text>   # cite the code that implements a rule
+speckeeper tag <targets> <key>=<value>   # tag rules or documents; alone, list the tags in use
+speckeeper copy --to <folder>        # carry the requirements into a new project
+speckeeper book                      # print every document as one read-only text
+speckeeper projects                  # list the tracked projects
+speckeeper mcp                       # serve requirements to a coding agent (MCP, stdio)
+speckeeper purge                     # delete run records and other local files
 ```
 
-Every command accepts `--json`. Writing commands accept `--dry-run` and `--yes`. Only document, sync and session call a model.
+Every command accepts `--json` except `mcp`, whose standard output is its protocol. Writing commands accept `--dry-run` and `--yes`. Of these commands, only document, sync and session call a model. `speckeeper help` lists every command, including ones still being built that the specification does not cover yet.
 
 ## Design decisions
 
@@ -95,7 +105,11 @@ Put the model behind one interface with a live provider and a replay provider. R
 | [Apply](specs/apply.md) | Edit placement, safe writes and Git as undo |
 | [Privacy](specs/privacy.md) | Exclusions, outbound preview and committed data |
 | [Sessions](specs/capture.md) | Gate 3. Matching sessions to commits. |
-| [Background jobs](specs/later/jobs.md) | Gate 4. Login-time service and queue. Written for the 0.6 design. Revise before building. |
+| [Requirements](specs/requirements.md) | Implementation status, adding requirements, origin, tags and copy |
+| [Agents](specs/agents.md) | The MCP server: its tools, the choice of project and what no tool can do |
+| [Decisions](specs/decisions.md) | The choices that shaped the build, with reasons, and the open questions |
+| [Implementation](specs/implementation.md) | Today's exact values: model flags, ports, file locations, protocol revisions |
+| [Background jobs](later/jobs.md) | Gate 4. Login-time service and queue. Written for the 0.6 design. Revise before building. Kept outside specs/ so it is not read as a live document. |
 
 [Read the complete draft](Project-spec.md). The combined copy is generated for reading. Edit the source documents under specs/.
 
@@ -127,7 +141,7 @@ Both tests use the replay provider and the files described in [fixtures](fixture
 1. **Document, see and review** — Pass the gate 1 test, including the workspace reader, inbox and activity. Then run `document` with a live model on one real repository and hand-label the output. Adjust the prompt before continuing if fewer than half the rules are worth keeping.
 2. **Commit drift** — Pass the gate 2 test, including dispute resolution and automatic sync in the workspace. Run `sync` on real history for two weeks and record disputes raised, disputes judged real and changes missed.
 3. **Sessions** — Add `session` with one export adapter. Pass the session fixture. Measure whether confirmed rules and rationale justify the import step.
-4. **Background service** — Add a login-time service so sync runs with the workspace closed, and a queue if runs need to survive restarts. Revisit the [0.6 job spec](specs/later/jobs.md) and the [deployment proposal](deployment.md). Add a database only here.
+4. **Background service** — Add a login-time service so sync runs with the workspace closed, and a queue if runs need to survive restarts. Revisit the [0.6 job spec](later/jobs.md) and the [deployment proposal](deployment.md). Add a database only here.
 5. **Rebuild** — Give a fresh agent the combat specs, interfaces and examples only. Classify each mismatch as missing intent, contradiction, implementation defect or ambiguous test.
 
 ## Gate 1 build order
@@ -146,7 +160,7 @@ Each step ends with a passing test. Steps 1 to 6 need no model.
 
 ## Open decisions
 
-- **Provider.** Needed at build step 5 for the live run. Claude through the Anthropic API is the proposed default.
+- **Provider.** Decided during the build: headless Claude Code (`claude -p`) on the developer's own subscription, default model opus, not the Anthropic API. See [Decisions](specs/decisions.md), which also lists the questions still open.
 - **How much code to send per document.** Start with tests and exported interfaces first, then implementation up to a token budget. Tune on the first real repository.
 - **Rule granularity.** Twelve rules per document per run is a guess to keep noise down.
 - **Session export format.** Choose from real samples at gate 3.

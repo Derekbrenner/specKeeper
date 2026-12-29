@@ -442,9 +442,12 @@ test("CAP-02: a merge into the checked-out branch matches with the files it brou
   const main = git(dir, "rev-parse", "--abbrev-ref", "HEAD").trim();
   git(dir, "checkout", "-q", "-b", "side");
   put(dir, { "src/a dir/é.ts": "export const side = 1;\n", "src/side.ts": "export const side = 1;\n" });
+  // The session comes before the commit it led to. Taken after the commit, its time fell into the
+  // next second whenever one began in between, and the commit was then, rightly, outside its window.
+  const said = new Date().toISOString();
   const side = commitAll(dir);
   git(dir, "checkout", "-q", main);
-  const file = exported({ text: "wrote src/side.ts and src/a dir/é.ts", timestamp: new Date().toISOString() });
+  const file = exported({ text: "wrote src/side.ts and src/a dir/é.ts", timestamp: said });
   assert.equal((await json(answer(), dir, file)).outcome, "no-match");
   git(dir, "merge", "-q", "--no-ff", "-m", "merge", "side");
   const { match } = await json(answer(), dir, file);

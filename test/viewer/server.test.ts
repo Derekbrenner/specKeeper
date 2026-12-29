@@ -7,7 +7,7 @@ import { main } from "../../src/cli/main.ts";
 import type { ViewModel } from "../../src/viewer/model.ts";
 import { LOOPBACK, startViewer } from "../../src/viewer/server.ts";
 import type { Viewer } from "../../src/viewer/server.ts";
-import { PROJECT_ROOT, project } from "./helpers.ts";
+import { OWN_SPEC, PROJECT_ROOT, project } from "./helpers.ts";
 
 const viewers: Viewer[] = [];
 after(async () => {
@@ -21,7 +21,7 @@ async function viewer(location: { projectRoot: string; specRoot: string }): Prom
 }
 
 test("serves the page, its assets and the model on an ephemeral loopback port", async () => {
-  const v = await viewer({ projectRoot: PROJECT_ROOT, specRoot: "specs" });
+  const v = await viewer({ projectRoot: OWN_SPEC, specRoot: "specs" });
   assert.match(v.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
   assert.equal(new URL(v.url).hostname, LOOPBACK);
 
@@ -57,7 +57,7 @@ test("serves the page, its assets and the model on an ephemeral loopback port", 
 });
 
 test("refuses writes, unknown paths, path traversal and foreign hosts", async () => {
-  const v = await viewer({ projectRoot: PROJECT_ROOT, specRoot: "specs" });
+  const v = await viewer({ projectRoot: OWN_SPEC, specRoot: "specs" });
   assert.equal((await fetch(new URL("api/model", v.url), { method: "POST", body: "{}" })).status, 405);
   assert.equal((await fetch(new URL("package.json", v.url))).status, 404);
   assert.equal((await fetch(`${v.url}..%2f..%2fpackage.json`)).status, 404);

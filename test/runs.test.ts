@@ -261,6 +261,27 @@ test("UI-06: cancelling after the second of four documents leaves two written an
   assert.equal(await requestCancel(at, "20260101T000000000Z-ffffff"), "not-found");
 });
 
+test("UI-06: a request to stop that the run acts on before the asker looks again is still reported as requested", async () => {
+  const { at } = await project();
+  let id = "";
+  let asked: Promise<string> | null = null;
+  await assert.rejects(
+    withRun(at, { command: "document" }, async (r) => {
+      id = r.id;
+      asked = requestCancel(at, r.id);
+      // The run looks for the request without pause, sees it the moment it is on disk, and ends while the asker is reading the record again.
+      for (;;) {
+        r.throwIfCancelled();
+        await new Promise((done) => setImmediate(done));
+      }
+    }),
+    RunCancelledError,
+  );
+  assert.equal(await asked, "requested");
+  assert.equal((await getRun(at, id))!.outcome, "cancelled");
+  assert.equal(await requestCancel(at, id), "not-running", "asked again, there is nothing left to stop");
+});
+
 test("cancelling aborts a request under way, and one made while a person is asked stops the write", async () => {
   const { dir, at } = await project();
   await assert.rejects(

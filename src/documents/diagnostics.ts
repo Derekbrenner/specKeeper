@@ -36,6 +36,7 @@ export type DiagnosticCode =
   | "dependency-cycle"
   | "unreadable-file"
   | "skipped-symlink"
+  | "generated-copy"
   | "missing-spec-root";
 
 export interface Diagnostic {

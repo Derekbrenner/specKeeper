@@ -16,10 +16,12 @@ export type {
 } from "./plan.ts";
 export { formatWriteSummary, writeFailed } from "./summary.ts";
 export type { EvidenceRejection, SkippedFile, WriteOutcome, WriteSummary } from "./summary.ts";
-export { LOCK_PATH, LockHeldError, acquireLock, isLockLive, withProjectLock } from "./lock.ts";
+export { LOCK_PATH, LockHeldError, acquireLock, adoptLock, isLockLive, withProjectLock } from "./lock.ts";
 export type { ProjectLock } from "./lock.ts";
 export { PathRejectedError, checkWritePath } from "./paths.ts";
 export type { WriteArea } from "./paths.ts";
 export { readIfExists, replaceFile, swapFile } from "./atomic.ts";
 export type { WriteObserver, WriteStep } from "./atomic.ts";
 export { unifiedDiff } from "./diff.ts";
+export { noteOwnWrites, ownRules, ownWrites, sameAsOwn } from "./own.ts";
+export type { OwnRule, OwnRules } from "./own.ts";

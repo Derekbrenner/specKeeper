@@ -1,0 +1,793 @@
+{
+  "schema": 1,
+  "document": "keeper.document",
+  "rules": {
+    "DESCRIBE-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:19cb4175c42ebadb3276d7ceba00442fd2f6ae9a9c2c09a28de04d5947ef52e0",
+      "sources": [
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            65,
+            75
+          ],
+          "quote": "You are working by yourself: nobody can answer a question, so decide, and put what a person must settle into open questions."
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            416,
+            420
+          ],
+          "quote": "input: describePrompt(project.specRoot, options.focus ?? \"\"),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/describe.test.ts",
+          "name": "the job runs the agent on the playbook, its writes go through the project's MCP server, its direct edits are adopted, and all of it is one recorded run"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "DESCRIBE-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:a48d0df231f967918c5580f1dcbfc3687256f0eb9af1dba494087133d6e6f69b",
+      "sources": [
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            204,
+            227
+          ],
+          "quote": "secret by name (${reach.secretLooking.length})"
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            378,
+            378
+          ],
+          "quote": "dry run: nothing was started and nothing was sent"
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            391,
+            395
+          ],
+          "quote": "if (!approved) return { ...base, outcome: \"declined\""
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/describe.test.ts",
+          "name": "a dry run says what the agent could read and how it would be started, and starts nothing"
+        },
+        {
+          "path": "test/describe.test.ts",
+          "name": "nothing starts without approval, without a subscription login, or without Claude Code"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "DESCRIBE-03": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:7c2e000d721fe2335fbec4d2cedf2ba47193ff9dd6ddee743f026bac371d432d",
+      "sources": [
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            397,
+            400
+          ],
+          "quote": "await initProject(cwd, {});"
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            223,
+            223
+          ],
+          "quote": "This folder is not set up for SpecKeeper yet"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/describe.test.ts",
+          "name": "a folder that is not set up is set up first; an agent that cannot reach the server is stopped; a failure and a cancel keep what was written"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "DESCRIBE-04": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:9922292c64ffd4f41bbe11a8129ffe759d3815ad7282699d7058c59360f7c2db",
+      "sources": [
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            402,
+            405
+          ],
+          "quote": "[PARENT_LOCK_ENV]: run.lock.token"
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            455,
+            468
+          ],
+          "quote": "adopted = await adoptEdits(project, {}, {"
+        },
+        {
+          "path": "src/cli/describe.ts",
+          "lines": [
+            8,
+            22
+          ],
+          "quote": "Still advised by the playbook:"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/describe.test.ts",
+          "name": "the job runs the agent on the playbook, its writes go through the project's MCP server, its direct edits are adopted, and all of it is one recorded run"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "DESCRIBE-05": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:dfe0e8b5ad2674173114e9c598a17f224fc5fa865733893fda33724fecfac470",
+      "sources": [
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            469,
+            497
+          ],
+          "quote": "stopped on request; what the agent had written by then is kept"
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            290,
+            294
+          ],
+          "quote": "serverFailed = true;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/describe.test.ts",
+          "name": "a folder that is not set up is set up first; an agent that cannot reach the server is stopped; a failure and a cancel keep what was written"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "EXTRACT-01": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:307855fbdd371762f355cb67d1549344cc830c1adf021811082887459f446011",
+      "sources": [
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            33,
+            33
+          ],
+          "quote": "It writes nothing, and its output and options may change."
+        },
+        {
+          "path": "src/cli/extract.ts",
+          "lines": [
+            123,
+            129
+          ],
+          "quote": "group(\"Contradicted by the code\""
+        },
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            226,
+            226
+          ],
+          "quote": "const checkable = claim.checkable && claim.kind !== \"intent\";"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/extract.test.ts",
+          "name": "extract --dry-run reports claims by verdict, anchored and checked, and writes nothing"
+        },
+        {
+          "path": "test/extract.test.ts",
+          "name": "help says that it is experimental"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "EXTRACT-02": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:8c1ae4a6d913a9585c26c6fdce5e65aa2403f6b8b2b1bf8a8cf00f0c1af99c1a",
+      "sources": [
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            235,
+            247
+          ],
+          "quote": "const why = rejectedCitations.length > 0 ?"
+        },
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            192,
+            193
+          ],
+          "quote": "c.anchored && c.checkable;"
+        },
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            249,
+            257
+          ],
+          "quote": "droppedExisting.push({ address, reason:"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/extract.test.ts",
+          "name": "extract --dry-run reports claims by verdict, anchored and checked, and writes nothing"
+        },
+        {
+          "path": "test/extract.test.ts",
+          "name": "a span is anchored verbatim, with its line and bytes, and in a table its row and cell"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "EXTRACT-03": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:d490070dd431f15d0034864491fe27138e1b334df0602496bff21d77d50d5a3e",
+      "sources": [
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            426,
+            426
+          ],
+          "quote": "experimental: writes are not built, so nothing was written"
+        },
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            466,
+            467
+          ],
+          "quote": "filesWritten: [],"
+        },
+        {
+          "path": "src/cli/extract.ts",
+          "lines": [
+            138,
+            158
+          ],
+          "quote": "Would write, if writing were built"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/extract.test.ts",
+          "name": "without --dry-run it does the same and says that writes are not built"
+        },
+        {
+          "path": "test/extract.test.ts",
+          "name": "extract --dry-run reports claims by verdict, anchored and checked, and writes nothing"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "EXTRACT-04": {
+      "origin": "document",
+      "commit": "unknown",
+      "time": "2026-12-29T06:46:10.193Z",
+      "model": null,
+      "digest": "sha256:7034d45586b023afeea902a336fc1dcfa3bc891c6ec4f9c7d25dca427919c2a6",
+      "sources": [
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            350,
+            363
+          ],
+          "quote": "const basis = globs.length > 0 ? \"paths\" : \"survey\";"
+        },
+        {
+          "path": "src/pipeline/extract.ts",
+          "lines": [
+            390,
+            404
+          ],
+          "quote": "what would be sent was not approved"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/extract.test.ts",
+          "name": "a document with paths gets the files they cover, and what does not fit is named"
+        },
+        {
+          "path": "test/extract.test.ts",
+          "name": "nothing is sent without approval, or with --offline, and the document must exist"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:46:10.193Z",
+        "client": "claude-code 2.1.358",
+        "note": "Built features documented at the owner's request"
+      }
+    },
+    "NEW-01": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:29.656Z",
+      "model": null,
+      "digest": "sha256:9ade3a7702f36423046a235de6215a9fc4a0060794f204c56090e561b60b2ada",
+      "sources": [
+        {
+          "path": "src/project/init.ts",
+          "lines": [
+            60,
+            95
+          ],
+          "quote": "const files = [...(configFile ? [CONFIG_PATH] : []), ...(ignoreNext ? [\".gitignore\"] : [])];"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/project.test.ts",
+          "name": "NEW-01: init in a Git repository writes project.toml and ignores local files"
+        },
+        {
+          "path": "test/project.test.ts",
+          "name": "NEW-01: init in an empty directory and in a folder without Git, and it can run again"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:29.656Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-02": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:29.789Z",
+      "model": null,
+      "digest": "sha256:559ad93984fae107f67fef6a9e6ffbb5096b5cd13a4f9e1c7ac941b5196639eb",
+      "sources": [
+        {
+          "path": "src/pipeline/survey.ts",
+          "lines": [
+            80,
+            95
+          ],
+          "quote": "for (const path of await trackedPaths(repository, wanted)) listed.add(path);"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            370,
+            400
+          ],
+          "quote": "if (!agreed) return end(\"declined\", \"what would be sent was not approved\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "without --yes the plan is shown and the command waits: nothing is sent or written before the answer"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "the survey lists tracked files after exclusions, and the plan groups them without overlap"
+        },
+        {
+          "path": "test/server/projects.test.ts",
+          "name": "NEW-02: the plan for the fixture repository is one proposed document of two files, with no file opened"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:29.789Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-03": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:29.916Z",
+      "model": null,
+      "digest": "sha256:3b40a55275d5ef85ba0d586ff86ff18c08c451246b94f977adb53e89dcf0abe7",
+      "sources": [
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            48,
+            60
+          ],
+          "quote": "- Do not narrate the implementation. Do not name private functions, variables or data structures."
+        },
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            138,
+            150
+          ],
+          "quote": "\"- example: draw it from a test when one covers the rule, with its concrete values.\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "PRV-03: material is data between tags it cannot close, with line numbers"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:49.591Z",
+        "client": "claude-code 2.1.358",
+        "note": "The tests cover the rule's example (lines, quote, named test, no Rationale) and the default of 12 rules; none asserts the instruction against implementation narration."
+      }
+    },
+    "NEW-04": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:30.044Z",
+      "model": null,
+      "digest": "sha256:3be45ce63ff9c3be6d8e3da0cfc76ad4ee632de37e2118a5d1f645efaff4a424",
+      "sources": [
+        {
+          "path": "src/model/verify.ts",
+          "lines": [
+            130,
+            160
+          ],
+          "quote": "if (failed(checked)) {"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            462,
+            485
+          ],
+          "quote": "operation: { op: \"add\", prefix: rule.prefix, label: \"observed\", text: rule.text, example: rule.example },"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/model.test.ts",
+          "name": "NEW-04: the fixture's rules verify and the fabricated one is dropped"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "NEW-04: a wrong path, range or quote drops the rule, a wrong test only the test"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 3: a second run changes no bytes, and a fabricated rule is dropped and reported"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:30.044Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-05": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:30.166Z",
+      "model": null,
+      "digest": "sha256:d110590b196908c5b07a829badd23c1f77668e7e15bc1f061a7ce0e4f2a924dc",
+      "sources": [
+        {
+          "path": "src/pipeline/match.ts",
+          "lines": [
+            85,
+            118
+          ],
+          "quote": "const same = rules.find((r) => normalizeRuleText(r.text) === plain);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 3: a second run changes no bytes, and a fabricated rule is dropped and reported"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 4: confirm gives the expected file, a rerun leaves it confirmed and context prints three labelled rules"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "a rule a person reworded and left observed survives a rerun, and is not added a second time"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:30.166Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-06": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:30.300Z",
+      "model": null,
+      "digest": "sha256:c95b1aaab9f1a69cbc90292b203597f6ad5a1da108cbaceae4752c2e51c58e77",
+      "sources": [
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            160,
+            180
+          ],
+          "quote": "slice(0, MAX_WORTH_CONFIRMING);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-06: after the fixture run LASER-01 leads the short list with the model's reason"
+        },
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-06: the list holds at most ten, hinted before untested, and leaves out rules with no reason"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:30.300Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-07": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:23:30.426Z",
+      "model": null,
+      "digest": "sha256:48412e0126de7d8661c49ee1c5bd2f67b5ef79dcb2626fa6e0ec5f6d4c731665",
+      "sources": [
+        {
+          "path": "src/cli/new.ts",
+          "lines": [
+            50,
+            57
+          ],
+          "quote": "const write = await applyAsRun(project, { documents: [{ path, create }] },"
+        },
+        {
+          "path": "src/cli/check.ts",
+          "lines": [
+            108,
+            122
+          ],
+          "quote": "{ op: \"allocate-ids\" as const }"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/fix.test.ts",
+          "name": "NEW-07: check --fix numbers a [SHIELD] rule and example someone just typed"
+        },
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-07: new scaffolds a valid document once and refuses a taken ID or path"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:30.426Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-08": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:30.554Z",
+      "model": null,
+      "digest": "sha256:76f57278df29e2a5de6ce46f708b29a09c200adb166a64b1636ea9fdade87520",
+      "sources": [
+        {
+          "path": "src/review/actions.ts",
+          "lines": [
+            98,
+            125
+          ],
+          "quote": "operation: { op: \"set-marker\", id: rule.id!, label: \"confirmed\", expectLabel: \"observed\" },"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-08: confirm gives expected-confirmed.md byte for byte on a file that is not committed"
+        },
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-08: confirming a whole document removes three markers in one write"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:30.554Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-09": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:30.676Z",
+      "model": null,
+      "digest": "sha256:387b674c6f285fb7187806ffc06c2cb73837b53dd470472328a662a0d2edd42b",
+      "sources": [
+        {
+          "path": "src/context/index.ts",
+          "lines": [
+            110,
+            145
+          ],
+          "quote": "if (!paths.some((p) => covers(document, p)) && !matches()) continue;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-09, REV-05: context gives the rules for a path, intent and behavior apart, and claims nothing about tests"
+        },
+        {
+          "path": "test/review.test.ts",
+          "name": "context reads directories, new files, paths from a subfolder, spec files and words"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:30.676Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-10": {
+      "origin": "hand",
+      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "time": "2026-12-29T06:23:30.803Z",
+      "model": null,
+      "digest": "sha256:5ccc60f445bc1b0cf5c59ff977528749f588c583d63043139fb56d919524ea1e",
+      "sources": [
+        {
+          "path": "src/review/actions.ts",
+          "lines": [
+            180,
+            215
+          ],
+          "quote": "const operation = { op: \"remove\" as const, id: rule.id!, expectLabel: \"observed\" as const };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-10, DOC-11: reject removes two lines and records the rule, whose ID is never used again"
+        },
+        {
+          "path": "test/review.test.ts",
+          "name": "NEW-10: reject refuses confirmed and disputed rules, documents and unknown rules, and a run cannot reject"
+        }
+      ],
+      "implemented": {
+        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:23:30.803Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

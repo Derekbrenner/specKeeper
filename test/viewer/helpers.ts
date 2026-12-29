@@ -8,6 +8,12 @@ import { buildViewModel } from "../../src/viewer/model.ts";
 import type { DocumentView, RuleView, ViewModel } from "../../src/viewer/model.ts";
 
 export const PROJECT_ROOT = join(import.meta.dirname, "..", "..");
+/**
+ * A copy of this project's own spec as it was on 2026-12-29, with the deferred
+ * jobs document under specs/later/. Tests about a real, sizeable spec read
+ * this and not the live `specs/`, which is edited while the tool is built.
+ */
+export const OWN_SPEC = join(PROJECT_ROOT, "test", "data", "own-spec");
 
 const temps: string[] = [];
 after(() => {

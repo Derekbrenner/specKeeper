@@ -42,7 +42,7 @@ export function statusInfo(inUse: Iterable<string> = []): StatusInfo[] {
 export function implementationOf(r: Requirement): Implementation {
   return {
     status: r.status,
-    phrase: statusPhrase(r.status),
+    phrase: statusPhrase(r.status, r.marked),
     tags: Object.fromEntries(Object.entries(r.tags).map(([k, v]) => [k, [...v]])),
     origin: r.origin,
     entered: r.entered,

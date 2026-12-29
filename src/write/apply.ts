@@ -8,6 +8,7 @@ import { readIfExists, replaceFile, sameBytes } from "./atomic.ts";
 import type { WriteObserver } from "./atomic.ts";
 import { unifiedDiff } from "./diff.ts";
 import { acquireLock } from "./lock.ts";
+import { noteOwnWrites, ownWrites, sameAsOwn } from "./own.ts";
 import type { ProjectLock } from "./lock.ts";
 import { PathRejectedError, checkWritePath } from "./paths.ts";
 import { blockedMessage, planDocument } from "./plan.ts";
@@ -39,6 +40,16 @@ export interface WriteOptions {
   readonly yes?: boolean;
   /** Write to spec files with uncommitted changes too. */
   readonly allowDirty?: boolean;
+  /**
+   * Without `allowDirty`: also write to a spec file with uncommitted changes
+   * when it still holds, byte for byte, what SpecKeeper itself last wrote to
+   * it (see `own.ts`). A file a person has edited since is still left alone.
+   * For a caller that makes many writes in a row to files nobody commits in
+   * between, such as an agent documenting a project.
+   */
+  readonly ownWritesAreClean?: boolean;
+  /** Keep the record `ownWritesAreClean` reads, in `.speckeeper/local/`. A run does; a bare write leaves nothing but its files. */
+  readonly recordOwnWrites?: boolean;
   /** Asked once, with the whole diff, when there is no Git and no `yes`. Without it such a write is declined. */
   readonly confirm?: (diff: string) => Promise<boolean>;
   /** A lock taken with `acquireLock` before longer work. Without it one is held for this call. */
@@ -132,9 +143,12 @@ async function run(project: SpecLocation, request: WriteRequest, options: WriteO
   // Leave files alone that Git could not restore (APP-04).
   if (repository && !options.allowDirty) {
     const states = await fileStates(repository, plans.filter((p) => p.markdownChanged).map((p) => p.path));
+    const own = options.ownWritesAreClean ? ownWrites(project) : null;
     plans = plans.filter((p) => {
       const state = states.get(p.path);
       if (state === undefined || state === "clean" || (p.base === null && state === "untracked")) return true;
+      // Nobody has touched it since this tool wrote it: what Git cannot restore, the run records can account for.
+      if (own !== null && p.base !== null && sameAsOwn(own, p.path, p.base)) return true;
       const what = p.base === null ? "is deleted but the deletion is not committed" : state === "untracked" ? "is not committed to Git" : "has uncommitted changes";
       skip(p.path, "uncommitted-changes", `the file ${what}; commit it or pass --allow-dirty`);
       return false;
@@ -204,6 +218,7 @@ async function run(project: SpecLocation, request: WriteRequest, options: WriteO
     else written.push(d.path);
     return result === "written";
   });
+  if (options.recordOwnWrites) noteOwnWrites(project, done.filter((p) => p.markdownChanged).map((p) => ({ path: p.path, bytes: p.next, base: p.base })));
   return summary("written", done, dropped, written);
 
   /** Writes one document and its evidence and returns the plan carried out; null when it was skipped. */
@@ -251,7 +266,7 @@ async function run(project: SpecLocation, request: WriteRequest, options: WriteO
 /** Errors the planned documents would have, seen together with the rest of the project, that they do not have now. */
 function newErrors(set: SpecSet, plans: readonly FilePlan[]): Map<string, Diagnostic[]> {
   const planned = new Map(plans.map((p) => [p.path, p]));
-  const documents = [...set.documents.filter((d) => !planned.has(d.path)), ...plans.map((p) => p.document)];
+  const documents = [...set.documents.filter((d) => !planned.has(d.path)), ...plans.filter((p) => p.next !== null).map((p) => p.document)];
   const key = (d: Diagnostic): string => `${d.path}|${d.code}|${d.message.replace(/\bline \d+/g, "line N")}`;
   const known = new Set(set.diagnostics.map(key));
   const fresh = new Map<string, Diagnostic[]>();
@@ -271,7 +286,8 @@ async function orphanEvidence(project: SpecLocation, set: SpecSet): Promise<Evid
     const path = evidencePath(documentId);
     const base = readIfExists(checkWritePath(project, path, "state"));
     if (base === null) continue;
-    const rest = { ...parsed.file, rules: {} };
+    // The document may be written again: the IDs its rules had stay spent (DOC-03).
+    const rest = { ...parsed.file, rules: {}, spent: [...new Set([...(parsed.file.spent ?? []), ...Object.keys(parsed.file.rules)])] };
     drops.push({
       path,
       base,

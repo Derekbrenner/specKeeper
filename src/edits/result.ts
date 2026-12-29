@@ -45,6 +45,12 @@ export type EditEffect =
       readonly allocated: readonly { readonly from: string; readonly to: string }[];
       readonly changed: boolean;
     }
+  /** Taken out to be added to another document. */
+  | { readonly op: "cut"; readonly id: string; readonly changed: true }
+  /** A prose section written, added or taken out. */
+  | { readonly op: "section"; readonly heading: string; readonly changed: boolean }
+  /** Title, paths or links in the front matter. */
+  | { readonly op: "meta"; readonly changed: boolean }
   /** `id` is null for the document's own tags. */
   | { readonly op: "tag"; readonly id: string | null; readonly changed: boolean };
 

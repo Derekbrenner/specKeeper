@@ -325,3 +325,40 @@ export function moveTags(draft: Draft, from: string, to: string | null): void {
   draft.bytes = bytes;
   draft.doc = doc;
 }
+
+// ---------------------------------------------------------------------------
+// Title, paths and links
+// ---------------------------------------------------------------------------
+
+export interface MetaChange {
+  readonly title?: string | undefined;
+  readonly paths?: readonly string[] | undefined;
+  readonly links?: readonly { readonly rel: string; readonly target: string }[] | undefined;
+}
+
+/**
+ * Sets the title, the `paths` list or the `links` list, each as a whole, with
+ * the same splices tags are written with. An empty list takes its field out.
+ * Returns whether anything changed. Tags and every other field stay.
+ */
+export function changeMeta(draft: Draft, change: MetaChange): boolean {
+  const meta = draft.doc.meta;
+  if (meta === null) throw new EditError("not-writable", "the front matter cannot be read");
+  let changed = false;
+  if (change.title !== undefined && change.title !== meta.title) {
+    put(draft, ["title"], JSON.stringify(change.title));
+    changed = true;
+  }
+  const list = (key: "paths" | "links", now: string, wanted: readonly string[]): void => {
+    if (now === JSON.stringify(wanted)) return;
+    if (wanted.length === 0) drop(draft, [key]);
+    else put(draft, [key], `[${wanted.join(", ")}]`);
+    changed = true;
+  };
+  if (change.paths !== undefined) list("paths", JSON.stringify((meta.paths ?? []).map((p) => JSON.stringify(p))), change.paths.map((p) => JSON.stringify(p)));
+  if (change.links !== undefined) {
+    const flow = (l: { readonly rel: string; readonly target: string }): string => `{rel: ${l.rel}, target: ${l.target}}`;
+    list("links", JSON.stringify((meta.links ?? []).map(flow)), change.links.map(flow));
+  }
+  return changed;
+}

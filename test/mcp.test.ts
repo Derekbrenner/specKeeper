@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { existsSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterEach, test } from "node:test";
@@ -117,13 +117,13 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
 
   // The handshake of a client from before 2026-07-28, and what the server says about itself.
   const init = JSON.parse(client.lines[0]!).result;
-  assert.deepEqual([init.capabilities, init.serverInfo.name, typeof init.serverInfo.version], [{ tools: {} }, SERVER_NAME, "string"]);
+  assert.deepEqual([init.capabilities, init.serverInfo.name, typeof init.serverInfo.version], [{ tools: {}, prompts: {} }, SERVER_NAME, "string"]);
   assert.match(init.instructions, /add_requirement only for a requirement the user asked for/);
   assert.deepEqual((await client.request("ping")).result, {});
 
   // The tools: named, described, with strict JSON Schema input, and what they never do said in words.
   const listed = (await client.request("tools/list")).result.tools as Obj[];
-  assert.deepEqual(listed.map((t) => t.name), ["list_requirements", "summarize_requirements", "get_requirement", "get_context", "add_requirement", "tag_requirements", "mark_implemented", "list_projects"]);
+  assert.deepEqual(listed.map((t) => t.name), ["document_project", "list_requirements", "summarize_requirements", "get_requirement", "get_context", "add_requirement", "tag_requirements", "mark_implemented", "list_documents", "get_document", "write_document", "add_requirements", "move_requirements", "remove_document", "list_decisions", "record_decisions", "adopt_edits", "check_spec", "list_projects"]);
   for (const tool of listed) {
     assert.deepEqual([tool.inputSchema.type, tool.inputSchema.additionalProperties], ["object", false], tool.name);
     assert.ok(tool.description.length > 100 && typeof tool.title === "string");
@@ -136,7 +136,8 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
   assert.match(byName.add_requirement.description, /Do not use it to .* confirm an observed rule or to settle a dispute/);
   assert.match(byName.mark_implemented.description, /never that it passes: no test is run/);
   assert.match(byName.list_requirements.description, /SpecKeeper never runs them/);
-  assert.ok(!listed.some((t) => /delete|remove|resolve|confirm_|reject/.test(t.name)), "nothing deletes, resolves or confirms");
+  assert.ok(!listed.some((t) => /delete|resolve|confirm_|reject/.test(t.name)), "nothing deletes a rule, resolves or confirms");
+  assert.match(byName.remove_document.description, /Refused while the document has a rule in force/);
 
   // One call with no arguments: what is left to build. Here, nothing yet.
   const before = tree(dir);
@@ -164,11 +165,12 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
   assert.deepEqual([added.isError, added.data.address, added.data.label, added.data.status, added.data.origin, added.data.document_created], [false, OVERHEAT, "confirmed", "unimplemented", "agent", false]);
   assert.ok(readText(dir, SPEC).includes("- [OVERHEAT-01] A laser overheats after five shots in a row.\n"));
   const todo = await client.call("list_requirements");
-  assert.deepEqual(todo.data.requirements, [{ address: OVERHEAT, label: "confirmed", status: "unimplemented", origin: "agent", text: ADD.text, examples: ADD.examples }]);
+  assert.deepEqual(todo.data.requirements, [{ address: OVERHEAT, label: "confirmed", status: "unimplemented", origin: "agent", text: ADD.text, examples: ADD.examples, change: "new" }]);
   assert.deepEqual((await client.call("list_requirements", { status: ["any"], origin: ["agent"] })).data.requirements.map((r: Obj) => r.address), [OVERHEAT]);
   const one = (await client.call("get_requirement", { address: OVERHEAT })).data.requirement;
   assert.deepEqual([one.entered.via, one.entered.tool, one.entered.client, one.entered.note, one.codeState], ["agent", "mcp.add_requirement", "test-agent 1.2.3", "the user asked for overheating", null]);
-  // The spec file now has uncommitted changes: a second addition is refused until told that is fine.
+  // Once a person has typed in the uncommitted spec file, a second addition is refused until told that is fine.
+  appendFileSync(join(dir, SPEC), "\n");
   const second = { document: "combat.weapons", prefix: "OVERHEAT", text: "Heat falls by one each tick without a shot.", examples: ["Given 3 heat and no shot on tick 4, heat is 2."] };
   const dirty = await client.call("add_requirement", second);
   assert.deepEqual([dirty.isError, dirty.data.error.kind], [true, "uncommitted-changes"]);
@@ -229,7 +231,7 @@ test("the 2026-07-28 protocol: no handshake, the version and capabilities in eac
   const meta = (extra: Obj = {}): Obj => ({ _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/clientInfo": { name: "modern-agent", version: "9" }, ...extra } });
 
   const discover = (await client.request("server/discover", meta())).result;
-  assert.deepEqual([discover.resultType, discover.supportedVersions, discover.capabilities, discover._meta["io.modelcontextprotocol/serverInfo"].name], ["complete", [...SUPPORTED_VERSIONS], { tools: {} }, SERVER_NAME]);
+  assert.deepEqual([discover.resultType, discover.supportedVersions, discover.capabilities, discover._meta["io.modelcontextprotocol/serverInfo"].name], ["complete", [...SUPPORTED_VERSIONS], { tools: {}, prompts: {} }, SERVER_NAME]);
   assert.equal(discover.supportedVersions[0], "2026-07-28");
 
   const list = (await client.request("tools/list", meta())).result;

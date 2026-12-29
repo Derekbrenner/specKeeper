@@ -80,6 +80,43 @@ export type MarkImplementedInput = z.input<typeof MarkImplementedSchema>;
 export const ClearImplementationSchema = z.strictObject({ address: AddressSchema, note: NoteSchema.optional() });
 export type ClearImplementationInput = z.input<typeof ClearImplementationSchema>;
 
+/** Reword a rule in force at a person's request (PLAN-01). */
+export const RewordRequirementSchema = z.strictObject({
+  address: AddressSchema,
+  /** The new wording. */
+  text: RequirementTextSchema,
+  /** Examples of the new wording. The old rule keeps its own in History. */
+  examples: z.array(RequirementTextSchema).max(MAX_EXAMPLES, { error: `give at most ${MAX_EXAMPLES} examples` }).optional(),
+  /** Why, for whoever reads the work list. */
+  note: NoteSchema.optional(),
+});
+export type RewordRequirementInput = z.input<typeof RewordRequirementSchema>;
+
+/** Remove a rule in force at a person's request (PLAN-03), or dismiss one that is listed as code to remove. */
+export const RemoveRequirementSchema = z.strictObject({ address: AddressSchema, note: NoteSchema.optional() });
+export type RemoveRequirementInput = z.input<typeof RemoveRequirementSchema>;
+
+/**
+ * Mark rules implemented without citing code, or take such marks back
+ * (MARK-01). Rules are named by address, by document, or as all of them;
+ * a filter narrows whichever was named.
+ */
+export const MarkUncitedSchema = z
+  .strictObject({
+    /** True to mark implemented, false to mark not implemented again. */
+    implemented: z.boolean(),
+    /** Rules by address, and whole documents by ID. */
+    targets: z
+      .array(bounded(2 * MAX_ID_CHARS + 1, "").regex(/^[a-z][a-z0-9_.-]*(?:#[A-Z][A-Z0-9_-]*)?$/, { error: "must be a rule's address such as combat.weapons#LASER-01, or a document ID such as combat.weapons" }))
+      .max(MAX_TAG_TARGETS)
+      .optional(),
+    /** Every rule in the project that passes the filter. Needed when no target is named, so that nothing is marked by an empty call. */
+    all: z.boolean().optional(),
+    note: NoteSchema.optional(),
+  })
+  .refine((v) => (v.targets?.length ?? 0) > 0 || v.all === true, { error: "name rules or documents, or say all", path: ["targets"] });
+export type MarkUncitedInput = z.input<typeof MarkUncitedSchema>;
+
 const keys = z.array(TagKeySchema).max(50).optional();
 export const TagRulesSchema = z
   .strictObject({

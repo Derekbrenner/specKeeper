@@ -122,6 +122,7 @@ export async function tagRules(project: Project, input: TagRulesInput, options: 
       args: [...targets.map((t) => t.target), ...tagArgs(set), ...(remove ?? []).flatMap((k) => ["--remove", k]), ...(inherit ?? []).flatMap((k) => ["--inherit", k])],
       actor: "person",
       allowDirty: options.allowDirty ?? true,
+      ...(options.ownWritesAreClean ? { ownWritesAreClean: true } : {}),
       review: (written, run) => {
         for (const s of written.rules.skipped) run.error(s.message, formatAddress(s.documentId, s.ruleId));
       },

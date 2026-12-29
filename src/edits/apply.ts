@@ -1,21 +1,24 @@
-import { allocateLocalId, examplesFor, isBarePrefix, isLocalId, usedLocalIds } from "../documents/index.ts";
+import { allocateLocalId, examplesFor, isBarePrefix, isLocalId, staleTagIds, usedLocalIds } from "../documents/index.ts";
 import type { Diagnostic, SpecDocument, SpecItem } from "../documents/index.ts";
-import { Draft, EditError, appendItem, ownStyle } from "./draft.ts";
+import { Draft, EditError, appendItem, ownStyle, sectionBody, writeSection } from "./draft.ts";
 import { EditOperationSchema, describeIssues, examplesOf } from "./operations.ts";
 import type {
   ActiveLabel,
   AddOperation,
   AllocateIdsOperation,
+  CutOperation,
   EditOperation,
   RemoveOperation,
   RetireOperation,
   RewriteOperation,
   SetMarkerOperation,
+  SetMetaOperation,
+  SetSectionOperation,
   SupersedeOperation,
   TagOperation,
 } from "./operations.ts";
 import type { EditEffect, EditFailure, EditResult } from "./result.ts";
-import { changeTags, moveTags, tagSnapshot } from "./tags.ts";
+import { changeMeta, changeTags, moveTags, tagSnapshot } from "./tags.ts";
 import type { TagChange, TagSnapshot } from "./tags.ts";
 
 export interface EditOptions {
@@ -175,8 +178,16 @@ function run(draft: Draft, op: EditOperation, expected: Snapshot): EditEffect {
       return supersede(draft, op, expected);
     case "allocate-ids":
       return allocateIds(draft, op, expected);
+    case "drop-stale-tags":
+      return dropStaleTags(draft, expected);
     case "tag":
       return tag(draft, op, expected);
+    case "cut":
+      return cut(draft, op, expected);
+    case "set-section":
+      return setSection(draft, op);
+    case "set-meta":
+      return setMeta(draft, op, expected);
   }
 }
 
@@ -345,8 +356,17 @@ function retire(draft: Draft, op: RetireOperation, expected: Snapshot): EditEffe
  * remember the ID as spent.
  */
 function remove(draft: Draft, op: RemoveOperation, expected: Snapshot): EditEffect {
-  const { id } = op;
-  const rule = activeRule(draft, id, op.expectLabel, ["observed"]);
+  takeOut(draft, op.id, activeRule(draft, op.id, op.expectLabel, ["observed"]), expected);
+  return { op: "remove", id: op.id, changed: true };
+}
+
+/** `remove` for a rule that goes on in another document: a decided rule can be moved too. A disputed one stays until it is settled. */
+function cut(draft: Draft, op: CutOperation, expected: Snapshot): EditEffect {
+  takeOut(draft, op.id, activeRule(draft, op.id, op.expectLabel, ["confirmed", "observed"]), expected);
+  return { op: "cut", id: op.id, changed: true };
+}
+
+function takeOut(draft: Draft, id: string, rule: SpecItem, expected: Snapshot): void {
   draft.splice(rule.span.start, rule.span.end - rule.span.start, "");
   for (let example; (example = draft.doc.examples.find((e) => e.id === id)); ) {
     draft.splice(example.span.start, example.span.end - example.span.start, "");
@@ -354,7 +374,55 @@ function remove(draft: Draft, op: RemoveOperation, expected: Snapshot): EditEffe
   expected.requirements = expected.requirements.filter((e) => e.id !== id);
   expected.examples = expected.examples.filter((e) => e.id !== id);
   follow(draft, expected, id, null);
-  return { op: "remove", id, changed: true };
+}
+
+/**
+ * Writes a prose section and checks that this is all that happened: the
+ * bytes before the section and from the next section on are the same, the
+ * document has the same sections otherwise, and the section reads back as the
+ * body given. The rules, examples and front matter are checked by `verify`.
+ */
+function setSection(draft: Draft, op: SetSectionOperation): EditEffect {
+  const before = draft.doc;
+  const bytes = draft.bytes;
+  const existing = before.sections.find((s) => s.name === op.heading);
+  const history = before.sections.find((s) => s.role === "history");
+  const from = existing?.span.start ?? history?.span.start ?? bytes.length;
+  const to = existing?.span.end ?? from;
+  const changed = writeSection(draft, op.heading, op.body);
+  if (!changed) return { op: "section", heading: op.heading, changed: false };
+  const after = draft.doc;
+  const tail = bytes.length - to;
+  const same = (a: Uint8Array, b: Uint8Array): boolean => Buffer.compare(a, b) === 0;
+  if (!same(bytes.subarray(0, from), draft.bytes.subarray(0, from)) || !same(bytes.subarray(to), draft.bytes.subarray(draft.bytes.length - tail))) {
+    throw new EditError("unexpected-result", "writing the section would change text outside it; nothing was changed");
+  }
+  const names = before.sections.map((s) => s.name);
+  const wanted = op.body === null ? names.filter((n) => n !== op.heading) : existing ? names : history ? [...names.slice(0, before.sections.indexOf(history)), op.heading, ...names.slice(before.sections.indexOf(history))] : [...names, op.heading];
+  if (JSON.stringify(after.sections.map((s) => s.name)) !== JSON.stringify(wanted)) {
+    throw new EditError("invalid-operation", `the body of "${op.heading}" must not hold a level 1 or 2 heading (# or ##), which would start another section; use ### inside a section, and write other sections with calls of their own`);
+  }
+  if (op.body !== null) {
+    const written = after.sections.find((s) => s.name === op.heading)!;
+    const text = Buffer.from(draft.bytes.subarray(written.headingSpan.end, written.span.end)).toString("utf8");
+    if (sectionBody(text, after.lineEnding) !== sectionBody(op.body, after.lineEnding)) {
+      throw new EditError("unexpected-result", `the section "${op.heading}" does not read back as the text given; nothing was changed`);
+    }
+  }
+  return { op: "section", heading: op.heading, changed: true };
+}
+
+function setMeta(draft: Draft, op: SetMetaOperation, expected: Snapshot): EditEffect {
+  const changed = changeMeta(draft, op);
+  expected.frontMatter = tagSnapshot(draft.doc);
+  const meta = draft.doc.meta;
+  const reads =
+    meta !== null &&
+    (op.title === undefined || meta.title === op.title) &&
+    (op.paths === undefined || JSON.stringify(meta.paths ?? []) === JSON.stringify(op.paths)) &&
+    (op.links === undefined || JSON.stringify((meta.links ?? []).map((l) => [l.rel, l.target])) === JSON.stringify(op.links.map((l) => [l.rel, l.target])));
+  if (!reads) throw new EditError("unexpected-result", "the front matter does not read back as the title, paths and links given; nothing was changed");
+  return { op: "meta", changed };
 }
 
 function supersede(draft: Draft, op: SupersedeOperation, expected: Snapshot): EditEffect {
@@ -384,6 +452,21 @@ function tag(draft: Draft, op: TagOperation, expected: Snapshot): EditEffect {
   const id = op.id ?? null;
   if (id !== null) activeRule(draft, id, undefined);
   return { op: "tag", id, changed: retag(draft, expected, id, op) };
+}
+
+/**
+ * Takes out the entries of `rule_tags` that `check` reports as naming no rule.
+ * It changes the front matter only, so it is reported as a change to the
+ * document's tags. An entry that cannot be taken out safely stays, with its note.
+ */
+function dropStaleTags(draft: Draft, expected: Snapshot): EditEffect {
+  let changed = false;
+  for (const id of staleTagIds(draft.doc)) {
+    const before = draft.bytes;
+    follow(draft, expected, id, null);
+    changed ||= draft.bytes !== before;
+  }
+  return { op: "tag", id: null, changed };
 }
 
 function allocateIds(draft: Draft, op: AllocateIdsOperation, expected: Snapshot): EditEffect {

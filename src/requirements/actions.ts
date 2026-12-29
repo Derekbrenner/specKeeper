@@ -26,7 +26,7 @@ import type { EvidenceDraft, EvidenceUpdate, WriteSummary } from "../write/index
 import { dimensionNote, valueProblem } from "./tags.ts";
 import { AddRequirementSchema, ClearImplementationSchema, MarkImplementedSchema, describeInput } from "./schema.ts";
 import type { AddRequirementInput, ClearImplementationInput, MarkImplementedInput } from "./schema.ts";
-import { locateQuote, testNamed } from "./status.ts";
+import { evidenceInForce, locateQuote, testNamed } from "./status.ts";
 import type { RequirementStatus } from "./status.ts";
 
 /** Who is acting, for the audit trail: a person at the command line, or an agent through a named tool. */
@@ -47,6 +47,13 @@ export interface RequirementActionOptions extends ActionOptions {
    * touches no other. The MCP server passes false unless the caller asks.
    */
   readonly allowDirty?: boolean | undefined;
+  /**
+   * Without `allowDirty`: an uncommitted spec file still counts as clean when
+   * it holds exactly what SpecKeeper last wrote to it (`WriteOptions.ownWritesAreClean`).
+   * The MCP server passes true: an agent's writes in a row then need no flag,
+   * and a file a person edited and did not commit is still left alone.
+   */
+  readonly ownWritesAreClean?: boolean | undefined;
 }
 
 const MAX_CITED_BYTES = 4 * 1024 * 1024;
@@ -72,7 +79,7 @@ export function defaultPrefix(documentId: string): string {
   return prefix === "" || !isBarePrefix(prefix) ? "REQ" : prefix;
 }
 
-function locate(set: SpecSet, given: string): { document: SpecDocument; rule: SpecItem } | { problem: string } {
+export function locate(set: SpecSet, given: string): { document: SpecDocument; rule: SpecItem } | { problem: string } {
   const address = parseAddress(given);
   if (!address || address.localId === null) return { problem: `"${given}" is not a rule's address; write it as combat.weapons#LASER-01` };
   const found = resolveAddress(set, address);
@@ -85,7 +92,7 @@ function locate(set: SpecSet, given: string): { document: SpecDocument; rule: Sp
   return { document: found.document, rule: found.rule };
 }
 
-function failure(summary: WriteSummary, paths: readonly string[], address: string | null): string | null {
+export function failure(summary: WriteSummary, paths: readonly string[], address: string | null): string | null {
   const file = summary.filesSkipped.find((f) => paths.includes(f.path));
   if (file) return `${file.path}: ${file.message}`;
   const rule = address === null ? undefined : summary.rules.skipped.find((s) => formatAddress(s.documentId, s.ruleId) === address);
@@ -182,6 +189,7 @@ export async function addRequirement(project: Project, input: AddRequirementInpu
       args,
       actor: "person",
       allowDirty: options.allowDirty ?? true,
+      ...(options.ownWritesAreClean ? { ownWritesAreClean: true } : {}),
     },
   );
   const address = summary.rules.added[0] ?? null;
@@ -361,12 +369,14 @@ export async function markImplemented(project: Project, input: MarkImplementedIn
   const found = locate(set, parsed.data.address);
   if ("problem" in found) return report(await nothing(), { message: found.problem });
   const { document, rule } = found;
-  const refusal = notMarkable(rule, parsed.data.address);
-  if (refusal) return report(await nothing(), { message: refusal });
-
   const file = evidence.get(document.id!);
   if (file && !file.ok) return report(await nothing(), { message: `the evidence of ${document.id} cannot be read: ${file.message}; run \`speckeeper check\`` });
-  const entry = file?.ok ? (file.file.rules[rule.id!] ?? null) : null;
+  // Citations recorded for other wording of a confirmed rule are not this rule's (PLAN-02).
+  const entry = evidenceInForce(rule, file?.ok ? (file.file.rules[rule.id!] ?? null) : null);
+  // An observed rule someone typed, with no citation yet, is cited the same way: there is no run whose citations these would replace.
+  const typed = rule.label === "observed" && (entry === null || (entry.origin === "hand" && entry.sources.length === 0) || entry.implemented !== undefined);
+  const refusal = typed ? null : notMarkable(rule, parsed.data.address);
+  if (refusal) return report(await nothing(), { message: refusal });
   const code = parsed.data.code ?? entry?.sources ?? [];
   if (code.length === 0) return report(await nothing(), { message: "no code is cited for this rule yet; cite it with a path, a line range and a quote before naming a test" });
   const tests = parsed.data.tests ?? entry?.tests ?? [];

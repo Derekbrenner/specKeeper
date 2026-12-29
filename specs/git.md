@@ -4,6 +4,13 @@ id: keeper.git
 kind: behavior
 status: draft
 title: Keeping specs current from commits
+paths:
+  - src/git/**
+  - src/pipeline/sync.ts
+  - src/pipeline/outcomes.ts
+  - src/pipeline/hunks.ts
+  - src/review/resolve.ts
+  - src/review/sync-state.ts
 links:
   - {rel: depends_on, target: keeper.document}
   - {rel: depends_on, target: keeper.privacy}

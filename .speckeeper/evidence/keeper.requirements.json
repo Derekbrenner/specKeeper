@@ -1,0 +1,995 @@
+{
+  "schema": 1,
+  "document": "keeper.requirements",
+  "rules": {
+    "MARK-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:52.525Z",
+      "model": null,
+      "digest": "sha256:bfdac42867dd9bd430917fb486e9d1565da0298c92eaefc259c4f9a1d5ec808d",
+      "sources": [
+        {
+          "path": "src/requirements/mark.ts",
+          "lines": [
+            48,
+            112
+          ],
+          "quote": "export async function markUncited("
+        },
+        {
+          "path": "src/requirements/mark.ts",
+          "lines": [
+            93,
+            99
+          ],
+          "quote": "const { implemented: _, digest: __, ...rest } = current;"
+        },
+        {
+          "path": "src/cli/implement.ts",
+          "lines": [
+            66,
+            85
+          ],
+          "quote": "const marked = await markUncited("
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            436,
+            457
+          ],
+          "quote": "const marked = await markUncited("
+        },
+        {
+          "path": "src/server/requirements.ts",
+          "lines": [
+            337,
+            345
+          ],
+          "quote": "const report = await markUncited(project, input, filter, { yes: acceptNoUndo === true });"
+        },
+        {
+          "path": "src/web/src/requirements/Requirements.tsx",
+          "lines": [
+            120,
+            135
+          ],
+          "quote": "function BulkMark("
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "MARK-01: one rule, a whole document and everything a filter keeps are marked implemented without a citation, and not implemented again the same way"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-04, MARK-01: over stdio list_requirements tells new, changed and to remove apart, and mark_implemented marks without a citation and back"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-04, MARK-01: the workspace's list carries change, the wording before and code to remove, and marks what its filter shows"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:24:52.525Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: flip rules to implemented for convenience, without spending effort on citations."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:13.036Z",
+        "client": "claude-code 2.1.358",
+        "note": "CLI `implement --mark | --unmark` with targets, filters or --all; MCP `mark_implemented` with `uncited`; workspace per rule and for the current filter. Unmark never clears a citation."
+      }
+    },
+    "MARK-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:52.525Z",
+      "model": null,
+      "digest": "sha256:ac0a329e8ff5f445b4ba72a90041b2645896d48d41d3d3001349f4522a4bd0af",
+      "sources": [
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            164,
+            170
+          ],
+          "quote": "return { status: \"implemented\", code, tests, notes, marked: true };"
+        },
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            36,
+            38
+          ],
+          "quote": "if (marked && status === \"implemented\") return \"implemented, no code cited\";"
+        },
+        {
+          "path": "src/cli/requirements.ts",
+          "lines": [
+            39,
+            42
+          ],
+          "quote": "No code cited: marked implemented by"
+        },
+        {
+          "path": "src/requirements/mark.ts",
+          "lines": [
+            82,
+            88
+          ],
+          "quote": "sources: [], implemented: mark };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "MARK-02: a rule marked without a citation reads implemented, no code cited, with who marked it and when, and is never stale"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:24:52.525Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: flip rules to implemented for convenience, without spending effort on citations."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:13.172Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "MARK-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:24:52.525Z",
+      "model": null,
+      "digest": "sha256:9885436129ec17ab31bf9d44ea088209bdd0cc4f5b70b384400a1cf6dc9730d0",
+      "sources": [
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            411,
+            421
+          ],
+          "quote": "implemented: same ? before : implemented,"
+        },
+        {
+          "path": "src/evidence/file.ts",
+          "lines": [
+            110,
+            114
+          ],
+          "quote": "if (entry.sources.length === 0 && entry.implemented === undefined) return entry;"
+        },
+        {
+          "path": "src/requirements/planning.ts",
+          "lines": [
+            110,
+            112
+          ],
+          "quote": "const built = old !== null && (old.sources.length > 0 || old.implemented !== undefined);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "MARK-03: citing code replaces the mark, and rewording a marked rule puts it back on the work list as changed"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:24:52.525Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: flip rules to implemented for convenience, without spending effort on citations."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:13.306Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "PLAN-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:15:41.918Z",
+      "model": null,
+      "digest": "sha256:10f51f84c8f74ad32802f5fc202ad1b9023ede5f1c52ba885312efe8f3b3601f",
+      "sources": [
+        {
+          "path": "src/requirements/planning.ts",
+          "lines": [
+            83,
+            134
+          ],
+          "quote": "{ operation: { op: \"supersede\", id, text, ...(examples.length > 0 ? { examples } : {}), expectLabel: \"confirmed\" }, evidence: update, expectText: rule.text },"
+        },
+        {
+          "path": "src/requirements/planning.ts",
+          "lines": [
+            108,
+            114
+          ],
+          "quote": "const replaces = old === null ? undefined : built ? { id: superseded!.id, text: superseded!.text, sources: old.sources, tests: old.tests, time } : old.replaces;"
+        },
+        {
+          "path": "src/evidence/file.ts",
+          "lines": [
+            110,
+            114
+          ],
+          "quote": "return { ...rest, sources: [], tests: [], replaces: { id: was.id, text: was.text, sources: entry.sources, tests: entry.tests, time: was.time } } as unknown as T;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-01: reword puts the new wording in the rule's place as confirmed and unimplemented, with the wording before and the code it cited"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-01: an observed rule reworded on request becomes a confirmed, unimplemented rule that keeps what the code was read for"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:15:41.918Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: planning changes to the spec put everything touched on the unimplemented work list, with new, changed and removed told apart, so an agent can plan from it."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:12.214Z",
+        "client": "claude-code 2.1.358",
+        "note": "CLI `speckeeper reword`. Supersedes per DOC-03, so the new wording gets the next ID; the old wording and its citations are in the new rule's evidence under `replaces`. No agent tool (MCP-04, TRUST-02)."
+      }
+    },
+    "PLAN-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:15:41.918Z",
+      "model": null,
+      "digest": "sha256:e43717d25eba6a724ba0cea91273e321b5533ce0fde088ec8bd731fa119fedcf",
+      "sources": [
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            99,
+            103
+          ],
+          "quote": "return supplant(entry, { id: rule.id, text: null, time: entry.implemented?.time ?? entry.time ?? \"1970-01-01T00:00:00.000Z\" });"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            270,
+            282
+          ],
+          "quote": "return decided ? supplant(next, { id: rule.id!, text: was, time }) : next;"
+        },
+        {
+          "path": "src/evidence/inspect.ts",
+          "lines": [
+            181,
+            185
+          ],
+          "quote": "if (rule.label === \"confirmed\") next = supplant(next, { id: ruleId, text: null, time: context.time });"
+        },
+        {
+          "path": "src/review/edit.ts",
+          "lines": [
+            92,
+            97
+          ],
+          "quote": "return next === null ? null : supplant(next, { id, text: before, time });"
+        },
+        {
+          "path": "src/review/actions.ts",
+          "lines": [
+            153,
+            157
+          ],
+          "quote": "return supplant({ ...rest, origin: \"hand\" as const, model: null, time, digest }, { id: rule.id!, text: null, time });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-02: a confirmed rule reworded in the spec file is unimplemented at once, and adopt keeps its old wording and citations as what it replaced"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-02: check --fix on a reworded confirmed rule leaves it unimplemented too, and an observed rule reworded and left observed keeps its citations"
+        },
+        {
+          "path": "test/review-edit.test.ts",
+          "name": "edit then confirm rewords the rule and removes its marker in one write, keeping its ID and example, with its cited lines kept as those of the wording before"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:15:41.918Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: planning changes to the spec put everything touched on the unimplemented work list, with new, changed and removed told apart, so an agent can plan from it."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:12.359Z",
+        "client": "claude-code 2.1.358",
+        "note": "Holds on read (digest of a confirmed rule differs from its evidence), and is recorded by adopt, check --fix, confirm and edit-then-confirm. Applies to confirmed rules; an observed rule reworded and left observed keeps its citations."
+      }
+    },
+    "PLAN-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:15:41.918Z",
+      "model": null,
+      "digest": "sha256:0d9238f95933b171ccca378b6e0c5b5ef494b706a8cda0123fe6c4837018f35f",
+      "sources": [
+        {
+          "path": "src/requirements/planning.ts",
+          "lines": [
+            167,
+            205
+          ],
+          "quote": "const left = (cited?.sources ?? []).filter((s) => stillThere(checkCode(s, readSource).state));"
+        },
+        {
+          "path": "src/requirements/planning.ts",
+          "lines": [
+            213,
+            232
+          ],
+          "quote": "export async function dismissRemoval("
+        },
+        {
+          "path": "src/requirements/model.ts",
+          "lines": [
+            223,
+            246
+          ],
+          "quote": "if (!code.some((c) => c.state === \"found\" || c.state === \"moved\" || c.state === \"unchecked\")) continue;"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            283,
+            312
+          ],
+          "quote": "if (before !== null ? before.rule.label === \"observed\" : o.entry.origin !== \"hand\") continue;"
+        },
+        {
+          "path": "src/write/plan.ts",
+          "lines": [
+            308,
+            320
+          ],
+          "quote": "removed = removed.filter((r) => !dismissed.has(r.id));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-03: a removed rule whose cited code is still there is listed as code to remove until the quotes are gone"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-03: the person can dismiss code to remove; a rule that cited nothing, or whose code is gone already, is not listed"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-03: a confirmed rule deleted from the spec file and adopted is listed as code to remove, and its ID is not given out again"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:15:41.918Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: planning changes to the spec put everything touched on the unimplemented work list, with new, changed and removed told apart, so an agent can plan from it."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:12.507Z",
+        "client": "claude-code 2.1.358",
+        "note": "CLI `speckeeper remove` and `--dismiss`; adopt records a deleted decision. Kept in the evidence file's `removed` list. No agent tool (MCP-04)."
+      }
+    },
+    "PLAN-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:15:41.918Z",
+      "model": null,
+      "digest": "sha256:b6a14a233f013656844a4655c58e48671f5a9c05a88ce0eb4a4a2f45cdcab347",
+      "sources": [
+        {
+          "path": "src/requirements/model.ts",
+          "lines": [
+            214,
+            219
+          ],
+          "quote": "change: report.status === \"unimplemented\" ? (replaces !== null ? \"changed\" : \"new\") : null,"
+        },
+        {
+          "path": "src/cli/requirements.ts",
+          "lines": [
+            28,
+            34
+          ],
+          "quote": "for (const c of r.replaces.code) lines.push(`    Implemented today, for the wording before: ${codeAt(c)}`);"
+        },
+        {
+          "path": "src/cli/requirements.ts",
+          "lines": [
+            58,
+            62
+          ],
+          "quote": "to remove.`);"
+        },
+        {
+          "path": "src/cli/requirements.ts",
+          "lines": [
+            75,
+            85
+          ],
+          "quote": "To remove: these rules were removed and the code they cited is still there."
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            170,
+            175
+          ],
+          "quote": "...(r.change === null ? {} : { change: r.change }),"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            253,
+            256
+          ],
+          "quote": "to_remove: model.toRemove.map(compactRemoved)"
+        },
+        {
+          "path": "src/web/src/requirements/Requirements.tsx",
+          "lines": [
+            90,
+            100
+          ],
+          "quote": "data-change={r.change}"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-04: the list of requirements not implemented yet tells apart new, changed and to remove, in text and as JSON"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-04, MARK-01: over stdio list_requirements tells new, changed and to remove apart, and mark_implemented marks without a citation and back"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-04, MARK-01: the workspace's list carries change, the wording before and code to remove, and marks what its filter shows"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:15:41.918Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: planning changes to the spec put everything touched on the unimplemented work list, with new, changed and removed told apart, so an agent can plan from it."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:12.640Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "PLAN-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:15:41.918Z",
+      "model": null,
+      "digest": "sha256:8cf2e71eaa32051e4b6ad11c47ddad80b91117d44db44e51975f519897e9f5b0",
+      "sources": [
+        {
+          "path": "src/requirements/model.ts",
+          "lines": [
+            214,
+            219
+          ],
+          "quote": "change: report.status === \"unimplemented\" ? (replaces !== null ? \"changed\" : \"new\") : null,"
+        },
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            411,
+            421
+          ],
+          "quote": "sources: checked.sources,"
+        },
+        {
+          "path": "src/requirements/planning.ts",
+          "lines": [
+            115,
+            119
+          ],
+          "quote": "op: \"supersede\""
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-05: citing the code for a changed rule's new wording takes it off the work list, and the wording before stays in History"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:15:41.918Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: planning changes to the spec put everything touched on the unimplemented work list, with new, changed and removed told apart, so an agent can plan from it."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:12.776Z",
+        "client": "claude-code 2.1.358",
+        "note": "Changed is derived from an unimplemented status, so a citation ends it. After `reword` the old wording is in the document's History; after a rewording in the file it is only in the evidence (`replaces`)."
+      }
+    },
+    "PLAN-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:15:41.918Z",
+      "model": null,
+      "digest": "sha256:9dc701b41736f5b6d35447d0d4a382880e71261dca2c2ee0f097c92242da3b48",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            128,
+            130
+          ],
+          "quote": "basis is code, so cite the code that shows it"
+        },
+        {
+          "path": "src/requirements/model.ts",
+          "lines": [
+            214,
+            219
+          ],
+          "quote": "change: report.status === \"unimplemented\" ? (replaces !== null ? \"changed\" : \"new\") : null,"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            270,
+            282
+          ],
+          "quote": "const decided = u.rule.label === \"confirmed\";"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-06: rules recorded from code with their citations add nothing to the list of requirements not implemented yet"
+        },
+        {
+          "path": "test/planning.test.ts",
+          "name": "PLAN-02: check --fix on a reworded confirmed rule leaves it unimplemented too, and an observed rule reworded and left observed keeps its citations"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T06:15:41.918Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner's request: planning changes to the spec put everything touched on the unimplemented work list, with new, changed and removed told apart, so an agent can plan from it."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:41:12.906Z",
+        "client": "claude-code 2.1.358",
+        "note": "Mostly existing behavior: a rule recorded from code must cite it, so it is implemented. New: rewording an observed rule that stays observed does not drop its citations."
+      }
+    },
+    "REQ-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:45.666Z",
+      "model": null,
+      "digest": "sha256:b06b56535f73b38e0475d2c5f315fe1aabf496c35a3e88eab196386821147077",
+      "sources": [
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            160,
+            183
+          ],
+          "quote": "return { status: tested ? \"verified\" : \"implemented\", code, tests, notes, marked: false };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, verified, stale"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "a citation goes stale when the code changes, shows as moved when it only shifted, and can be cleared or replaced"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:45.666Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:45.816Z",
+      "model": null,
+      "digest": "sha256:a475e52d8dcbd1c848edb571b445b1b01282f02fd64a46ab125c9a8f241a27fa",
+      "sources": [
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            374,
+            393
+          ],
+          "quote": "const checked = await checkCitations(project, code, tests);"
+        },
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            465,
+            486
+          ],
+          "quote": "return { ...rest, digest: current.digest, sources: [], tests: [] };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "implement checks every reference first: refused with the reason, then implemented, then verified once a test is named"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "implement is for confirmed rules: observed and disputed ones are refused with what to do instead"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "a citation goes stale when the code changes, shows as moved when it only shifted, and can be cleared or replaced"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:45.816Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:30:45.966Z",
+      "model": null,
+      "digest": "sha256:6b691572fcd21729e473f0ef1f1ecfea1c7394d2335035a04f0898da0b195483",
+      "sources": [
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            35,
+            50
+          ],
+          "quote": "return \"implemented, test created (not run)\";"
+        },
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            136,
+            147
+          ],
+          "quote": "return plain(content).includes(plain(name));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, verified, stale"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:30:45.966Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:31:32.716Z",
+      "model": null,
+      "digest": "sha256:a1222aa3e92a9721e094d8476c0f42846b9f15669624d8f6b8fc3f69ed0941b3",
+      "sources": [
+        {
+          "path": "src/cli/requirements.ts",
+          "lines": [
+            145,
+            163
+          ],
+          "quote": "const model = await loadRequirements(project, { filter, check: !values[\"no-check\"] });"
+        },
+        {
+          "path": "src/requirements/model.ts",
+          "lines": [
+            254,
+            295
+          ],
+          "quote": "if (!matchesTags(r.tags, filter.tags ?? [])) return false;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "requirements lists every rule with label, status, origin and citations, and filters them"
+        },
+        {
+          "path": "test/tags.test.ts",
+          "name": "--group-by counts rules per value by status and label; totals count each rule once and say so"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:32.716Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:31:32.857Z",
+      "model": null,
+      "digest": "sha256:3b10f048d3f7f6bf5784ea97f3ab4f38cb795aa58e8394b98536161f3a78a797",
+      "sources": [
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            158,
+            192
+          ],
+          "quote": "if (same) return report(await nothing(), { path, message: `${id} already has this rule, in the same words,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "add writes a confirmed rule with its examples; a person's is of hand origin, an agent's of agent origin, and both are runs"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "add creates the document where `new` would, numbers from a default prefix, and refuses what it cannot write"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:32.857Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:31:32.990Z",
+      "model": null,
+      "digest": "sha256:ce5e62dd53db99b36d15fbff8c4180672e10b40561ae1a9a0388a8a31d7e4129",
+      "sources": [
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            168,
+            173
+          ],
+          "quote": "const entered: Entry = { via: acting.via, tool: acting.tool, time,"
+        },
+        {
+          "path": "src/requirements/model.ts",
+          "lines": [
+            173,
+            177
+          ],
+          "quote": "return via === \"agent\" || via === \"import\" ? via : entry.origin;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "add writes a confirmed rule with its examples; a person's is of hand origin, an agent's of agent origin, and both are runs"
+        },
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        },
+        {
+          "path": "test/copy.test.ts",
+          "name": "copying the weapons fixture into an empty folder gives the same three rules, all confirmed and none implemented"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:32.990Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-08": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:31:33.119Z",
+      "model": null,
+      "digest": "sha256:0a6f8c796ca6359362511cae8426a5047a8c72d7ee1fa7065bff71618fde4308",
+      "sources": [
+        {
+          "path": "src/requirements/copy.ts",
+          "lines": [
+            134,
+            169
+          ],
+          "quote": "if (side === \"hold\") hold(\"it is disputed in the source; pass --disputed as-written or --disputed proposed to carry a side over\");"
+        },
+        {
+          "path": "src/requirements/copy.ts",
+          "lines": [
+            226,
+            229
+          ],
+          "quote": "const entered: Entry = { via: \"import\", tool: \"copy\", time, from: { project: sourceId, commit: sourceCommit, label } };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/copy.test.ts",
+          "name": "copying the weapons fixture into an empty folder gives the same three rules, all confirmed and none implemented"
+        },
+        {
+          "path": "test/copy.test.ts",
+          "name": "copy keeps confirmed rules, custom sections and History byte for byte, and goes into an existing project beside its documents"
+        },
+        {
+          "path": "test/copy.test.ts",
+          "name": "a disputed rule is held back unless a side is picked: as written, or what the dispute proposed"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:33.119Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-09": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:31:33.243Z",
+      "model": null,
+      "digest": "sha256:9fa3bd86049926452c17d60f54ad5d259e1e7218275c5144ab14b3c38308e3c1",
+      "sources": [
+        {
+          "path": "src/requirements/copy.ts",
+          "lines": [
+            170,
+            176
+          ],
+          "quote": "reason: \"rejected in the source project\", time });"
+        },
+        {
+          "path": "src/requirements/copy.ts",
+          "lines": [
+            233,
+            244
+          ],
+          "quote": "skip(`the destination already has a document with the ID ${doc.id}, at ${holder.path}`);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/copy.test.ts",
+          "name": "copy refuses a destination it must not write to, and never writes outside the destination"
+        },
+        {
+          "path": "test/copy.test.ts",
+          "name": "DOC-11: an ID the source spent on a rejected rule is not given to a new rule in the copy"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:33.243Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-10": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T06:31:33.380Z",
+      "model": null,
+      "digest": "sha256:17a26613cbf76f66760c220489addb4a7c3018f9660cbf5e251c8fe980aa6604",
+      "sources": [
+        {
+          "path": "src/requirements/tag-rules.ts",
+          "lines": [
+            59,
+            109
+          ],
+          "quote": "const problem = values.map((v) => valueProblem(declared, key, v)).find((p) => p !== null);"
+        },
+        {
+          "path": "src/cli/tag.ts",
+          "lines": [
+            65,
+            91
+          ],
+          "quote": "dimensions: (await loadRequirements(project, { check: false })).dimensions };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/tags.test.ts",
+          "name": "speckeeper tag sets, removes and inherits tags as one run, and lists what is in use"
+        },
+        {
+          "path": "test/tags.test.ts",
+          "name": "declared dimensions: check reports a value that is not listed as an error and a dimension that is not as a note"
+        }
+      ],
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T06:31:33.380Z",
+        "client": "claude-code 2.1.358"
+      }
+    }
+  }
+}

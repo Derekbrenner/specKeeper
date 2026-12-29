@@ -1,6 +1,6 @@
 import { archivedRules, findRule } from "../documents/index.ts";
 import type { Severity, SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
-import { digestText, evidencePath } from "./file.ts";
+import { digestText, evidencePath, supplant } from "./file.ts";
 import type { EvidenceMap } from "./file.ts";
 import type { EvidenceFile, RuleEvidence } from "./schema.ts";
 
@@ -156,7 +156,9 @@ export interface RepairContext {
  * - An observed or disputed rule with no entry, as an interrupted run leaves
  *   it, is recorded as hand origin. A confirmed rule needs no entry.
  * - A confirmed, disputed or archived rule with other text is now a person's
- *   wording: origin hand and a new digest. Its sources stay as pointers.
+ *   wording: origin hand and a new digest. Its sources stay as pointers,
+ *   except for a confirmed rule, which is not implemented in its new words:
+ *   there they move under `replaces` (PLAN-02).
  * - A dispute on a rule no longer marked `{disputed}` is dropped.
  * - A hand-edited observed rule keeps its entry, because the mismatch is what
  *   protects it from being rewritten (DOC-08).
@@ -178,6 +180,8 @@ export function repairEvidence(
     let next = entry;
     if (ruleProvenance(rule, entry) === "stale") {
       next = { ...next, origin: "hand", model: null, time: context.time, digest: digestText(rule.text) };
+      // A decision in other words is not built yet: what it cited is kept as what it replaced (PLAN-02).
+      if (rule.label === "confirmed") next = supplant(next, { id: ruleId, text: null, time: context.time });
       repairs.push({ documentId, ruleId, kind: "refreshed", message: `recorded the present text of ${documentId}#${ruleId} as hand origin` });
     }
     if (next.dispute && rule.label !== "disputed") {

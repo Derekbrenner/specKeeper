@@ -9,10 +9,13 @@ export {
   emptyEvidence,
   evidencePath,
   isEmptyEvidence,
+  isMarkedUncited,
   loadEvidence,
   parseEvidence,
   sameEvidence,
   serializeEvidence,
+  spentIds,
+  supplant,
 } from "./file.ts";
 export type { EvidenceMap, EvidenceParse } from "./file.ts";
 export { everyDocumentRead, inspectEvidence, mayRewrite, repairEvidence, ruleProvenance } from "./inspect.ts";
