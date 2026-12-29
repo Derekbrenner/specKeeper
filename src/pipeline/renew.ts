@@ -50,6 +50,8 @@ export interface RenewOptions {
   readonly signal?: AbortSignal | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly now?: (() => Date) | undefined;
+  /** What the run is recorded as. Default `renew`; upkeep, which renews after its audit (RENEW-07), records it as its own. */
+  readonly command?: string | undefined;
 }
 
 export interface RenewPlan {
@@ -59,8 +61,8 @@ export interface RenewPlan {
 }
 
 export interface RenewHooks {
-  /** Decides whether the previewed material may be sent. Not called with `yes` or `offline`; without it nothing is sent. */
-  readonly approve?: (request: { readonly runId: string; readonly plan: RenewPlan; readonly preview: OutboundPreview; readonly signal: AbortSignal }) => Promise<boolean>;
+  /** Decides whether the previewed material may be sent. Not called with `yes` or `offline`; without it nothing is sent. `{ pause }` ends the run as paused with that reason, for upkeep at its spend limit. */
+  readonly approve?: (request: { readonly runId: string; readonly plan: RenewPlan; readonly preview: OutboundPreview; readonly signal: AbortSignal }) => Promise<boolean | { readonly pause: string }>;
   readonly progress?: (event: { readonly type: "started"; readonly runId: string; readonly notices: readonly string[] } | { readonly type: "plan"; readonly plan: RenewPlan; readonly preview: OutboundPreview }) => void;
   /** Without Git a write has to be confirmed, as for every command. */
   readonly confirmWrite?: (diff: string) => Promise<boolean>;
@@ -81,7 +83,7 @@ export interface RenewResult {
   readonly code: readonly SourceReference[];
 }
 
-export type RenewOutcome = "nothing-stale" | "renewed" | "dry-run" | "declined" | "offline" | "not-analyzed" | "failed" | "cancelled";
+export type RenewOutcome = "nothing-stale" | "renewed" | "dry-run" | "declined" | "offline" | "paused" | "not-analyzed" | "failed" | "cancelled";
 export interface RenewReport {
   readonly command: "renew";
   readonly ok: boolean;
@@ -210,7 +212,7 @@ export async function renewCitations(project: Project, options: RenewOptions = {
   let offline = false;
   let started: Run | undefined;
 
-  await withRun(project, { command: "renew", args: options.args ?? options.rules ?? [], trigger: options.trigger, redact: model.redactor.text, now: options.now }, async (run) => {
+  await withRun(project, { command: options.command ?? "renew", args: options.args ?? options.rules ?? [], trigger: options.trigger, redact: model.redactor.text, now: options.now }, async (run) => {
     started = run;
     const stop = (): void => {
       if (!run.finished) run.cancel();
@@ -248,7 +250,8 @@ export async function renewCitations(project: Project, options: RenewOptions = {
         const cancelled = new Promise<never>((_, reject) => run.signal.addEventListener("abort", () => reject(new RunCancelledError()), { once: true }));
         cancelled.catch(() => {});
         const agreed = hooks.approve ? await Promise.race([hooks.approve({ runId: run.id, plan, preview, signal: run.signal }), cancelled]) : false;
-        approval(agreed ? "approved" : "declined");
+        approval(agreed === true ? "approved" : "declined");
+        if (typeof agreed === "object") return run.finish("paused", agreed.pause);
         if (!agreed) return run.finish("declined", "what would be sent was not approved");
       }
 
@@ -361,7 +364,7 @@ export async function renewCitations(project: Project, options: RenewOptions = {
 
   const final = started!.record;
   const outcome: RenewOutcome =
-    final.outcome === "succeeded" ? (options.dryRun ? "dry-run" : "renewed") : final.outcome === "declined" ? (offline ? "offline" : "declined") : final.outcome === "cancelled" || final.outcome === "not-analyzed" ? final.outcome : "failed";
+    final.outcome === "succeeded" ? (options.dryRun ? "dry-run" : "renewed") : final.outcome === "declined" ? (offline ? "offline" : "declined") : final.outcome === "cancelled" || final.outcome === "paused" || final.outcome === "not-analyzed" ? final.outcome : "failed";
   return {
     command: "renew",
     ok: outcome === "renewed" || outcome === "dry-run" || outcome === "offline",

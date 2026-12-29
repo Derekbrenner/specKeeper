@@ -4,121 +4,433 @@
   "rules": {
     "UPKEEP-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:c4ea7157caae16cb7529a3f0dbfe4b9313f290773f03b60c6e741acd3e839f20",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            382,
+            387
+          ],
+          "quote": "const report = await syncCommits(at, { ...common, from: base, allowDirty: true, args: [`--from=${base}`], upkeep: { branch: this.#settings.branch } }, { approve: async ({ preview }) => allow(preview) });"
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            159,
+            159
+          ],
+          "quote": "if (settings === null) return nothing;"
+        },
+        {
+          "path": "src/upkeep/index.ts",
+          "lines": [
+            54,
+            54
+          ],
+          "quote": "if (remotes.length === 0) throw new Error(\"upkeep follows a branch of a Git remote, and this project has no remote;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-01: off until a person turns it on for a branch of a remote, after reading what it sends, commits and pushes"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-01: a project without a remote cannot turn it on"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-01: a merge a teammate pushed is audited, and a commit on local main once it is pushed"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:29.017Z",
         "client": "claude-code 2.1.358"
       }
     },
     "UPKEEP-02": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:3c93b4b6702131ecd6fc9c697d31e367cdb3a0b34d98f4db8126c8ab75945fc6",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            304,
+            308
+          ],
+          "quote": "if (carried === null && !this.#state.renewalDue && (await codeCommits(repo, from, tip)) === 0) {"
+        },
+        {
+          "path": "src/cli/upkeep.ts",
+          "lines": [
+            135,
+            135
+          ],
+          "quote": "const report = await runUpkeep(project, {"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-02: it fetches, audits what is due and exits; at once again nothing is due and nothing is sent"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:29.182Z",
         "client": "claude-code 2.1.358"
       }
     },
     "UPKEEP-03": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:eea115515c63206b1f7e98035503505b3d8630c545427c3f5e81d9d33d0e6c02",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/worktree.ts",
+          "lines": [
+            79,
+            79
+          ],
+          "quote": "await addWorktree(git, path, commit, \"speckeeper upkeep is at work here and removes it afterwards\", signal);"
+        },
+        {
+          "path": "src/upkeep/worktree.ts",
+          "lines": [
+            94,
+            94
+          ],
+          "quote": "await remove(git, store, path);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-03: a half-edited spec, staged files, the branch and the stash are left byte for byte"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-03: the worktree is removed and nothing changes when the run fails or is stopped"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-03: what a killed run left is removed by the next one, and no other worktree"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:29.327Z",
         "client": "claude-code 2.1.358"
       }
     },
     "UPKEEP-04": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:de0a17d5fa8e2bb599cb4ccd522d9c359dbe90fe38ce16c175b1e97b20459aee",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            152,
+            152
+          ],
+          "quote": "...disputes.map((d) => `Disputed: ${d}`),"
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            357,
+            357
+          ],
+          "quote": "const pushed = await pushCommit(this.#git, remote, commit, branch, tip);"
+        },
+        {
+          "path": "src/git/upkeep.ts",
+          "lines": [
+            241,
+            241
+          ],
+          "quote": "const other = staged.find((p) => !allowed.has(p));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-04: one commit with only spec and evidence files, straight to the branch, naming the range, the run and the dispute"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:05:49.379Z",
         "client": "claude-code 2.1.358"
       }
     },
     "UPKEEP-05": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:9021466bd092682deec7f2acd05590cb4be0bf55357c6438554c05155228e68d",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            368,
+            368
+          ],
+          "quote": "if (!arrived && pushed.kind === \"moved\" && tip !== before && this.#attempt < MAX_PUSHES) continue;"
+        },
+        {
+          "path": "src/git/upkeep.ts",
+          "lines": [
+            66,
+            66
+          ],
+          "quote": "GIT_ASKPASS: \"\", SSH_ASKPASS_REQUIRE: \"never\", GCM_INTERACTIVE: \"never\""
+        },
+        {
+          "path": "src/git/upkeep.ts",
+          "lines": [
+            176,
+            176
+          ],
+          "quote": "[\"push\", \"--porcelain\", \"--no-force\", `--force-with-lease=refs/heads/${branch}:${expected}`"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-05: a branch that moved during the audit is fetched, what was added is audited and the result pushed on top"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-05: when the added commits edit the same spec, all of it is audited again and their edit is kept"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-05: it gives up on a branch that keeps moving, and the commits stay due"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-05: a protected branch refuses the push: the commits stay due with the reason, and the audit is not paid for twice"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-05: a rewritten branch is a gap, never forced or passed over; no credential is stored or shown"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-05: commits taken off the branch during the audit are not put back by the push"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-05: a branch rewritten during the audit is a gap, and nothing is pushed to it"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:05:49.539Z",
         "client": "claude-code 2.1.358"
       }
     },
     "UPKEEP-06": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:1024b50633cbb2fcd6048e48362dbf8543c285d4dea0b441ac7daa037e1bf048",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            227,
+            231
+          ],
+          "quote": "operation: { op: \"rewrite\", id, ...(sameText ? {} : { text: finding.proposed.text }), example: finding.proposed.example, expectLabel: \"observed\" },"
+        },
+        {
+          "path": "src/pipeline/outcomes.ts",
+          "lines": [
+            281,
+            287
+          ],
+          "quote": "operation: { op: \"set-marker\", id, label: \"disputed\", expectLabel: \"confirmed\" }"
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            387,
+            387
+          ],
+          "quote": "const report = await syncCommits(at,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "UPKEEP-06: an observed rule is rewritten; a confirmed one keeps its text, is disputed on main and waits in the inbox"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:29.779Z",
         "client": "claude-code 2.1.358"
       }
     },
     "UPKEEP-07": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:bd69ca5b8a0ad9d9c2648994445ea0e87a2b2068efeac694088c9b6df32bb5cd",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            299,
+            312
+          ],
+          "quote": "this.#range = from === tip ? null : { from, to: tip };"
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            387,
+            387
+          ],
+          "quote": "const report = await syncCommits(at, { ...common, from: base,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "UPKEEP-07: commits that arrive together are one range, by their net change"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
         "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:29.923Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "UPKEEP-08": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T18:22:20.508Z",
       "model": null,
       "digest": "sha256:cfde7158d0df0ce1a50fcebe33e24a2fa15e538e08179f28f2652cdfbb4a68a8",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            132,
+            132
+          ],
+          "quote": "const code = commits.filter((c) => c.files.some((f) => !below(specRoot, f) && !below(STATE_DIR, f))).length;"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            362,
+            363
+          ],
+          "quote": "options.upkeep && !dryRun && uncovered.length === 0 && run.record.notAnalyzed.length === 0 && writes.every((w) => w.filesWritten.length === 0) ? VERIFIED : null;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "UPKEEP-08: a change that brought its spec along is verified and nothing is pushed; spec-only commits are never audited"
+        },
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "UPKEEP-08: a rule the commit missed is updated, and upkeep's own commit starts no audit, for anyone"
+        },
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "UPKEEP-08: a range that could not all be looked at is not called verified"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T18:22:20.508Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:30.062Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -139,16 +451,49 @@
     },
     "UPKEEP-10": {
       "origin": "hand",
-      "commit": "cef1cad448342ee07f400900886c8bc8e7d1a3ec",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:19.413Z",
       "model": null,
       "digest": "sha256:689cfe0da9857069e956e4336ead89542a2268d75882ab8f73a4d63bd1ea0361",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/git/upkeep.ts",
+          "lines": [
+            286,
+            291
+          ],
+          "quote": "if (!(await isAncestor(repo, from, commit))) return { kind: \"left\", reason: `the local ${branch} has commits that are not on ${remote}`, suggest: pull };"
+        },
+        {
+          "path": "src/git/upkeep.ts",
+          "lines": [
+            296,
+            296
+          ],
+          "quote": "[\"merge\", \"--quiet\", \"--ff-only\", \"--no-squash\", \"--no-autostash\", \"--no-stat\", \"--no-overwrite-ignore\", commit]"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "UPKEEP-10: local main is moved to the audited commit, checked out or not, beside edits to other files"
+        },
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "UPKEEP-10: local main is left alone when an edit or a commit would be lost, and it says what to run"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:19.413Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:30.201Z",
         "client": "claude-code 2.1.358"
       }
     }

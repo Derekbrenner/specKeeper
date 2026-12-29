@@ -38,7 +38,7 @@
     },
     "ENTRY-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T06:30:44.400Z",
       "model": null,
       "digest": "sha256:0859864db2ad4f7b5d6f2d33cb786fd01c75fa9d8103e9960892a74d3cec6bf4",
@@ -46,26 +46,26 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            268,
-            280
+            275,
+            275
           ],
-          "quote": "export async function documentCode(project: Project,"
+          "quote": "export async function documentCode(project: Project"
         },
         {
           "path": "src/cli/new.ts",
           "lines": [
-            50,
-            57
+            55,
+            55
           ],
-          "quote": "const write = await applyAsRun(project, { documents: [{ path, create }] },"
+          "quote": "const write = await applyAsRun(project, { documents: [{ path, create }] }"
         },
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            326,
-            336
+            298,
+            298
           ],
-          "quote": "await withRun(project, { command: \"sync\","
+          "quote": "export async function syncCommits(project: Project"
         }
       ],
       "tests": [
@@ -83,10 +83,10 @@
         }
       ],
       "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:30:44.400Z",
+        "time": "2026-12-29T19:05:49.859Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -96,12 +96,53 @@
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:2f9f2cdd7bfa9d9d2c226f1ceaef1cf09a52cea038fb5c040be9ee5e625dbb4a",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/write/apply.ts",
+          "lines": [
+            229,
+            229
+          ],
+          "quote": "if (replaceFile(project, plan.path, \"spec\", plan.base, plan.next, observe) === \"written\") {"
+        },
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            179,
+            179
+          ],
+          "quote": "slice(0, MAX_WORTH_CONFIRMING);"
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            357,
+            357
+          ],
+          "quote": "const pushed = await pushCommit(this.#git, remote, commit, branch, tip);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-01: off until a person turns it on for a branch of a remote, after reading what it sends, commits and pushes"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:05:49.699Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {
@@ -178,16 +219,57 @@
     },
     "LOCAL-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:dd5082821d71235e6881962caf384b2da0b0a0af3dad3dbfb9408b6ad6a8b96b",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/server/inbox.ts",
+          "lines": [
+            230,
+            230
+          ],
+          "quote": "const report = await confirmRules(project, targets, { yes: body.acceptNoUndo === true });"
+        },
+        {
+          "path": "src/cli/confirm.ts",
+          "lines": [
+            38,
+            38
+          ],
+          "quote": "const report = await confirmRules(await resolveProject(io.cwd), positionals.map((address) => ({ address })), options);"
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            159,
+            159
+          ],
+          "quote": "if (settings === null) return nothing;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/inbox.test.ts",
+          "name": "UI-01, NEW-08: a confirm request for LASER-01 gives expected-confirmed.md byte for byte, as the CLI does"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-01: off until a person turns it on for a branch of a remote, after reading what it sends, commits and pushes"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:30.789Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {

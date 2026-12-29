@@ -124,7 +124,7 @@ It must contain:
 - **Choice today:** Every code change that reaches the followed branch is audited after it lands, and spec updates are pushed to that branch as spec-only commits, with no pull request. This is the one exception to SpecKeeper never committing.
 - **Why:** The owner sees it as documentation catching up with code, which needs no review step. Observed rules only describe what the code does, and a contradiction with a confirmed rule becomes a dispute instead of a rewrite.
 - **Depends on it:** Observed rules change on main unreviewed. Local copies of main fall behind by upkeep's commits, so upkeep fast-forwards them when safe. A protected main has to allow the push.
-- **Change it in:** Not built yet. The rules are in keeper.upkeep.
+- **Change it in:** `src/upkeep/run.ts` and `src/git/upkeep.ts`. The rules are in keeper.upkeep.
 - **Rules:** keeper.upkeep#UPKEEP-01, keeper.upkeep#UPKEEP-04, keeper.upkeep#UPKEEP-08, keeper.product#FLOW-01, keeper.apply#APP-01
 
 ### Upkeep runs on the developer's machine first
@@ -132,7 +132,7 @@ It must contain:
 - **Choice today:** Upkeep runs from the workspace, a local scheduler or by hand. Hosted CI is left for later, with the same command.
 - **Why:** Hosted CI would need a Claude token stored as a secret, against the rule that SpecKeeper holds no credential. A late run loses nothing, because it covers everything since the last audit.
 - **Depends on it:** Commits made while the machine is off are audited when it is next on.
-- **Change it in:** Not built yet. The rules are in keeper.upkeep.
+- **Change it in:** `src/cli/upkeep.ts`; the workspace does not start it yet. The rules are in keeper.upkeep.
 - **Rules:** keeper.upkeep#UPKEEP-02, keeper.upkeep#UPKEEP-07, keeper.privacy#PRV-09
 
 ### The spec stays in Git with the code
@@ -166,6 +166,30 @@ It must contain:
 - **Depends on it:** The cost of upkeep after refactoring, and how many stale rules are left for a person.
 - **Change it in:** The default model in src/pipeline/renew.ts.
 - **Rules:** keeper.citations#RENEW-05, keeper.citations#RENEW-04
+
+### Upkeep commits without hooks and unsigned
+
+- **Choice today:** No Git hook of the person or the project runs on anything upkeep does, and its commits are not signed.
+- **Why:** Hooks expect an installed checkout and someone watching, and signing may ask for a passphrase and is the person's own word.
+- **Depends on it:** A branch that requires signed commits refuses the push, and the commits stay due with that reason. Checks on the server still decide what the branch takes.
+- **Change it in:** The settings in `openUpkeepGit` in `src/git/upkeep.ts`.
+- **Rules:** keeper.upkeep#UPKEEP-04, keeper.upkeep#UPKEEP-05
+
+### Upkeep pushes only onto the commit it audited
+
+- **Choice today:** Each push names the commit the branch must still be at, with Git's lease option, and is refused otherwise. The pushed commit is always on top of that commit, so nothing is ever forced.
+- **Why:** An ordinary push would succeed after somebody took commits off the branch during an audit, and would put them back, a removed secret included.
+- **Depends on it:** A branch that moved in any direction is fetched and looked at again. One whose audited commit is gone is reported as a gap.
+- **Change it in:** `pushCommit` in `src/git/upkeep.ts`.
+- **Rules:** keeper.upkeep#UPKEEP-05
+
+### A test is delimited without a parser
+
+- **Choice today:** The lines of a named test are found by its name, brackets and indentation, in any language, and the whole file stands for it when that gives no certain answer.
+- **Why:** SpecKeeper works with any language, and a parser for each would be a large dependency. A wrong guess must show a change too often, never too seldom.
+- **Depends on it:** Changes outside the test, such as in a shared helper, are not noticed. Changing the method makes recorded comparisons need a recheck.
+- **Change it in:** `src/checks/block.ts`.
+- **Rules:** keeper.checks#CHECK-01, keeper.checks#CHECK-02
 
 ## Open questions
 

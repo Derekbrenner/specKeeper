@@ -2,7 +2,8 @@ import { execFile, spawn } from "node:child_process";
 
 /**
  * Read-only questions to Git. Nothing here stages, commits, fetches or
- * switches branches. `git` runs with an argument array and no shell.
+ * switches branches: the few commands that do are in `upkeep.ts`, for upkeep
+ * alone. `git` runs with an argument array and no shell.
  */
 
 /** The revision reported when there is no repository or no commit yet (NEW-01). */
@@ -26,9 +27,10 @@ interface GitOutput {
 /** Variables that would point Git at another repository, as they do inside a hook. */
 const REDIRECTING = /^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|COMMON_DIR|NAMESPACE|PREFIX|CEILING_DIRECTORIES|CONFIG.*|.*_PATHSPECS)$/;
 
-const FIXED = ["--no-optional-locks", "--no-pager", "--literal-pathspecs", "-c", "core.fsmonitor=false"];
+/** Before every command: no lock taken for a mere look, no pager, no pattern in a path, no helper process. */
+export const FIXED = ["--no-optional-locks", "--no-pager", "--literal-pathspecs", "-c", "core.fsmonitor=false"];
 
-function gitEnv(): NodeJS.ProcessEnv {
+export function gitEnv(): NodeJS.ProcessEnv {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !REDIRECTING.test(k)));
   // No lazy fetch: in a partial clone a missing object stays missing instead of going to the network.
   return { ...env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1" };

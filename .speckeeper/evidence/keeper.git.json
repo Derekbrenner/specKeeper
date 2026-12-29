@@ -4,16 +4,65 @@
   "rules": {
     "GIT-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:9c38fa160709fff981a71415d4e84045ea92178f5c3b3badf5136898592d1122",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            392,
+            392
+          ],
+          "quote": "if (start.kind === \"none\") return baseline();"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            406,
+            406
+          ],
+          "quote": "run.commitRange(from, head);"
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            255,
+            255
+          ],
+          "quote": "const tip = await fetchBranch(this.#git, this.#settings.remote, this.#settings.branch, this.#store.refs.tip, this.#options.signal);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-01: the first run records HEAD as the baseline and writes nothing; uncommitted code is ignored"
+        },
+        {
+          "path": "test/sync.test.ts",
+          "name": "GIT-01: with a remote that has moved, sync still fetches, commits, switches and installs nothing"
+        },
+        {
+          "path": "test/server/sync.test.ts",
+          "name": "GIT-01, GIT-07: the first sync records a baseline and analyzes nothing; an up-to-date one records no run; `from` backfills"
+        },
+        {
+          "path": "test/upkeep.test.ts",
+          "name": "UPKEEP-01: off until a person turns it on for a branch of a remote, after reading what it sends, commits and pushes"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T18:59:30.349Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {

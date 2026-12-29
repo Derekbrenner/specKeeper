@@ -5,7 +5,7 @@
  * no model is ever called.
  */
 import assert from "node:assert/strict";
-import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { main } from "../src/cli/main.ts";
@@ -145,6 +145,25 @@ test("GIT-01: the first run records HEAD as the baseline and writes nothing; unc
   // Never a fetch, a branch switch, a hook, a staged file or a commit (GIT-01).
   assert.equal(git(dir, "diff", "--cached", "--name-only"), "");
   assert.equal(git(dir, "branch", "--show-current").trim(), "main");
+});
+
+test("GIT-01: with a remote that has moved, sync still fetches, commits, switches and installs nothing", async () => {
+  const dir = await synced("confirmed");
+  const bare = join(folder(), "origin.git");
+  git(dir, "clone", "-q", "--bare", dir, bare);
+  git(dir, "remote", "add", "origin", bare);
+  git(dir, "fetch", "-q");
+  const other = join(folder(), "other");
+  git(dir, "clone", "-q", bare, other);
+  put(other, { "NOTES.md": "notes\n" });
+  commitAll(other);
+  git(other, "push", "-q", "origin", "main");
+  commitPatch(dir);
+  const state = (): unknown[] => [git(dir, "for-each-ref"), head(dir), readText(dir, ".git/HEAD"), git(dir, "diff", "--cached"), readdirSync(join(dir, ".git/hooks")), existsSync(join(dir, ".git/FETCH_HEAD")) && readText(dir, ".git/FETCH_HEAD")];
+  const before = state();
+  assert.equal((await replay(DRIFT_RESPONSE, dir, "sync", "--yes")).code, 0);
+  assert.deepEqual(state(), before);
+  assert.equal(readText(dir, SPEC), text("drift/expected-disputed.md"));
 });
 
 test("gate 2 step 1: with LASER-01 observed, sync gives expected-observed.md and raises no dispute", async () => {

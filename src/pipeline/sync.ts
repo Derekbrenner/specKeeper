@@ -74,7 +74,18 @@ export interface SyncOptions {
   readonly signal?: AbortSignal | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly now?: (() => Date) | undefined;
+  /**
+   * Given by upkeep alone, which runs sync in a worktree of its own with HEAD
+   * detached at the branch it follows (UPKEEP-03): the branch to name instead,
+   * and the run is then recorded as `upkeep`, as verified when nothing had to
+   * change (UPKEEP-08). It changes nothing else: sync itself still only reads
+   * commits and writes to the folder it is given (GIT-01).
+   */
+  readonly upkeep?: { readonly branch: string } | undefined;
 }
+
+/** The reason recorded for an upkeep run that looked at all of a range and had nothing to change (UPKEEP-08). */
+export const VERIFIED = "verified: the spec already says what the code does";
 
 /** What a person is shown before anything is sent. */
 export interface SyncPlan {
@@ -279,7 +290,8 @@ const emptyResult = (id: string, path: string, state: RunDocument["state"], mess
  * option, a folder without Git or a name that is no commit, before any run
  * exists; throws what went wrong unexpectedly, after recording the run as failed.
  *
- * Never fetches, switches branches, stages or commits (GIT-01), and reads
+ * Never fetches, switches branches, stages or commits (GIT-01): where that is
+ * wanted, upkeep does it around this function (src/upkeep). It reads
  * committed trees only: what is in the working tree and not committed does
  * not exist for it.
  */
@@ -299,8 +311,9 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
   if (headNow === UNKNOWN_REVISION) throw new Error("there is no commit yet, so there is nothing to sync");
   const given = options.from === undefined ? null : await resolveCommit(repository, options.from);
   if (options.from !== undefined && given === null) throw new Error(`--from ${JSON.stringify(options.from)} does not name a commit in this repository`);
-  const branch = await currentBranch(repository);
-  const key = branch ?? DETACHED_BRANCH;
+  const checkedOut = await currentBranch(repository);
+  const key = checkedOut ?? DETACHED_BRANCH;
+  const branch = options.upkeep?.branch ?? checkedOut;
   const branchName = branch === null ? "the detached HEAD" : `branch ${branch}`;
 
   const empty = (revision: string): WriteSummary => mergeWrites([], revision, dryRun, []);
@@ -327,7 +340,7 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
   const writes: WriteSummary[] = [];
   let started: Run | undefined;
 
-  await withRun(project, { command: "sync", args: options.args ?? [], trigger: options.trigger, redact: model.redactor.text, now: options.now }, async (run) => {
+  await withRun(project, { command: options.upkeep ? "upkeep" : "sync", args: options.args ?? [], trigger: options.trigger, redact: model.redactor.text, now: options.now }, async (run) => {
     started = run;
     const stop = (): void => {
       if (!run.finished) run.cancel();
@@ -345,6 +358,9 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
         run.finish(outcome, why);
       };
       const head = run.record.revision;
+      /** Says of an upkeep run that nothing had to change, when all of the range was looked at (UPKEEP-08). Null otherwise: such a run is not clean (GIT-08). */
+      const verified = (): string | null =>
+        options.upkeep && !dryRun && uncovered.length === 0 && run.record.notAnalyzed.length === 0 && writes.every((w) => w.filesWritten.length === 0) ? VERIFIED : null;
       const time = (options.now?.() ?? new Date()).toISOString();
       const state = readSyncFile(project);
       const own = state.branches[key] ?? null;
@@ -568,7 +584,7 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
           return end("not-analyzed", `${held.length} ${held.length === 1 ? "document was" : "documents were"} skipped, so ${stays}`);
         }
         advance(head, uncovered);
-        return end("succeeded", dryRun ? "dry run: nothing was written" : null);
+        return end("succeeded", dryRun ? "dry run: nothing was written" : verified());
       }
       run.preview(preview);
       emit({ type: "plan", plan, preview });
@@ -690,6 +706,7 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
       if (unanswered > 0) end("not-analyzed", `the model gave no usable answer for ${unanswered} of ${total} ${total === 1 ? "document" : "documents"}, so ${stays}`);
       else if (unwritten > 0) end("not-analyzed", `${unwritten} ${unwritten === 1 ? "document was" : "documents were"} not updated, so ${stays}`);
       else if (dryRun && run.record.errors.length === 0) end("succeeded", "dry run: nothing was written");
+      else if (complete && verified() !== null) end("succeeded", verified());
     } catch (e) {
       if (!isCancel(run, e)) throw e;
       results.forEach((r, i) => {

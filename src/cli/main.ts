@@ -35,6 +35,7 @@ import { sessionCommand } from "./session.ts";
 import { statusCommand } from "./status.ts";
 import { syncCommand } from "./sync.ts";
 import { tagCommand } from "./tag.ts";
+import { upkeepCommand } from "./upkeep.ts";
 import { serveCommand } from "../server/command.ts";
 import { viewCommand } from "../viewer/command.ts";
 
@@ -55,6 +56,7 @@ export const COMMANDS: readonly Command[] = [
   plansCommand,
   renewCommand,
   recheckCommand,
+  upkeepCommand,
   resolveCommand,
   sessionCommand,
   contextCommand,
