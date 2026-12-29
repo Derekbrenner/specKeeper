@@ -1,0 +1,205 @@
+/**
+ * Adding a project: choose a folder, see what tracking it means, then track
+ * it. Nothing is written before the last step, and the page says what will be.
+ */
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent, ReactNode } from "react";
+import { API } from "../../../server/shared/api.ts";
+import { AddProjectResponseSchema, InspectProjectResponseSchema } from "../../../server/shared/model.ts";
+import type { InspectProjectResponse } from "../../../server/shared/model.ts";
+import { postJson } from "../api.ts";
+import { Icon } from "../components/Icons.tsx";
+import type { IconName } from "../components/Icons.tsx";
+import { PRIMARY, QUIET, failure, plural } from "../components/ui.ts";
+import { navigateApp } from "../hooks.ts";
+import { PROJECTS, START, formatAppRoute, projectHref } from "../router.ts";
+import { useChooseFolder, useProjects } from "./Projects.tsx";
+
+type Check = { at: "idle" } | { at: "checking" } | { at: "done"; found: InspectProjectResponse } | { at: "failed"; message: string };
+
+function Line({ icon, tone = "muted", children }: { icon: IconName; tone?: "muted" | "good" | "warn"; children: ReactNode }): ReactNode {
+  return (
+    <li className="flex items-start gap-2.5">
+      <Icon name={icon} className={`mt-0.5 size-4 shrink-0 ${tone === "good" ? "text-confirmed" : tone === "warn" ? "text-disputed" : "text-muted"} [--icon-cut:var(--surface)]`} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">{children}</span>
+    </li>
+  );
+}
+
+const WRITTEN: Record<string, string> = {
+  ".speckeeper/project.toml": "the project's settings: its ID, where the specs live and which files are never read",
+  ".gitignore": "one line added, .speckeeper/local/, so that local run records are never committed",
+};
+
+/** What tracking the folder means, before anything is written. */
+function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: string) => void }): ReactNode {
+  const [state, setState] = useState<{ sending: boolean; error: string | null }>({ sending: false, error: null });
+  const { problem } = found;
+  if (problem !== null) {
+    return (
+      <div role="alert" data-problem={problem.code} className="mt-5 rounded-lg border border-error bg-error-soft px-4 py-3.5 text-sm leading-relaxed">
+        <p className="font-semibold">This folder cannot be tracked.</p>
+        <p className="mt-1 [overflow-wrap:anywhere]">{problem.message}</p>
+        <p className="mt-1 font-mono text-xs text-muted [overflow-wrap:anywhere]">{found.path}</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {problem.code === "already-tracked" && problem.projectId !== null ? <a className={`${PRIMARY} no-underline`} href={projectHref(problem.projectId)}>Open it</a> : null}
+          {problem.code === "inside-project" && problem.projectId !== null ? <a className={`${PRIMARY} no-underline`} href={projectHref(problem.projectId, START)}>Open that project</a> : null}
+          {problem.code === "inside-project" && problem.projectId === null && problem.suggestion !== null ? (
+            <button type="button" className={PRIMARY} onClick={() => onUse(problem.suggestion!)}>Use {problem.suggestion} instead</button>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+  const track = (): void => {
+    setState({ sending: true, error: null });
+    postJson(API.addProject, { path: found.path }, AddProjectResponseSchema).then(
+      // Straight on to documenting: that is what tracking is for.
+      (added) => navigateApp({ at: "project", project: added.id, route: START }),
+      (e: unknown) => setState({ sending: false, error: failure(e) }),
+    );
+  };
+  const specs = `${found.specRoot}/`;
+  return (
+    <section aria-label="What tracking this folder means" data-found={found.path} className="mt-5 rounded-lg border border-line bg-surface px-4 py-4 sm:px-5">
+      <h2 className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{found.name}</h2>
+      <p className="mt-0.5 font-mono text-xs text-muted [overflow-wrap:anywhere]">{found.path}</p>
+
+      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-muted">What is there now</h3>
+      <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+        {found.git ? (
+          <Line icon="check" tone="good"><span className="font-medium">A Git repository.</span> Whatever SpecKeeper writes shows in <code className="code">git status</code> and can be undone with Git.</Line>
+        ) : (
+          <Line icon="alert" tone="warn">
+            <span className="font-medium">Not a Git repository.</span> It works, with less of a safety net: what is written cannot be undone with Git, so you are asked before each run writes; the analyzed revision is recorded as
+            unknown; and every file in the folder is listed, since no .gitignore says otherwise.
+          </Line>
+        )}
+        {found.configured ? (
+          <Line icon="check" tone="good"><span className="font-medium">Already set up for SpecKeeper.</span> Its <code className="code">.speckeeper/project.toml</code> is kept as it is.</Line>
+        ) : (
+          <Line icon="note"><span className="font-medium">Not set up for SpecKeeper yet.</span> There is no <code className="code">.speckeeper/</code> folder.</Line>
+        )}
+        {found.specFiles > 0 ? (
+          <Line icon="book"><span className="font-medium">{plural(found.specFiles, "Markdown file")} under <code className="code">{specs}</code></span> already. They are read as its specification and are not changed by tracking.</Line>
+        ) : (
+          <Line icon="book"><span className="font-medium">No specs yet</span> under <code className="code">{specs}</code>. The first run writes them.</Line>
+        )}
+        {found.notes.map((note) => <Line key={note} icon="note">{note}</Line>)}
+      </ul>
+
+      <h3 className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">What tracking it does</h3>
+      <ul className="mt-2 space-y-1.5 text-sm leading-relaxed">
+        {found.wouldWrite.length === 0 ? (
+          <Line icon="check" tone="good"><span className="font-medium">Writes nothing now.</span> Everything it needs is in place; the folder is only added to your list.</Line>
+        ) : (
+          <Line icon="pencil">
+            <span className="font-medium">Writes {plural(found.wouldWrite.length, "file")} now:</span>
+            <ul className="mt-1 space-y-0.5">
+              {found.wouldWrite.map((file) => <li key={file}><code className="code">{file}</code>{WRITTEN[file] ? <span className="text-muted">, {WRITTEN[file]}</span> : null}</li>)}
+            </ul>
+          </Line>
+        )}
+        <Line icon="file">
+          <span className="font-medium">From then on writes only under <code className="code">.speckeeper/</code> and <code className="code">{specs}</code>,</span> and only when you start a run or decide something in the Inbox.
+        </Line>
+        <Line icon="lock"><span className="font-medium">Never commits, never stages, never changes your code.</span> Committing the specs is yours to do.</Line>
+        <Line icon="send"><span className="font-medium">Sends nothing anywhere by being tracked.</span> Code goes to the model only when you start a run and approve the list of files it shows you.</Line>
+      </ul>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+        <button type="button" className={PRIMARY} disabled={state.sending} onClick={track}>{state.sending ? "Setting it up…" : "Track this project"}</button>
+        <a href={formatAppRoute(PROJECTS)} className={`${QUIET} no-underline`}>Cancel</a>
+        <span className="text-xs text-muted">Next: choose which folders to document.</span>
+      </div>
+      {state.error !== null ? <p role="alert" className="mt-2.5 text-sm text-error [overflow-wrap:anywhere]">It was not added. {state.error}</p> : null}
+    </section>
+  );
+}
+
+export function AddProject({ path }: { path: string | null }): ReactNode {
+  const projects = useProjects(null);
+  const [typed, setTyped] = useState(path ?? "");
+  const [check, setCheck] = useState<Check>({ at: "idle" });
+  const latest = useRef(0);
+  const input = useRef<HTMLInputElement>(null);
+
+  const inspect = (folder: string): void => {
+    const value = folder.trim();
+    if (value === "") return;
+    const mine = ++latest.current;
+    setCheck({ at: "checking" });
+    postJson(API.inspectProject, { path: value }, InspectProjectResponseSchema).then(
+      (found) => {
+        if (mine !== latest.current) return;
+        setCheck({ at: "done", found });
+        // Shown as it will be tracked: whole, with links resolved.
+        if (found.ok) setTyped(found.path);
+      },
+      (e: unknown) => mine === latest.current && setCheck({ at: "failed", message: failure(e) }),
+    );
+  };
+  const use = (folder: string): void => {
+    setTyped(folder);
+    inspect(folder);
+  };
+  const { choosing, message, choose } = useChooseFolder(use);
+
+  useEffect(() => {
+    document.title = "Add a project · SpecKeeper";
+    if (path !== null) inspect(path);
+    else input.current?.focus();
+    // Once, for the folder the page was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const submit = (e: FormEvent): void => {
+    e.preventDefault();
+    inspect(typed);
+  };
+  const folderDialog = projects.data?.folderDialog ?? false;
+
+  return (
+    <main className="mx-auto max-w-[44rem] px-4 pb-24 pt-6 sm:px-6">
+      <a className="inline-flex items-center gap-1 text-sm text-muted no-underline hover:text-ink" href={formatAppRoute(PROJECTS)}><Icon name="chevron" className="size-3.5 rotate-180" />Projects</a>
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight">Add a project</h1>
+      <p className="mt-1.5 text-sm leading-relaxed text-muted">Choose the folder that holds the project: usually the top of its repository. You see what tracking it means before anything is written.</p>
+
+      <form onSubmit={submit} className="mt-5">
+        <label htmlFor="project-path" className="text-sm font-semibold">Folder</label>
+        <div className="mt-1.5 flex flex-wrap gap-2">
+          <input
+            id="project-path"
+            ref={input}
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              if (check.at !== "idle") {
+                latest.current += 1;
+                setCheck({ at: "idle" });
+              }
+            }}
+            placeholder="/Users/you/code/project"
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="min-w-0 flex-1 basis-64 rounded-md border border-line-strong bg-surface px-3 py-1.5 font-mono text-sm focus:border-accent focus:outline-none"
+          />
+          {folderDialog ? <button type="button" className={QUIET} disabled={choosing} onClick={choose}>{choosing ? "Waiting for the dialog…" : "Choose…"}</button> : null}
+          <button type="submit" className={check.at === "done" && check.found.ok ? QUIET : PRIMARY} disabled={typed.trim() === "" || check.at === "checking"}>{check.at === "checking" ? "Looking…" : "Look at this folder"}</button>
+        </div>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted">
+          {choosing
+            ? "The folder dialog opens on this computer. If you do not see it, it is behind this window."
+            : folderDialog
+              ? "Choose opens this computer's folder dialog. You can also paste a path; ~/ is your home folder."
+              : "Paste the folder's full path; ~/ is your home folder. In Finder, hold Option and right-click a folder to copy its path. In a terminal, pwd prints it."}
+        </p>
+        {message !== null ? <p role="alert" className="mt-2 text-sm text-error">{message}</p> : null}
+      </form>
+
+      {check.at === "failed" ? <p role="alert" className="mt-5 rounded-md border border-error bg-error-soft px-3 py-2.5 text-sm">The folder could not be looked at. {check.message}</p> : null}
+      {check.at === "done" ? <Found key={check.found.path} found={check.found} onUse={use} /> : null}
+    </main>
+  );
+}

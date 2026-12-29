@@ -1,0 +1,172 @@
+import { z } from "zod";
+import { DOCUMENT_ID_PATTERN, LOCAL_ID_PATTERN } from "../documents/index.ts";
+import { RelativePathSchema } from "../project/index.ts";
+
+/**
+ * The committed evidence file, `.speckeeper/evidence/<document id>.json`
+ * (DOC-07, DOC-11). Everything in it travels to every clone, so it holds no
+ * session text, secret or absolute path (PRV-04): paths must be relative to
+ * the project root, and a session is cited by ID and byte offsets alone.
+ * Unknown fields are rejected. A new optional field is added here first.
+ */
+export const EVIDENCE_SCHEMA_VERSION = 1;
+
+export const DigestSchema = z.string().regex(/^sha256:[0-9a-f]{64}$/, { error: "must be sha256: and 64 hex digits" });
+/** A full commit ID, or "unknown" without Git (NEW-01). */
+export const CommitSchema = z.string().regex(/^(?:unknown|[0-9a-f]{40}|[0-9a-f]{64})$/, { error: "must be a full commit ID or unknown" });
+const TimeSchema = z.iso.datetime({ error: "must be a UTC time such as 2026-01-31T12:00:00Z" });
+const LocalIdSchema = z.string().regex(LOCAL_ID_PATTERN, { error: "must match ^[A-Z][A-Z0-9_-]*$" });
+const line = z.string().min(1).refine((s) => !/[\r\n]/.test(s), { error: "must be a single line" });
+/** First and last line, 1-based and inclusive. */
+export const LineRangeSchema = z
+  .tuple([z.int().min(1), z.int().min(1)])
+  .refine(([from, to]) => from <= to, { error: "must run from first to last line" });
+
+/** Lines of the analyzed commit that show the behavior. */
+export const SourceReferenceSchema = z.strictObject({
+  path: RelativePathSchema,
+  lines: LineRangeSchema,
+  /** Text found inside the range. */
+  quote: z.string().min(1).optional(),
+});
+/** A pointer to a covering test. It never claims that the test passes (REV-05). */
+export const TestReferenceSchema = z.strictObject({ path: RelativePathSchema, name: line });
+
+/** Why a rule is `{disputed}`, or a known regression (GIT-05, GIT-06). */
+export const DisputeSchema = z.strictObject({
+  /** `regression` once `resolve --regression` has accepted the rule over the code. */
+  status: z.enum(["open", "regression"]),
+  kind: z.enum(["changed", "removed"]),
+  commit: CommitSchema,
+  path: RelativePathSchema,
+  hunk: z.string(),
+  before: z.string(),
+  after: z.string(),
+  sources: z.array(SourceReferenceSchema).default([]),
+  tests: z.array(TestReferenceSchema).default([]),
+  /** The replacement `resolve --intended` would write; null for removed behavior. */
+  proposed: z.strictObject({ text: line, example: line.optional() }).nullable(),
+  time: TimeSchema.nullable(),
+  /** The model that reported the change and worded `proposed`. Absent in a dispute recorded before this was kept. */
+  model: line.nullable().optional(),
+});
+
+/** A finding `resolve --dismiss` settled, kept so the same change does not raise it again. */
+export const DismissalSchema = z.strictObject({
+  reason: line,
+  commit: CommitSchema,
+  path: RelativePathSchema,
+  /** Digest of the change that was dismissed; see `changeDigest`. */
+  change_digest: DigestSchema,
+  time: TimeSchema.nullable(),
+});
+
+/** A citation into a locally stored session: IDs and offsets, never its text (CAP-04). */
+export const SessionCitationSchema = z.strictObject({
+  session: line,
+  event: line,
+  /** Half-open UTF-8 byte offsets into the stored redacted event text. */
+  bytes: z.tuple([z.int().min(0), z.int().min(0)]).refine(([a, b]) => a < b, { error: "must be a nonempty half-open range" }),
+  use: z.enum(["confirmation", "rationale", "context"]),
+});
+
+export const ORIGINS = ["document", "sync", "session", "hand"] as const;
+
+/**
+ * How a rule was entered when nobody typed it into the Markdown and no run
+ * read it from code: the audit trail of a requirement added on a person's
+ * behalf. The tool cannot tell an agent acting on instruction from one acting
+ * on its own, so this record is what a person checks later.
+ *
+ * - `cli`: a person ran `speckeeper add`.
+ * - `agent`: a coding agent called a tool of `speckeeper mcp`. `tool` names it.
+ * - `import`: `speckeeper copy` carried the rule over from another project;
+ *   `from` says which, at which commit, and the label it had there.
+ *
+ * Such a rule is a human decision, so its `origin` is `hand` (DOC-07).
+ */
+export const ENTRY_KINDS = ["cli", "agent", "import"] as const;
+export const EntrySchema = z.strictObject({
+  via: z.enum(ENTRY_KINDS),
+  /** The command or tool that wrote it, such as `add`, `mcp.add_requirement` or `copy`. */
+  tool: line,
+  time: TimeSchema,
+  /** The client that called the tool, as it named itself. Not verified. */
+  client: line.optional(),
+  /** Why, in the caller's words. */
+  note: line.optional(),
+  from: z
+    .strictObject({
+      /** The source project's ID, never its path (PRV-04). */
+      project: line,
+      commit: CommitSchema,
+      label: z.enum(["confirmed", "observed", "disputed"]),
+    })
+    .optional(),
+});
+
+/**
+ * Who cited the code a rule is implemented by, and whether that code was
+ * committed. Information only: a rule's status is worked out from `sources`
+ * and `tests`, never from this.
+ */
+export const ImplementationSchema = z.strictObject({
+  /** HEAD, when every cited file was committed and unchanged there; null when cited code was only in the working tree. */
+  commit: z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, { error: "must be a full commit ID" }).nullable(),
+  by: z.enum(["person", "agent", "sync"]),
+  /** The command or tool, such as `implement`, `mcp.mark_implemented` or `sync`. */
+  tool: line,
+  time: TimeSchema,
+  client: line.optional(),
+  note: line.optional(),
+});
+
+/** Provenance of one rule. */
+export const RuleEvidenceSchema = z.strictObject({
+  origin: z.enum(ORIGINS),
+  /** The commit the rule was read from. */
+  commit: CommitSchema,
+  time: TimeSchema.nullable(),
+  /** The model that wrote the text; null for a person. */
+  model: line.nullable(),
+  /** Digest of the rule text as written; see `digestText`. */
+  digest: DigestSchema,
+  sources: z.array(SourceReferenceSchema),
+  tests: z.array(TestReferenceSchema),
+  /** Why a person should decide on this rule (NEW-06). */
+  confirm_hint: line.optional(),
+  dispute: DisputeSchema.optional(),
+  dismissed: z.array(DismissalSchema).optional(),
+  sessions: z.array(SessionCitationSchema).optional(),
+  entered: EntrySchema.optional(),
+  implemented: ImplementationSchema.optional(),
+});
+
+/** A rule a person rejected, not proposed again while the cited lines are unchanged (DOC-11). */
+export const RejectedRuleSchema = z.strictObject({
+  /** The ID it had, never to be used again; null when it never had one. */
+  id: LocalIdSchema.nullable(),
+  digest: DigestSchema,
+  sources: z.array(z.strictObject({ path: RelativePathSchema, lines: LineRangeSchema, digest: DigestSchema })),
+  reason: line.optional(),
+  time: TimeSchema.nullable(),
+});
+
+export const EvidenceFileSchema = z.strictObject({
+  schema: z.literal(EVIDENCE_SCHEMA_VERSION, { error: `must be ${EVIDENCE_SCHEMA_VERSION}` }),
+  document: z.string().regex(DOCUMENT_ID_PATTERN, { error: "must be a document ID" }),
+  rules: z.record(LocalIdSchema, RuleEvidenceSchema),
+  rejected: z.array(RejectedRuleSchema).default([]),
+});
+
+export type SourceReference = z.infer<typeof SourceReferenceSchema>;
+export type TestReference = z.infer<typeof TestReferenceSchema>;
+export type Dispute = z.infer<typeof DisputeSchema>;
+export type Dismissal = z.infer<typeof DismissalSchema>;
+export type SessionCitation = z.infer<typeof SessionCitationSchema>;
+export type Origin = (typeof ORIGINS)[number];
+export type Entry = z.infer<typeof EntrySchema>;
+export type Implementation = z.infer<typeof ImplementationSchema>;
+export type RuleEvidence = z.infer<typeof RuleEvidenceSchema>;
+export type RejectedRule = z.infer<typeof RejectedRuleSchema>;
+export type EvidenceFile = z.infer<typeof EvidenceFileSchema>;

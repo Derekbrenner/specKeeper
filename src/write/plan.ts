@@ -1,0 +1,347 @@
+import { findRule, isBarePrefix, parseDocument } from "../documents/index.ts";
+import type { SpecDocument, SpecItem } from "../documents/index.ts";
+import { applyOperation, createDocument } from "../edits/index.ts";
+import type { EditEffect, EditFailureReason, EditOperation, NewDocument } from "../edits/index.ts";
+import {
+  RejectedRuleSchema,
+  RuleEvidenceSchema,
+  digestText,
+  emptyEvidence,
+  evidencePath,
+  isEmptyEvidence,
+  parseEvidence,
+  repairEvidence,
+  ruleProvenance,
+  sameEvidence,
+  serializeEvidence,
+} from "../evidence/index.ts";
+import type { EvidenceFile, EvidenceRepair, RejectedRule, RuleEvidence } from "../evidence/index.ts";
+
+/**
+ * A rule's evidence as a caller gives it. Leave `digest` out: the write path
+ * records the text it wrote, and keeps the digest it had when it wrote none.
+ */
+export type EvidenceDraft = Omit<RuleEvidence, "digest"> & { readonly digest?: string };
+
+/**
+ * New evidence for a rule: the whole entry, null to remove it, or a function
+ * of the present entry and the rule as it stands after the operation. A
+ * function must be pure: it runs again when a file changes during the write.
+ */
+export type EvidenceUpdate =
+  | EvidenceDraft
+  | null
+  | ((current: RuleEvidence | null, rule: SpecItem) => EvidenceDraft | null);
+
+/** One edit operation and the evidence for the rule it produces. */
+export interface ChangeStep {
+  readonly operation: EditOperation;
+  /** For `add` the new rule, for `supersede` the replacement, otherwise the rule named. Not for `allocate-ids` or `tag`. */
+  readonly evidence?: EvidenceUpdate;
+  /** Skip the step unless the rule's text is still this, the text the caller decided on. */
+  readonly expectText?: string;
+}
+
+/** Everything one command wants done to one document and its evidence. */
+export interface DocumentChange {
+  /** Relative to the project root, with forward slashes, under the spec root. */
+  readonly path: string;
+  /** Create the document first. Its rules are `add` steps, so they can carry evidence. */
+  readonly create?: Omit<NewDocument, "rules">;
+  /**
+   * Create the document from these bytes instead: a copy of another project's
+   * document (`speckeeper copy`). Refused when the file exists or the bytes are
+   * not a writable document. The steps then apply to it.
+   */
+  readonly createFrom?: Uint8Array;
+  readonly steps?: readonly ChangeStep[];
+  /** Evidence changes that go with no Markdown change, by local rule ID. */
+  readonly evidence?: Readonly<Record<string, EvidenceUpdate>>;
+  /**
+   * Rejections to record (DOC-11), with a `remove` step for the rule. One whose
+   * rule is still in the document afterwards, because its step was skipped, is
+   * not recorded. The IDs are never allocated again.
+   */
+  readonly reject?: readonly RejectedRule[];
+  /** Bring the evidence in line with the Markdown afterwards (APP-06). */
+  readonly repairEvidence?: boolean;
+}
+
+/** Who is acting. A tool run may touch only observed rules whose text is its own (TRUST-01, DOC-08). */
+export type Actor = "tool" | "person";
+
+export interface PlanContext {
+  readonly actor: Actor;
+  /** HEAD, or "unknown". */
+  readonly commit: string;
+  readonly time: string;
+}
+
+export type SkipReason =
+  | "path-rejected"
+  | "uncommitted-changes"
+  | "changed-during-write"
+  | "missing-file"
+  | "already-exists"
+  | "not-writable"
+  | "invalid-evidence"
+  | "write-failed"
+  | Exclude<EditFailureReason, StepSkipReason>;
+
+type StepSkipReason = Extract<EditFailureReason, "unknown-rule" | "rule-archived" | "label-mismatch"> | "rule-changed" | "hand-edited" | "human-decision";
+
+/** A rule a step left alone while the rest of the file went ahead. */
+export interface SkippedRule {
+  readonly documentId: string;
+  readonly ruleId: string;
+  readonly reason: StepSkipReason;
+  readonly message: string;
+}
+
+/** What one document and its evidence file will become, from the bytes both had. */
+export interface FilePlan {
+  readonly path: string;
+  readonly documentId: string;
+  readonly document: SpecDocument;
+  readonly base: Uint8Array | null;
+  readonly next: Uint8Array;
+  readonly markdownChanged: boolean;
+  readonly evidenceFile: string;
+  readonly evidenceBase: Uint8Array | null;
+  /** Null when there is to be no evidence file. */
+  readonly evidenceNext: Uint8Array | null;
+  readonly evidenceChanged: boolean;
+  readonly effects: readonly EditEffect[];
+  readonly skippedRules: readonly SkippedRule[];
+  readonly repairs: readonly EvidenceRepair[];
+}
+
+export type PlanResult =
+  | { readonly ok: true; readonly plan: FilePlan }
+  | { readonly ok: false; readonly reason: SkipReason; readonly message: string };
+
+/** Refusals about one rule having moved on since the caller looked. They skip the step, not the file. */
+function isRuleLevel(reason: EditFailureReason): reason is Extract<EditFailureReason, StepSkipReason> {
+  return reason === "unknown-rule" || reason === "rule-archived" || reason === "label-mismatch";
+}
+
+/** Why a document refuses writes, in words that say what to do about it. */
+export function blockedMessage(doc: SpecDocument): string {
+  const bare = doc.rules.map((r) => r.id).filter((id): id is string => id !== null && isBarePrefix(id));
+  const shared = [...new Set(bare.filter((id, i) => bare.indexOf(id) !== i))];
+  if (shared.length > 0) {
+    return shared
+      .map((id) => `several rules are tagged [${id}], so which example belongs to which is unclear; number them by hand, such as [${id}-01] and [${id}-02], with their examples`)
+      .join("; ");
+  }
+  const blocking = doc.diagnostics.filter((d) => d.blocksWrites);
+  return `the document cannot be written to: ${blocking.map((d) => `line ${d.line}: ${d.message}`).join("; ")}`;
+}
+
+/**
+ * Works out a document's new bytes and evidence. Pure apart from
+ * `readEvidence`, so it can run again on newer bytes (APP-03).
+ */
+export function planDocument(
+  change: DocumentChange,
+  base: Uint8Array | null,
+  readEvidence: (path: string) => Uint8Array | null,
+  context: PlanContext,
+): PlanResult {
+  const { path } = change;
+  let bytes: Uint8Array;
+  if (change.create && change.createFrom) throw new Error(`give create or createFrom for ${path}, not both`);
+  if (change.createFrom) {
+    if (base !== null) return { ok: false, reason: "already-exists", message: "the file already exists" };
+    bytes = change.createFrom;
+  } else if (change.create) {
+    if (base !== null) return { ok: false, reason: "already-exists", message: "the file already exists" };
+    const created = createDocument(change.create, { path });
+    if (!created.ok) return { ok: false, reason: fileReason(created.error.reason), message: created.error.message };
+    bytes = created.bytes;
+  } else {
+    if (base === null) return { ok: false, reason: "missing-file", message: "the file does not exist" };
+    bytes = base;
+  }
+  let doc = parseDocument(bytes, path);
+  if (!doc.writable || doc.id === null) return { ok: false, reason: "not-writable", message: blockedMessage(doc) };
+  const documentId = doc.id;
+
+  const evidenceFile = evidencePath(documentId);
+  const evidenceBase = readEvidence(evidenceFile);
+  let before: EvidenceFile | null = null;
+  if (evidenceBase !== null) {
+    const parsed = parseEvidence(evidenceBase, documentId);
+    if (!parsed.ok) {
+      return { ok: false, reason: "invalid-evidence", message: `${evidenceFile}: ${parsed.message}; restore it from Git or delete it` };
+    }
+    before = parsed.file;
+  }
+  const rules: Record<string, RuleEvidence> = { ...before?.rules };
+  const rejected: RejectedRule[] = [...(before?.rejected ?? [])];
+
+  /** Applies an update. `written` is true when the tool or person just wrote this very text. */
+  const record = (id: string, update: EvidenceUpdate, written: boolean): void => {
+    const rule = findRule(doc, id)!;
+    const current = rules[id] ?? null;
+    const draft = typeof update === "function" ? update(current, rule) : update;
+    if (draft === null) {
+      delete rules[id];
+      return;
+    }
+    const digest = draft.digest ?? (written || current === null ? digestText(rule.text) : current.digest);
+    const next = RuleEvidenceSchema.parse({ ...draft, digest });
+    // The same facts recorded again keep their time, so a rerun changes no bytes.
+    rules[id] = current !== null && sameEvidence(current, next) ? current : next;
+  };
+  const dropDispute = (id: string): void => {
+    const current = rules[id];
+    if (!current?.dispute) return;
+    const { dispute: _, ...rest } = current;
+    rules[id] = rest;
+  };
+
+  // Spent IDs: rejected before, or by this very change.
+  const reservedIds = [...rejected, ...(change.reject ?? [])].flatMap((r) => (r.id === null ? [] : [r.id]));
+
+  const effects: EditEffect[] = [];
+  const skippedRules: SkippedRule[] = [];
+  for (const { operation, evidence, expectText } of change.steps ?? []) {
+    const named = operation.op === "add" || operation.op === "allocate-ids" ? null : (operation.id ?? null);
+    if (named !== null) {
+      const refusal = guard(doc, operation, named, rules[named] ?? null, expectText, context.actor);
+      if (refusal) {
+        skippedRules.push({ documentId, ruleId: named, ...refusal });
+        continue;
+      }
+    }
+    const result = applyOperation(bytes, operation, { path, reservedIds });
+    if (!result.ok) {
+      const { reason, message, id } = result.error;
+      if (named !== null && isRuleLevel(reason)) {
+        skippedRules.push({ documentId, ruleId: id ?? named, reason, message });
+        continue;
+      }
+      return { ok: false, reason: fileReason(reason), message };
+    }
+    bytes = result.bytes;
+    doc = result.document;
+    const effect = result.effects[0]!;
+    effects.push(effect);
+    switch (effect.op) {
+      case "add":
+        // An entry left by a rule someone deleted says nothing about the new one.
+        delete rules[effect.id];
+        if (evidence !== undefined) record(effect.id, evidence, true);
+        break;
+      case "supersede":
+        dropDispute(effect.id);
+        delete rules[effect.newId];
+        if (evidence !== undefined) record(effect.newId, evidence, true);
+        break;
+      case "remove":
+        delete rules[effect.id];
+        break;
+      case "allocate-ids":
+        for (const { to } of effect.allocated) delete rules[to];
+        break;
+      case "tag":
+        // Tags are in the front matter only: they are no part of what the evidence describes.
+        break;
+      case "retire":
+      case "set-marker":
+        if (effect.op === "retire" || effect.to !== "disputed") dropDispute(effect.id);
+        if (evidence !== undefined) record(effect.id, evidence, false);
+        break;
+      case "rewrite": {
+        const written = operation.op === "rewrite" && operation.text !== undefined;
+        if (evidence !== undefined) record(effect.id, evidence, written);
+        else if (written && effect.changed && rules[effect.id]) {
+          record(effect.id, (current) => handOrTool(current!, context), true);
+        }
+        break;
+      }
+    }
+  }
+
+  for (const [id, update] of Object.entries(change.evidence ?? {})) {
+    if (findRule(doc, id)) record(id, update, false);
+    else skippedRules.push({ documentId, ruleId: id, reason: "unknown-rule", message: `no rule [${id}] in ${documentId}` });
+  }
+  for (const item of change.reject ?? []) {
+    const next = RejectedRuleSchema.parse(item);
+    if (next.id !== null && findRule(doc, next.id)) continue;
+    const key = (r: RejectedRule): string => JSON.stringify([r.id, r.digest, r.sources.map((s) => [s.path, s.lines, s.digest])]);
+    if (!rejected.some((r) => key(r) === key(next))) rejected.push(next);
+  }
+
+  let after: EvidenceFile = { ...(before ?? emptyEvidence(documentId)), rules, rejected };
+  let repairs: readonly EvidenceRepair[] = [];
+  if (change.repairEvidence) ({ file: after, repairs } = repairEvidence(doc, after, context));
+
+  // Compared by meaning, so a file someone reformatted is not rewritten for that alone.
+  const evidenceChanged =
+    before === null ? !isEmptyEvidence(after) : serializeEvidence(before) !== serializeEvidence(after);
+  const evidenceNext = !evidenceChanged
+    ? evidenceBase
+    : isEmptyEvidence(after)
+      ? null
+      : Buffer.from(serializeEvidence(after), "utf8");
+
+  return {
+    ok: true,
+    plan: {
+      path,
+      documentId,
+      document: doc,
+      base,
+      next: bytes,
+      markdownChanged: base === null || Buffer.compare(base, bytes) !== 0,
+      evidenceFile,
+      evidenceBase,
+      evidenceNext,
+      evidenceChanged,
+      effects,
+      skippedRules,
+      repairs,
+    },
+  };
+}
+
+function fileReason(reason: EditFailureReason): SkipReason {
+  return isRuleLevel(reason) ? "unexpected-result" : reason;
+}
+
+/** A person's rewording is of hand origin. A tool's keeps what was known. */
+function handOrTool(current: RuleEvidence, context: PlanContext): EvidenceDraft {
+  const { digest: _, ...rest } = current;
+  return context.actor === "person" ? { ...rest, origin: "hand", model: null, time: context.time } : { ...rest, time: context.time };
+}
+
+function guard(
+  doc: SpecDocument,
+  operation: EditOperation,
+  id: string,
+  entry: RuleEvidence | null,
+  expectText: string | undefined,
+  actor: Actor,
+): Pick<SkippedRule, "reason" | "message"> | null {
+  const rule = doc.rules.find((r) => r.id === id);
+  if (!rule) return null; // The edit engine reports it.
+  if (expectText !== undefined && rule.text !== expectText) {
+    return { reason: "rule-changed", message: `rule [${id}] was reworded since it was read; left alone` };
+  }
+  if (actor === "person" || operation.op === "set-marker") return null;
+  if (operation.op === "remove") {
+    return { reason: "human-decision", message: `only a person rejects a rule; a run moves [${id}] to History instead` };
+  }
+  if (rule.label !== "observed") {
+    return { reason: "human-decision", message: `rule [${id}] is ${rule.label}; only a person changes it` };
+  }
+  const provenance = ruleProvenance(rule, entry);
+  if (provenance !== "recorded") {
+    const why = provenance === "hand" ? "was written by hand" : "was edited by hand";
+    return { reason: "hand-edited", message: `observed rule [${id}] ${why}; left alone` };
+  }
+  return null;
+}

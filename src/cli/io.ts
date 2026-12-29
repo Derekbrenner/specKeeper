@@ -1,0 +1,25 @@
+/** What a command may touch besides the file system. Tests substitute their own. */
+export interface CliIo {
+  readonly cwd: string;
+  readonly stdout: (text: string) => void;
+  readonly stderr: (text: string) => void;
+  /** Asks the person a yes or no question. Absent when nobody can answer, as in a script. */
+  readonly ask?: (question: string) => Promise<boolean>;
+}
+
+/** Exit codes shared by every command (REV-06). */
+export const EXIT_OK = 0;
+/** Validation errors or a failed run. */
+export const EXIT_FAILED = 1;
+/** The command line itself was wrong. */
+export const EXIT_USAGE = 2;
+
+export class UsageError extends Error {}
+
+export interface Command {
+  readonly name: string;
+  readonly usage: string;
+  readonly summary: string;
+  /** Returns the process exit code. */
+  readonly run: (args: readonly string[], io: CliIo) => Promise<number>;
+}

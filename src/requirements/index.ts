@@ -1,0 +1,54 @@
+/**
+ * Requirements: every rule with its implementation status beside its trust
+ * label, and what a person or an agent acting for one does about them.
+ *
+ * - `loadRequirements`, `buildRequirements`: the list, with filters. Behind
+ *   `speckeeper requirements` and the MCP tool `list_requirements`.
+ * - `addRequirement`, `markImplemented`, `clearImplementation`: behind
+ *   `speckeeper add`, `speckeeper implement` and the MCP tools.
+ * - `tagRules`, `groupRequirements`: tags on rules and documents, and counts per tag.
+ * - `copyRequirements`: behind `speckeeper copy`.
+ *
+ * Status is worked out from evidence and the cited files (`ruleStatus`); it
+ * is never written in the Markdown and is not part of the review model.
+ */
+export { STATUS_TAGS, checkCode, checkTest, isKnownStatus, locateQuote, ruleStatus, statusPhrase, testNamed } from "./status.ts";
+export type { CitationState, CitedCode, CitedTest, KnownStatus, RequirementStatus, SourceReader, SourceText, StatusReport } from "./status.ts";
+export { buildRequirements, documentCovers, requirementOrigin, toRequirement } from "./model.ts";
+export type {
+  CoveredPath,
+  Requirement,
+  RequirementCounts,
+  RequirementLabel,
+  RequirementOrigin,
+  RequirementsFilter,
+  RequirementsInput,
+  RequirementsModel,
+} from "./model.ts";
+export { citedPaths, coveredPaths, loadRequirement, loadRequirements, readWorkingTree } from "./load.ts";
+export type { LoadRequirementsOptions, RequirementDetail } from "./load.ts";
+export {
+  AddRequirementSchema,
+  AddressSchema,
+  ClearImplementationSchema,
+  CodeReferenceSchema,
+  DocumentIdSchema,
+  MAX_EXAMPLES,
+  MAX_NOTE_CHARS,
+  MAX_QUOTE_CHARS,
+  MAX_REFERENCES,
+  MAX_TEXT_CHARS,
+  MAX_TAG_TARGETS,
+  MarkImplementedSchema,
+  TagRulesSchema,
+  TestReferenceInputSchema,
+} from "./schema.ts";
+export type { AddRequirementInput, ClearImplementationInput, CodeReference, MarkImplementedInput, TagRulesInput, TestReferenceInput } from "./schema.ts";
+export { addRequirement, checkCitations, clearImplementation, defaultPrefix, documentPathFor, markImplemented } from "./actions.ts";
+export type { Acting, AddRequirementReport, CheckedCitations, CitationProblem, ImplementReport, RequirementActionOptions } from "./actions.ts";
+export { tagRules } from "./tag-rules.ts";
+export type { TagReport, TagResult } from "./tag-rules.ts";
+export { dimensionsInUse, groupRequirements, inspectTags, matchesTags, tagFilters } from "./tags.ts";
+export type { DimensionInUse, GroupCounts, RequirementGroup, RequirementGroups, TagFilter, TagFinding, TagFindingCode } from "./tags.ts";
+export { DISPUTED_SIDES, copyRequirements } from "./copy.ts";
+export type { CopiedDocument, CopyReport, CopyTarget, DisputedSide, HeldRule } from "./copy.ts";

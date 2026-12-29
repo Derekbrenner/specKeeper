@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/*
+ * Colors are semantic and switch with the system theme, so components never
+ * name a light or dark color. Labels have their own three colors, but no label
+ * is told apart by color alone: each has its own icon, word and edge style.
+ */
+:root {
+  color-scheme: light dark;
+  --bg: #f7f6f3;
+  --surface: #ffffff;
+  --sunken: #efede8;
+  --ink: #1d1b18;
+  --muted: #5f5a52;
+  --faint: #8a847a;
+  --line: #e2dfd8;
+  --line-strong: #c9c4ba;
+  --accent: #3f4fc4;
+  --accent-soft: #e8ebfb;
+  --confirmed: #0b6b57;
+  --confirmed-soft: #e1f2ec;
+  --on-confirmed: #ffffff;
+  --observed: #2b5fa8;
+  --observed-soft: #e6eef9;
+  --disputed: #b3410e;
+  --disputed-soft: #fcebdf;
+  --on-disputed: #ffffff;
+  --error: #b42318;
+  --error-soft: #fde8e6;
+  --mark: #ffe58a;
+  --shadow: 0 1px 2px rgb(20 18 14 / 0.06), 0 8px 24px rgb(20 18 14 / 0.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121416;
+    --surface: #1a1d20;
+    --sunken: #0d0f10;
+    --ink: #e9e6e0;
+    --muted: #aaa49a;
+    --faint: #7c776e;
+    --line: #2a2e33;
+    --line-strong: #3c4148;
+    --accent: #9aa7ff;
+    --accent-soft: #23284a;
+    --confirmed: #5fd3b3;
+    --confirmed-soft: #12302a;
+    --on-confirmed: #06231c;
+    --observed: #8bb8f5;
+    --observed-soft: #16263d;
+    --disputed: #ffa066;
+    --disputed-soft: #3a2012;
+    --on-disputed: #2a1203;
+    --error: #ff8a80;
+    --error-soft: #3a1512;
+    --mark: #6b5600;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-confirmed: var(--confirmed);
+  --color-confirmed-soft: var(--confirmed-soft);
+  --color-on-confirmed: var(--on-confirmed);
+  --color-observed: var(--observed);
+  --color-observed-soft: var(--observed-soft);
+  --color-disputed: var(--disputed);
+  --color-disputed-soft: var(--disputed-soft);
+  --color-on-disputed: var(--on-disputed);
+  --color-error: var(--error);
+  --color-error-soft: var(--error-soft);
+  --color-mark: var(--mark);
+  --shadow-pop: var(--shadow);
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 7.5rem;
+  }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    text-rendering: optimizeLegibility;
+  }
+  a {
+    color: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  mark {
+    background: var(--mark);
+    color: inherit;
+    border-radius: 2px;
+    padding: 0 1px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+  }
+}
+
+@layer components {
+  /* Inline code from spec text. */
+  .code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    background: var(--sunken);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0.08em 0.32em;
+    overflow-wrap: anywhere;
+  }
+  /* Markup from a spec file that is shown and never interpreted. */
+  .code-raw {
+    border-style: dashed;
+    color: var(--muted);
+  }
+  .ref {
+    color: var(--accent);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+    text-underline-offset: 2px;
+    overflow-wrap: anywhere;
+  }
+  .ref:hover {
+    text-decoration-color: currentColor;
+  }
+  .ref-missing {
+    text-decoration: underline wavy var(--error);
+    text-underline-offset: 3px;
+  }
+
+  /* A rule arrived at through a link flashes once so the eye finds it. */
+  .flash {
+    animation: flash 1.4s ease-out 1;
+  }
+  @keyframes flash {
+    0%,
+    25% {
+      box-shadow: 0 0 0 3px var(--accent);
+    }
+    100% {
+      box-shadow: 0 0 0 3px transparent;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .flash {
+      animation-duration: 0.01s;
+    }
+  }
+}

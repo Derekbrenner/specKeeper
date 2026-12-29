@@ -1,0 +1,31 @@
+{
+  "findings": [
+    {
+      "doc": "combat.weapons",
+      "rule": "LASER-01",
+      "kind": "behavior_changed",
+      "before": "Damage is subtracted from the target inside fireLaser.",
+      "after": "Damage is queued and applied by the next step.",
+      "evidence": [
+        {
+          "path": "src/combat/weapons.ts",
+          "lines": [
+            14,
+            17
+          ],
+          "quote": "tick: world.tick + 1"
+        }
+      ],
+      "tests": [
+        {
+          "path": "src/combat/weapons.test.ts",
+          "name": "laser damages one tick later"
+        }
+      ],
+      "proposed": {
+        "text": "A laser hit applies its damage one tick after it is fired.",
+        "example": "Given a laser hit on tick 42, target health drops by 10 on tick 43."
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+/**
+ * Documents: read spec files from bytes into front matter, sections, rules,
+ * examples and markers, each with exact UTF-8 byte spans, and validate them.
+ * Nothing here writes, and nothing here serializes a document.
+ */
+export { SourceText, findInvalidUtf8, sliceBytes } from "./source.ts";
+export type { LineEnd, LineEnding, Position, Span } from "./source.ts";
+
+export {
+  DOCUMENT_ID_PATTERN,
+  LOCAL_ID_PATTERN,
+  formatAddress,
+  isBarePrefix,
+  isDocumentId,
+  isLocalId,
+  nextLocalId,
+  parseAddress,
+  parseLocalId,
+  parseMarker,
+} from "./ids.ts";
+export type { Address, LocalIdParts, MarkerKind, MarkerValue, RuleLabel } from "./ids.ts";
+
+export { compareDiagnostics, hasErrors } from "./diagnostics.ts";
+export type { Diagnostic, DiagnosticCode, Severity } from "./diagnostics.ts";
+
+export {
+  DOCUMENT_KINDS,
+  DOCUMENT_STATUSES,
+  FrontMatterSchema,
+  LINK_RELS,
+  SUPPORTED_SCHEMA,
+} from "./frontmatter.ts";
+export type {
+  DocumentKind,
+  DocumentLink,
+  DocumentStatus,
+  FrontMatter,
+  FrontMatterData,
+  FrontMatterField,
+  LinkRel,
+} from "./frontmatter.ts";
+
+export {
+  activeRules,
+  allocateLocalId,
+  archivedRules,
+  examplesFor,
+  findRule,
+  findSection,
+  parseDocument,
+  tagsFor,
+  usedLocalIds,
+} from "./document.ts";
+export type { ItemSection, Marker, Section, SectionRole, SpecDocument, SpecItem } from "./document.ts";
+
+export {
+  MAX_TAG_KEY_CHARS,
+  MAX_TAG_VALUE_CHARS,
+  TAG_KEY_PATTERN,
+  TagKeySchema,
+  TagValueSchema,
+  formatTags,
+  tagValues,
+} from "./tags.ts";
+export type { FrontMatterTags, RuleTagEntry, TagEntry, Tags } from "./tags.ts";
+
+export { buildSpecSet, resolveAddress } from "./set.ts";
+export type { Resolution, SpecSet } from "./set.ts";
+
+export { loadSpecSet } from "./load.ts";
+export type { SpecLocation } from "./load.ts";

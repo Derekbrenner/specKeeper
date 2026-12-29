@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>SpecKeeper</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js"></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-confirmed" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M5.1 8.3l2 2 3.9-4.3"/></symbol>
+    <symbol id="i-observed" viewBox="0 0 16 16"><path d="M1.3 8S3.8 3.6 8 3.6 14.7 8 14.7 8 12.2 12.4 8 12.4 1.3 8 1.3 8z"/><circle cx="8" cy="8" r="1.9"/></symbol>
+    <symbol id="i-disputed" viewBox="0 0 16 16"><path d="M8 1.9l6.6 11.6H1.4L8 1.9z"/><path d="M8 6.3v3.4M8 11.6v.2"/></symbol>
+    <symbol id="i-superseded" viewBox="0 0 16 16"><path d="M2.5 3.5v9M5.5 8h8M10.3 4.6L13.7 8l-3.4 3.4"/></symbol>
+    <symbol id="i-retired" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M3.7 12.3l8.6-8.6"/></symbol>
+    <symbol id="i-unknown" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M6.2 6.4a1.9 1.9 0 113 1.5c-.7.5-1.2.9-1.2 1.7M8 11.6v.2"/></symbol>
+    <symbol id="i-error" viewBox="0 0 16 16"><path d="M5.4 1.75h5.2l3.65 3.65v5.2l-3.65 3.65H5.4L1.75 10.6V5.4L5.4 1.75z"/><path d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"/></symbol>
+    <symbol id="i-note" viewBox="0 0 16 16"><rect x="1.9" y="1.9" width="12.2" height="12.2" rx="2.5"/><path d="M8 7.3v4M8 4.6v.2"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.2v-.2a1.5 1.5 0 00-1.5-1.5H4A1.5 1.5 0 002.5 3v5A1.5 1.5 0 004 9.5h.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 16 16"><path d="M3 8.5l3.2 3.2L13 4.6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4l3.6 3.6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 16 16"><path d="M2 4h12M2 8h12M2 12h12"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M8 1.75v12.5" /><path d="M8 4.5a3.5 3.5 0 010 7z" class="fill"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.8 9.2a2.8 2.8 0 004 0l2-2a2.8 2.8 0 00-4-4l-.7.7"/><path d="M9.2 6.8a2.8 2.8 0 00-4 0l-2 2a2.8 2.8 0 004 4l.7-.7"/></symbol>
+  </defs>
+</svg>
+
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <button id="menu-btn" class="icon-btn" type="button" aria-label="Show documents" aria-controls="sidebar" aria-expanded="false">
+    <svg class="icon"><use href="#i-menu"/></svg>
+  </button>
+  <a class="brand" href="#/" title="Project overview">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <span id="project-name">SpecKeeper</span>
+  </a>
+  <div class="search">
+    <svg class="icon"><use href="#i-search"/></svg>
+    <input id="search" type="search" placeholder="Search rules, IDs and addresses" aria-label="Search rules, IDs and addresses" autocomplete="off" spellcheck="false">
+    <kbd aria-hidden="true">/</kbd>
+  </div>
+  <span id="live" class="live" role="status" aria-live="polite"></span>
+  <button id="theme-btn" class="icon-btn" type="button" aria-label="Theme: follow system">
+    <svg class="icon"><use href="#i-theme"/></svg>
+  </button>
+  <button id="help-btn" class="icon-btn" type="button" aria-label="Keyboard shortcuts and labels">?</button>
+</header>
+
+<div class="layout">
+  <nav id="sidebar" aria-label="Documents"></nav>
+  <main id="main" tabindex="-1">
+    <p class="loading">Reading specs…</p>
+  </main>
+</div>
+<div id="scrim"></div>
+
+<dialog id="help" aria-labelledby="help-title">
+  <h2 id="help-title">Reading this view</h2>
+  <div id="help-legend"></div>
+  <h3>Keyboard</h3>
+  <dl class="keys">
+    <dt><kbd>/</kbd></dt><dd>Search rules, IDs and addresses</dd>
+    <dt><kbd>j</kbd> <kbd>k</kbd></dt><dd>Next and previous rule</dd>
+    <dt><kbd>c</kbd></dt><dd>Copy the selected rule's address</dd>
+    <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous and next document</dd>
+    <dt><kbd>o</kbd></dt><dd>Project overview</dd>
+    <dt><kbd>a</kbd></dt><dd>Needs attention</dd>
+    <dt><kbd>w</kbd></dt><dd>Whole project on one page</dd>
+    <dt><kbd>Esc</kbd></dt><dd>Clear the search</dd>
+  </dl>
+  <p class="help-note">Paste an address such as <code>doc.id#RULE-01</code> into the search box and press Enter to open it. This view is read-only and updates when spec files change.</p>
+  <form method="dialog"><button type="submit" class="btn">Close</button></form>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript><p class="loading">This viewer needs JavaScript. It loads nothing from outside this machine.</p></noscript>
+</body>
+</html>

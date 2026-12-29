@@ -1,0 +1,61 @@
+{
+  "proposal": "weapons",
+  "target": "combat.weapons",
+  "operations": [
+    {
+      "id": "laser",
+      "op": "add",
+      "local_id": "LASER-01",
+      "event": "e3",
+      "actor": "user",
+      "modality": "decided",
+      "quote": "A valid laser hit applies damage on the firing tick.",
+      "span": [
+        22,
+        74
+      ],
+      "requirement": "A valid laser hit applies damage on the firing tick.",
+      "example": "Given a valid laser hit on tick 42, target health decreases on tick 42.",
+      "example_cited": false,
+      "implementation": "observed",
+      "verification": "passed",
+      "review": "approve"
+    },
+    {
+      "id": "autocannon",
+      "op": "add",
+      "local_id": "AUTOCANNON-01",
+      "event": "e3",
+      "actor": "user",
+      "modality": "decided",
+      "quote": "Autocannon rounds travel over time.",
+      "span": [
+        75,
+        110
+      ],
+      "requirement": "Autocannon rounds travel over time.",
+      "example": "Given an autocannon round fired on tick 42 at a distant target, target health is unchanged on tick 42.",
+      "example_cited": false,
+      "implementation": "unknown",
+      "verification": "unknown",
+      "review": "defer"
+    }
+  ],
+  "displaced": [
+    "e1"
+  ],
+  "omit": [
+    "e2"
+  ],
+  "questions": [],
+  "synthetic_observation": {
+    "operation": "laser",
+    "revision": "A",
+    "path": "combat.rs",
+    "hunk": "@@ -10 +10 @@",
+    "command": "cargo test laser_damage",
+    "test": "laser_damage",
+    "result": "passed",
+    "observed_at": "2026-12-24T12:00:00Z"
+  }
+}

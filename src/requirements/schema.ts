@@ -1,0 +1,108 @@
+/**
+ * What the requirement actions accept. Everything here arrives from a command
+ * line or from an agent's tool call, so it is untrusted: bounded in size,
+ * strict about unknown fields, and never more than data (PRV-03).
+ */
+import { z } from "zod";
+import { DOCUMENT_ID_PATTERN, TagKeySchema } from "../documents/index.ts";
+import { ItemTextSchema, NewRuleIdSchema, PrefixSchema, TagsInputSchema } from "../edits/index.ts";
+import { LineRangeSchema } from "../evidence/index.ts";
+import { RelativePathSchema } from "../project/index.ts";
+
+export const MAX_TEXT_CHARS = 2000;
+export const MAX_EXAMPLES = 20;
+export const MAX_QUOTE_CHARS = 4000;
+export const MAX_REFERENCES = 50;
+export const MAX_NOTE_CHARS = 500;
+export const MAX_ID_CHARS = 100;
+export const MAX_TAG_TARGETS = 200;
+const MAX_PATH_CHARS = 1000;
+
+const bounded = (max: number, what: string) => z.string({ error: "must be a string" }).max(max, { error: `must be at most ${max} characters${what}` });
+
+/** One line of rule or example text: not blank, no line break, no leading `{marker}`. */
+export const RequirementTextSchema = bounded(MAX_TEXT_CHARS, "").pipe(ItemTextSchema);
+const oneLine = (max: number) =>
+  bounded(max, "")
+    .trim()
+    .min(1, { error: "must not be blank" })
+    .refine((s) => !/[\r\n\u2028\u2029]/.test(s), { error: "must be a single line" });
+export const NoteSchema = oneLine(MAX_NOTE_CHARS);
+const PathSchema = bounded(MAX_PATH_CHARS, "").pipe(RelativePathSchema);
+export const DocumentIdSchema = bounded(MAX_ID_CHARS, "").regex(DOCUMENT_ID_PATTERN, { error: "must be a document ID such as combat.weapons: lower case letters, digits, '.', '-' and '_', starting with a letter" });
+export const AddressSchema = bounded(2 * MAX_ID_CHARS + 1, "").regex(/^[a-z][a-z0-9_.-]*#[A-Z][A-Z0-9_-]*$/, { error: "must be a rule's address such as combat.weapons#LASER-01" });
+
+export const AddRequirementSchema = z
+  .strictObject({
+    /** The document to add to. It is created when no document has this ID. */
+    document: DocumentIdSchema,
+    /** An explicit ID for the rule, such as LASER-02. Give this or `prefix`, or neither. */
+    id: bounded(MAX_ID_CHARS, "").pipe(NewRuleIdSchema).optional(),
+    /** The next free ID with this prefix is allocated, such as LASER. */
+    prefix: bounded(MAX_ID_CHARS, "").pipe(PrefixSchema).optional(),
+    text: RequirementTextSchema,
+    examples: z.array(RequirementTextSchema).min(1, { error: "give at least one example" }).max(MAX_EXAMPLES, { error: `give at most ${MAX_EXAMPLES} examples` }),
+    /** For a document that is created: its title, and globs naming the code it covers. */
+    title: oneLine(200).optional(),
+    // Globs over the project's own files: a pattern that leaves the project matches nothing and is refused.
+    paths: z.array(oneLine(MAX_PATH_CHARS).pipe(RelativePathSchema)).max(MAX_REFERENCES).optional(),
+    /** Tags for the rule, by dimension, beside those the document gives all its rules. */
+    tags: TagsInputSchema.optional(),
+    /** Why it was added, for whoever audits it later. Kept in the evidence, not in the document. */
+    note: NoteSchema.optional(),
+  })
+  .refine((v) => v.id === undefined || v.prefix === undefined, { error: "give id or prefix, not both", path: ["id"] });
+export type AddRequirementInput = z.input<typeof AddRequirementSchema>;
+
+export const CodeReferenceSchema = z.strictObject({
+  path: PathSchema,
+  /** First and last line, 1-based and inclusive. */
+  lines: LineRangeSchema,
+  /** Text found inside those lines: the code that shows the behavior. */
+  quote: z.string({ error: "must be a string" }).min(1, { error: "must not be empty" }).max(MAX_QUOTE_CHARS, { error: `must be at most ${MAX_QUOTE_CHARS} characters` }),
+});
+export const TestReferenceInputSchema = z.strictObject({ path: PathSchema, name: oneLine(500) });
+export type CodeReference = z.infer<typeof CodeReferenceSchema>;
+export type TestReferenceInput = z.infer<typeof TestReferenceInputSchema>;
+
+export const MarkImplementedSchema = z
+  .strictObject({
+    address: AddressSchema,
+    /** The code that implements the rule. Replaces what was cited. Left out, the recorded citations stay and are checked again. */
+    code: z.array(CodeReferenceSchema).min(1, { error: "cite at least one place in the code" }).max(MAX_REFERENCES).optional(),
+    /** Tests that cover it. Replaces what was named. Left out, the recorded tests stay. */
+    tests: z.array(TestReferenceInputSchema).max(MAX_REFERENCES).optional(),
+    note: NoteSchema.optional(),
+  })
+  .refine((v) => v.code !== undefined || v.tests !== undefined, { error: "cite code, name a test, or both", path: ["code"] });
+export type MarkImplementedInput = z.input<typeof MarkImplementedSchema>;
+
+export const ClearImplementationSchema = z.strictObject({ address: AddressSchema, note: NoteSchema.optional() });
+export type ClearImplementationInput = z.input<typeof ClearImplementationSchema>;
+
+const keys = z.array(TagKeySchema).max(50).optional();
+export const TagRulesSchema = z
+  .strictObject({
+    /** Rules by address, and documents by ID for the defaults of all their rules. */
+    targets: z
+      .array(bounded(2 * MAX_ID_CHARS + 1, "").regex(/^[a-z][a-z0-9_.-]*(?:#[A-Z][A-Z0-9_-]*)?$/, { error: "must be a rule's address such as combat.weapons#LASER-01, or a document ID such as combat.weapons" }))
+      .min(1, { error: "name at least one rule or document" })
+      .max(MAX_TAG_TARGETS),
+    /** New values by dimension: one or several. They replace what was there. */
+    set: TagsInputSchema.optional(),
+    /** Dimensions to have no value in, an inherited one included. */
+    remove: keys,
+    /** For rules: dimensions in which the document's default applies again. */
+    inherit: keys,
+  })
+  .refine((v) => Object.keys(v.set ?? {}).length + (v.remove?.length ?? 0) + (v.inherit?.length ?? 0) > 0, { error: "say what to change: set, remove or inherit" })
+  .refine((v) => {
+    const all = [...Object.keys(v.set ?? {}), ...new Set(v.remove), ...new Set(v.inherit)];
+    return new Set(all).size === all.length;
+  }, { error: "a tag can be in only one of set, remove and inherit" });
+export type TagRulesInput = z.input<typeof TagRulesSchema>;
+
+/** One line per problem, `field: message`. */
+export function describeInput(error: z.ZodError): string {
+  return error.issues.map((issue) => (issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message)).join("; ");
+}

@@ -1,0 +1,29 @@
+--- a/src/combat/weapons.test.ts
++++ b/src/combat/weapons.test.ts
+@@ -10,11 +10,13 @@ test("missed laser deals no damage", () => {
+   assert.equal(target.health, 100);
+ });
+ 
+-test("laser damages on the firing tick", () => {
++test("laser damages one tick later", () => {
+   const w = world();
+   const target = { health: 100 };
+   fireLaser(w, target, true);
+-  assert.equal(w.tick, 42);
++  assert.equal(target.health, 100);
++  step(w);
++  assert.equal(w.tick, 43);
+   assert.equal(target.health, 90);
+ });
+ 
+--- a/src/combat/weapons.ts
++++ b/src/combat/weapons.ts
+@@ -13,7 +13,7 @@ export const AUTOCANNON_TRAVEL_TICKS = 3;
+ 
+ export function fireLaser(world: World, target: Target, hit: boolean): void {
+   if (!hit) return;
+-  target.health -= LASER_DAMAGE;
++  world.pending.push({ tick: world.tick + 1, target, damage: LASER_DAMAGE });
+ }
+ 
+ export function fireAutocannon(world: World, target: Target, hit: boolean): void {

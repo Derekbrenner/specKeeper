@@ -1,0 +1,147 @@
+import { createHash } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
+import { z } from "zod";
+import { EVIDENCE_DIR } from "../project/index.ts";
+import {
+  DismissalSchema,
+  DisputeSchema,
+  EVIDENCE_SCHEMA_VERSION,
+  EntrySchema,
+  EvidenceFileSchema,
+  ImplementationSchema,
+  RejectedRuleSchema,
+  RuleEvidenceSchema,
+  SessionCitationSchema,
+  SourceReferenceSchema,
+  TestReferenceSchema,
+} from "./schema.ts";
+import type { EvidenceFile, RuleEvidence } from "./schema.ts";
+
+/**
+ * Digest of a rule's text, or of cited source lines. Line endings count as
+ * `\n`, so a checkout that converts them does not look like an edit.
+ */
+export function digestText(text: string): string {
+  return `sha256:${createHash("sha256").update(text.replace(/\r\n?/g, "\n"), "utf8").digest("hex")}`;
+}
+
+/** Path of a document's evidence file, relative to the project root. */
+export function evidencePath(documentId: string): string {
+  return `${EVIDENCE_DIR}/${documentId}.json`;
+}
+
+export function emptyEvidence(documentId: string): EvidenceFile {
+  return { schema: EVIDENCE_SCHEMA_VERSION, document: documentId, rules: {}, rejected: [] };
+}
+
+/** True when there is nothing worth a file. */
+export function isEmptyEvidence(file: EvidenceFile): boolean {
+  return Object.keys(file.rules).length === 0 && file.rejected.length === 0;
+}
+
+// ---------------------------------------------------------------------------
+// Serialization: keys in schema order, rules by ID, so equal content is equal bytes
+// ---------------------------------------------------------------------------
+
+type Json = Record<string, unknown>;
+
+/** `value` with its keys in the schema's order; undefined fields left out. */
+function ordered(schema: z.ZodObject, value: Json, nested: Record<string, (v: never) => unknown> = {}): Json {
+  const out: Json = {};
+  for (const key of Object.keys(schema.shape)) {
+    const v = value[key];
+    if (v === undefined) continue;
+    const inner = nested[key];
+    if (!inner || v === null) out[key] = v;
+    else out[key] = Array.isArray(v) ? v.map((x) => inner(x as never)) : inner(v as never);
+  }
+  return out;
+}
+
+const source = (v: Json): Json => ordered(SourceReferenceSchema, v);
+const testRef = (v: Json): Json => ordered(TestReferenceSchema, v);
+const proposed = (v: { text: string; example?: string }): Json =>
+  v.example === undefined ? { text: v.text } : { text: v.text, example: v.example };
+
+function orderedRule(rule: RuleEvidence): Json {
+  return ordered(RuleEvidenceSchema, rule, {
+    sources: source,
+    tests: testRef,
+    dispute: (v: Json) => ordered(DisputeSchema, v, { sources: source, tests: testRef, proposed }),
+    dismissed: (v: Json) => ordered(DismissalSchema, v),
+    sessions: (v: Json) => ordered(SessionCitationSchema, v),
+    entered: (v: Json) => ordered(EntrySchema, v, { from: (f: Json) => ({ project: f["project"], commit: f["commit"], label: f["label"] }) }),
+    implemented: (v: Json) => ordered(ImplementationSchema, v),
+  });
+}
+
+export function serializeEvidence(file: EvidenceFile): string {
+  const ids = Object.keys(file.rules).sort();
+  const out: Json = {
+    schema: file.schema,
+    document: file.document,
+    rules: Object.fromEntries(ids.map((id) => [id, orderedRule(file.rules[id]!)])),
+  };
+  if (file.rejected.length > 0) {
+    out["rejected"] = file.rejected.map((r) =>
+      ordered(RejectedRuleSchema, r, { sources: (s: Json) => ({ path: s["path"], lines: s["lines"], digest: s["digest"] }) }),
+    );
+  }
+  return JSON.stringify(out, null, 2) + "\n";
+}
+
+/** True when two entries say the same thing, whenever they were recorded. */
+export function sameEvidence(a: RuleEvidence, b: RuleEvidence): boolean {
+  const key = (e: RuleEvidence): string => JSON.stringify(orderedRule({ ...e, time: null }));
+  return key(a) === key(b);
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+export type EvidenceParse = { readonly ok: true; readonly file: EvidenceFile } | { readonly ok: false; readonly message: string };
+
+/** Parses an evidence file. `documentId` is the one its file name gives. */
+export function parseEvidence(bytes: Uint8Array | string, documentId: string): EvidenceParse {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(typeof bytes === "string" ? bytes : new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  } catch (e) {
+    return { ok: false, message: `not valid JSON: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  const parsed = EvidenceFileSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, message: parsed.error.issues.map((i) => `${i.path.join(".") || "file"}: ${i.message}`).join("; ") };
+  }
+  if (parsed.data.document !== documentId) {
+    return { ok: false, message: `names document ${parsed.data.document}, not ${documentId}` };
+  }
+  return { ok: true, file: parsed.data };
+}
+
+/** Every evidence file of a project by document ID. An unreadable one is present with its problem. */
+export type EvidenceMap = ReadonlyMap<string, EvidenceParse>;
+
+/** Reads all evidence. A project with none, or with the directory deleted, gives an empty map (DOC-07). */
+export async function loadEvidence(projectRoot: string): Promise<EvidenceMap> {
+  const map = new Map<string, EvidenceParse>();
+  let names: string[];
+  try {
+    names = await readdir(join(projectRoot, EVIDENCE_DIR));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return map;
+    throw e;
+  }
+  for (const name of names.sort()) {
+    if (!name.endsWith(".json") || name.startsWith(".")) continue;
+    const id = name.slice(0, -".json".length);
+    try {
+      map.set(id, parseEvidence(await readFile(join(projectRoot, EVIDENCE_DIR, name)), id));
+    } catch (e) {
+      map.set(id, { ok: false, message: `cannot read file: ${(e as NodeJS.ErrnoException).code ?? String(e)}` });
+    }
+  }
+  return map;
+}

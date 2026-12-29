@@ -1,0 +1,36 @@
+{
+  "statements": [
+    {
+      "kind": "conflict",
+      "doc": "combat.weapons",
+      "rule": "LASER-01",
+      "cites": { "event": "e1", "bytes": [0, 45], "quote": "Proposal: every projectile travels over time." },
+      "rationale": null,
+      "withdraws": null
+    },
+    {
+      "kind": "withdrawal",
+      "doc": null,
+      "rule": null,
+      "cites": { "event": "e3", "bytes": [0, 21], "quote": "Replace the proposal." },
+      "rationale": null,
+      "withdraws": { "event": "e1", "bytes": [0, 45], "quote": "Proposal: every projectile travels over time." }
+    },
+    {
+      "kind": "decision",
+      "doc": "combat.weapons",
+      "rule": "LASER-01",
+      "cites": { "event": "e3", "bytes": [22, 74], "quote": "A valid laser hit applies damage on the firing tick." },
+      "rationale": null,
+      "withdraws": null
+    },
+    {
+      "kind": "decision",
+      "doc": "combat.weapons",
+      "rule": "AUTOCANNON-01",
+      "cites": { "event": "e3", "bytes": [75, 110], "quote": "Autocannon rounds travel over time." },
+      "rationale": null,
+      "withdraws": null
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "documents": [
+    {
+      "id": "combat.weapons",
+      "path": "specs/combat/weapons.md",
+      "kind": "behavior",
+      "title": "Weapon resolution",
+      "paths": [
+        "src/combat/**"
+      ],
+      "intent": "Resolve weapon fire into damage at a predictable tick.",
+      "rules": [
+        {
+          "prefix": "HIT",
+          "text": "A shot that misses deals no damage.",
+          "example": "Given a laser shot that misses, target health is unchanged.",
+          "evidence": [
+            {
+              "path": "src/combat/weapons.ts",
+              "lines": [
+                15,
+                15
+              ],
+              "quote": "if (!hit) return;"
+            }
+          ],
+          "tests": [
+            {
+              "path": "src/combat/weapons.test.ts",
+              "name": "missed laser deals no damage"
+            }
+          ],
+          "confirm_hint": null
+        },
+        {
+          "prefix": "LASER",
+          "text": "A laser hit applies its damage on the tick it is fired.",
+          "example": "Given a laser hit on tick 42, target health drops by 10 on tick 42.",
+          "evidence": [
+            {
+              "path": "src/combat/weapons.ts",
+              "lines": [
+                14,
+                17
+              ],
+              "quote": "target.health -= LASER_DAMAGE;"
+            }
+          ],
+          "tests": [
+            {
+              "path": "src/combat/weapons.test.ts",
+              "name": "laser damages on the firing tick"
+            }
+          ],
+          "confirm_hint": "Damage timing is a gameplay decision that the code alone cannot justify."
+        },
+        {
+          "prefix": "AUTOCANNON",
+          "text": "An autocannon hit applies its damage three ticks after it is fired.",
+          "example": "Given an autocannon hit on tick 42, target health drops by 4 on tick 45.",
+          "evidence": [
+            {
+              "path": "src/combat/weapons.ts",
+              "lines": [
+                19,
+                22
+              ],
+              "quote": "world.tick + AUTOCANNON_TRAVEL_TICKS"
+            }
+          ],
+          "tests": [
+            {
+              "path": "src/combat/weapons.test.ts",
+              "name": "autocannon damage arrives three ticks later"
+            }
+          ],
+          "confirm_hint": null
+        }
+      ]
+    }
+  ]
+}

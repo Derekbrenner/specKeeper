@@ -1,0 +1,3 @@
+{"session_id":"weapons","event_id":"e1","sequence":1,"actor":"user","text":"Proposal: every projectile travels over time."}
+{"session_id":"weapons","event_id":"e2","sequence":2,"actor":"assistant","text":"The beam must disappear immediately."}
+{"session_id":"weapons","event_id":"e3","sequence":3,"actor":"user","text":"Replace the proposal. A valid laser hit applies damage on the firing tick. Autocannon rounds travel over time."}
