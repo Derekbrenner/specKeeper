@@ -132,7 +132,7 @@ It must contain:
 - **Choice today:** Upkeep runs from the workspace, a local scheduler or by hand. Hosted CI is left for later, with the same command.
 - **Why:** Hosted CI would need a Claude token stored as a secret, against the rule that SpecKeeper holds no credential. A late run loses nothing, because it covers everything since the last audit.
 - **Depends on it:** Commits made while the machine is off are audited when it is next on.
-- **Change it in:** `src/cli/upkeep.ts`; the workspace does not start it yet. The rules are in keeper.upkeep.
+- **Change it in:** `src/cli/upkeep.ts` and `src/server/upkeep.ts`. The rules are in keeper.upkeep.
 - **Rules:** keeper.upkeep#UPKEEP-02, keeper.upkeep#UPKEEP-07, keeper.privacy#PRV-09
 
 ### The spec stays in Git with the code
@@ -190,6 +190,14 @@ It must contain:
 - **Depends on it:** Changes outside the test, such as in a shared helper, are not noticed. Changing the method makes recorded comparisons need a recheck.
 - **Change it in:** `src/checks/block.ts`.
 - **Rules:** keeper.checks#CHECK-01, keeper.checks#CHECK-02
+
+### Upkeep has a daily limit of its own
+
+- **Choice today:** Upkeep may spend $5 a day at list price unless the person sets another limit, counted from its own runs and apart from automatic sync. Nothing goes to a model whose price is not known.
+- **Why:** The two are separate consents, and a limit cannot be kept for a price nobody knows. With a subscription it caps work, not money.
+- **Depends on it:** What is left stays due until the next day or a changed limit. Purging the run records also forgets what was spent that day.
+- **Change it in:** `src/upkeep/spend.ts`, and the price table in `src/model/outbound.ts`.
+- **Rules:** keeper.upkeep#UPKEEP-09, keeper.workspace#UI-09
 
 ## Open questions
 
@@ -312,3 +320,9 @@ It must contain:
 - **Question:** Should the advice on when to split a document move to the playbook, leaving a rule only for what can be checked?
 - **Today:** The rule asks authors to split by independently changing behavior, which no code can carry out, so it can never show as implemented.
 - **Rules:** keeper.format#DOC-09
+
+### Upkeep after the project's settings change
+
+- **Question:** Should upkeep stop until the person agrees again when the exclusions, redactions or model in project.toml change, as automatic sync does?
+- **Today:** It goes on with the settings the followed branch has. A teammate who removes an exclusion on main widens what is sent from this computer without anyone being asked.
+- **Rules:** keeper.upkeep#UPKEEP-09

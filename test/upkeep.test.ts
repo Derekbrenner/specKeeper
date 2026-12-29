@@ -80,7 +80,7 @@ test("UPKEEP-02: it fetches, audits what is due and exits; at once again nothing
   push(mate, "notes", (d) => put(d, { "NOTES.md": "notes\n" }));
   push(mate, "slow", slowCannon(5));
   const first = await upkeep(dir, { audit: [findings(laserChanged, cannonChanged(5), unchanged("HIT-01"))] });
-  assert.deepEqual([first.outcome, first.ok, first.due], ["pushed", true, { commits: 0, renewal: false }]);
+  assert.deepEqual([first.outcome, first.ok, first.due], ["pushed", true, { commits: 0, renewal: false, rechecks: false }]);
   assert.equal(await audited(dir), head(bare, "main"));
 
   const project = await resolveProject(dir);
@@ -131,7 +131,7 @@ test("UPKEEP-03: the worktree is removed and nothing changes when the run fails 
   assert.deepEqual([theirs(dir), head(dir), head(bare, "main"), await audited(dir)], before);
   // Both runs are in the project's own list all the same.
   assert.equal((await listRuns(await resolveProject(dir), { command: "upkeep" })).runs.length, 2);
-  assert.match((await cli(dir, "--status")).out, /Due: 1 commit\.\nLast run: .*cancelled/);
+  assert.match((await cli(dir, "--status")).out, /Due: 1 commit\.\n[\s\S]*Last run: .*cancelled/);
 });
 
 test("UPKEEP-03: what a killed run left is removed by the next one, and no other worktree", async () => {

@@ -688,9 +688,9 @@ function Outbound({ run }: { run: RunDetail }): ReactNode {
           {[files > 0 ? plural(files, "whole file") : null, hunks > 0 ? plural(hunks, "other piece") : null].filter((x) => x !== null).join(" and ") || "Nothing"} {sentWord}.
         </span>{" "}
         {run.trigger === "automatic" && preview.approval === "approved"
-          ? "Sent by automatic sync under the consent given when it was turned on; nobody was asked about this run."
+          ? `Sent by ${run.command === "upkeep" ? "upkeep" : "automatic sync"} under the consent given when it was turned on; nobody was asked about this run.`
           : run.trigger === "automatic" && preview.approval === "declined"
-            ? "Held back by automatic sync. Nothing was sent."
+            ? `Held back by ${run.command === "upkeep" ? "upkeep" : "automatic sync"}. Nothing was sent.`
             : APPROVAL[preview.approval]}{" "}
         {redactions === 0 ? "No secret was found in them to redact." : `${plural(redactions, "secret was", "secrets were")} replaced before sending.`}
       </p>

@@ -6,7 +6,8 @@
  * with a clone, as project.toml would, nor be emptied by `speckeeper purge`,
  * as `.speckeeper/local/` is.
  *
- * - `settings.json`: what the person chose. Written only by turning upkeep on or off.
+ * - `settings.json`: what the person chose. Written only by turning upkeep on
+ *   or off, pausing or resuming it, and changing its daily limit.
  * - `state.json`: what the runs found, written only by a run. It belongs to
  *   one turning-on, by its ID, so nothing of an earlier one is taken over.
  *   The audited commit in it is upkeep's own; the last synced commit of
@@ -27,6 +28,7 @@ import { realPath } from "../projects/index.ts";
 import { registryDir } from "../server/registry.ts";
 import { acquireLock } from "../write/index.ts";
 import type { ProjectLock } from "../write/index.ts";
+import { DEFAULT_DAILY_LIMIT_USD } from "./spend.ts";
 
 const CommitSchema = z.string().regex(/^[0-9a-f]{40,64}$/);
 
@@ -40,6 +42,10 @@ const SettingsSchema = z.object({
   address: z.string(),
   branch: z.string(),
   enabledAt: z.string(),
+  /** Settings written before there was a limit get the default: less than was agreed to, never more. */
+  dailyLimitUsd: z.number().min(0).default(DEFAULT_DAILY_LIMIT_USD),
+  /** Paused by the person. */
+  paused: z.boolean().default(false),
 });
 export type UpkeepSettings = z.infer<typeof SettingsSchema>;
 
@@ -50,7 +56,7 @@ export type UpkeepSettings = z.infer<typeof SettingsSchema>;
  * - `pushed`: audited, and one commit with the changes was pushed.
  * - `verified`: audited, and the spec already said what the code does.
  * - `unchanged`: audited and nothing had to change, but some of the range could not be looked at; the report lists it.
- * - `paused`: the spend limit. `cancelled`: stopped on request.
+ * - `paused`: a spend limit, or the person paused it. `cancelled`: stopped on request.
  * - `not-analyzed`: the model gave no usable answer, or a document had to be left out.
  * - `refused`: the remote did not take the push.
  * - `gap`: the audited commit is no longer part of the branch, as after a force-push.
@@ -70,8 +76,12 @@ const PendingSchema = z.object({
   runs: z.array(z.string()),
   disputes: z.array(z.string()),
   renewalDue: z.boolean(),
+  rechecksDue: z.boolean().default(false),
 });
 export type PendingAudit = z.infer<typeof PendingSchema>;
+
+export const PAUSED_BY = ["person", "daily-limit", "run-limit"] as const;
+export type PausedBy = (typeof PAUSED_BY)[number];
 
 const LocalSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("none") }),
@@ -90,6 +100,16 @@ const StateSchema = z.object({
   tip: CommitSchema,
   /** The audit was finished and pushed, and renewing stale citations was not (RENEW-07). */
   renewalDue: z.boolean(),
+  /**
+   * Pairs of a rule and a test that changed up to here have been rechecked
+   * (CHECK-06). Behind `audited` while some are still to do, and after
+   * commits that changed only specs, which are passed over without a run: the
+   * next recheck looks at what changed since. Absent in older files, which
+   * begin at `audited`.
+   */
+  rechecked: CommitSchema.optional(),
+  /** Some of them could not be rechecked, so there is something to do without a new commit. */
+  rechecksDue: z.boolean().default(false),
   pending: PendingSchema.nullable(),
   lastAttempt: z
     .object({
@@ -100,10 +120,16 @@ const StateSchema = z.object({
       /** The commit pushed; null when none was. */
       commit: CommitSchema.nullable(),
       local: LocalSchema.nullable(),
+      /** What stopped it from sending, when something did: the person, the daily limit, or the limit its caller gave it. */
+      pausedBy: z.enum(PAUSED_BY).nullable().default(null),
+      /** The daily limit then, so that changing it tries again. */
+      limitUsd: z.number().nullable().default(null),
+      /** Why renewals or rechecks stay due after a run that otherwise did its work. */
+      left: z.string().nullable().default(null),
     })
     .nullable(),
 });
-export type UpkeepState = z.infer<typeof StateSchema>;
+export type UpkeepState = z.infer<typeof StateSchema> & { readonly rechecked: string };
 
 const WorktreeSchema = z.object({ path: z.string() });
 
@@ -155,13 +181,22 @@ export class UpkeepStore {
   state(settings: UpkeepSettings): UpkeepState {
     const state = this.#read("state.json", StateSchema);
     if (state === null || state.settings !== settings.id) throw new Error("upkeep does not know what it has audited; turn it off and on again");
-    return state;
+    return { ...state, rechecked: state.rechecked ?? state.audited };
   }
 
   /** The state goes first: settings without it would be upkeep that knows no beginning. */
   turnOn(settings: UpkeepSettings, state: UpkeepState): void {
     this.#write("state.json", state);
     this.#write("settings.json", settings);
+  }
+
+  /** Changes the limit or the pause of upkeep that is on, and nothing of what was audited. */
+  change(changes: Partial<Pick<UpkeepSettings, "dailyLimitUsd" | "paused">>): UpkeepSettings {
+    const settings = this.settings();
+    if (settings === null) throw new Error("upkeep is off for this project; turn it on first");
+    const next = { ...settings, ...changes };
+    this.#write("settings.json", next);
+    return next;
   }
 
   /** Whether this turning-on still stands: a person may have turned upkeep off, or to another branch, during a run. */

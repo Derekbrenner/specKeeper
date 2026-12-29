@@ -7,7 +7,8 @@
  * Starting a sync sends nothing: the run prepares what it would send and
  * waits on its own page for approval, as a document run does. Automatic sync
  * is the one thing here that sends without asking each time, so turning it on
- * is a dialog of its own that says exactly what that means.
+ * is a dialog of its own that says exactly what that means. Upkeep, which
+ * commits and pushes as well, has its own below it (UpkeepPanel.tsx).
  *
  * A range that was not analyzed is never shown as clean: a held checkpoint,
  * a gap and skipped spec files each say what was not looked at and why.
@@ -25,11 +26,9 @@ import { ACTIVITY, INBOX, formatRoute, runRoute } from "../router.ts";
 import { OUTCOMES, money } from "../runs/format.ts";
 import { useLiveRuns, useNow } from "../runs/live.ts";
 import { Moment } from "../runs/parts.tsx";
+import { UpkeepPanel } from "./UpkeepPanel.tsx";
+import { Commit, sentence, until } from "./parts.tsx";
 import { applyAutomatic, useAutomatic } from "./store.ts";
-
-const short = (commit: string): string => (/^[0-9a-f]{40}$/.test(commit) ? commit.slice(0, 10) : commit);
-const sentence = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}${/[.!?]$/.test(text) ? "" : "."}`;
-const Commit = ({ commit }: { commit: string }): ReactNode => <span className="font-mono text-[13px]" title={commit}>{short(commit)}</span>;
 
 const MODELS: readonly (readonly [string, string])[] = [
   ["opus", "opus: most careful, the default and the usual choice"],
@@ -55,12 +54,6 @@ const ATTEMPTS: Record<NonNullable<AutomaticSync["lastAttempt"]>["outcome"], str
 const UNFINISHED = new Set(["declined", "paused", "gap", "not-analyzed", "failed", "cancelled"]);
 
 // --- Automatic sync ------------------------------------------------------------------
-
-/** How long until `iso`, in words; ticks with `now`. */
-function until(iso: string, now: number): string {
-  const seconds = Math.max(0, Math.round((new Date(iso).getTime() - now) / 1000));
-  return seconds <= 1 ? "now" : seconds < 90 ? `in ${seconds} s` : `in ${Math.round(seconds / 60)} min`;
-}
 
 function spend(status: AutomaticSync): string {
   const spent = `${status.spendUnknown ? "at least " : ""}${money(status.spentTodayUsd)}`;
@@ -568,8 +561,11 @@ export function SyncPanel({ revision, project, secondary = false }: { revision: 
       <div className="border-t border-line px-4 py-3.5">
         <Automatic status={automatic.status ?? status.automatic} project={project} git={status.git && status.head !== null} />
       </div>
+      <div className="border-t border-line px-4 py-3.5">
+        <UpkeepPanel project={project} revision={`${revision}#${live.changes}`} />
+      </div>
       <p className="border-t border-line px-4 py-2 text-xs text-faint">
-        Sync never commits. <a className="hover:text-ink" href={formatRoute({ ...ACTIVITY, command: "sync" })}>Earlier syncs</a>
+        Sync never commits; upkeep does, once it is turned on. <a className="hover:text-ink" href={formatRoute({ ...ACTIVITY, command: "sync" })}>Earlier syncs</a>
       </p>
     </section>
   );

@@ -1,4 +1,4 @@
-import { describeUpkeep, runUpkeep, turnOffUpkeep, turnOnUpkeep, upkeepStatus } from "../upkeep/index.ts";
+import { MAX_DAILY_LIMIT_USD, MIN_DAILY_LIMIT_USD, changeUpkeep, describeUpkeep, runUpkeep, turnOffUpkeep, turnOnUpkeep, upkeepStatus } from "../upkeep/index.ts";
 import type { LocalCopy, UpkeepReport, UpkeepStatus, UpkeepTerms } from "../upkeep/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
@@ -14,6 +14,7 @@ function formatTerms(terms: UpkeepTerms): string {
       `  Sends: ${terms.sends}`,
       `  Commits: ${terms.commits}`,
       `  Pushes: ${terms.pushes}`,
+      `  Daily limit: $${terms.dailyLimitUsd.toFixed(2)}, which --limit <usd> changes. ${terms.spends}`,
       `  Runs: ${terms.runs}`,
       `  Starts: after ${commitName(terms.start)}. What is on ${terms.branch} already is not audited.`,
       "",
@@ -22,7 +23,7 @@ function formatTerms(terms: UpkeepTerms): string {
 }
 
 function formatDue(due: UpkeepReport["due"]): string[] {
-  return [...(due.commits > 0 ? [plural(due.commits, "commit")] : []), ...(due.renewal ? ["stale citations still to renew"] : [])];
+  return [...(due.commits > 0 ? [plural(due.commits, "commit")] : []), ...(due.renewal ? ["stale citations still to renew"] : []), ...(due.rechecks ? ["tests still to compare with their rules"] : [])];
 }
 
 function formatLocal(branch: string, local: LocalCopy | null): string[] {
@@ -56,28 +57,39 @@ export function formatUpkeepReport(report: UpkeepReport): string {
   list(report.outcome === "pushed" ? "Files changed" : "Files changed, not on the branch yet", report.files);
   list("Disputed, to settle in the inbox", report.disputes);
   list("Citations renewed", report.renewed);
+  list("Tests that no longer check their rule, or where it cannot be told, to look at in the inbox", report.rechecked.filter((c) => c.result !== "still-checks").map((c) => `${c.address}, ${c.path} "${c.name}": ${c.reason}`));
   list("Not looked at", report.notAnalyzed.map((n) => `${n.what}: ${n.reason}`));
   const due = formatDue(report.due);
   if (due.length > 0) lines.push(`Still due: ${due.join(", ")}.`);
   lines.push(...formatLocal(branch, report.local));
   for (const run of report.runs) lines.push(`Run: ${run}`);
-  if (report.runs.length > 0) lines.push(`Cost: ${report.spent.unknown ? "at least " : ""}$${report.spent.usd.toFixed(4)}`);
+  if (report.runs.length > 0) lines.push(`Cost: ${report.spent.unknown ? "about " : ""}$${report.spent.usd.toFixed(4)}${report.spent.unknown ? "; some request did not say what it cost and counts as its estimate" : ""}`);
   return printable(lines.join("\n") + "\n");
 }
 
 export function formatUpkeepStatus(status: UpkeepStatus): string {
   if (!status.enabled) return "Upkeep is off. `speckeeper upkeep --on <branch>` shows what it does and turns it on.\n";
-  const last = status.lastAttempt;
+  const { lastAttempt: last, standing, spentToday } = status;
   const due = formatDue(status.due);
   const failed = last !== null && last.outcome in TITLES;
+  const nothing = standing === "paused" ? `Nothing was due at the last fetch, ${commitName(status.tip)}; nobody looks while it is paused.` : `Nothing due as of the last fetch, ${commitName(status.tip)}.`;
   const lines = [
-    `Upkeep is on for ${status.branch} on ${status.remote}.`,
+    `Upkeep is on for ${status.branch} on ${status.remote}${standing === "paused" ? ", and paused. `speckeeper upkeep --resume` goes on" : ""}.`,
     `Audited up to ${commitName(status.audited)}, ${status.auditedAt}.`,
-    due.length > 0 ? `Due: ${due.join(", ")}.` : failed ? "What is due is not known: the last run did not finish." : `Nothing due as of the last fetch, ${commitName(status.tip)}.`,
+    due.length > 0 ? `Due: ${due.join(", ")}.` : failed ? "What is due is not known: the last run did not finish." : nothing,
+    ...(last?.left != null && !failed ? [`Left by the last run: ${last.left}`] : []),
+    ...(standing === "limit" ? ["Stopped by the daily limit. The first run tomorrow goes on, or one after `speckeeper upkeep --limit <usd>`."] : []),
+    `Spent today: ${spentToday.unknown ? "about " : ""}$${spentToday.usd.toFixed(2)} of $${status.dailyLimitUsd!.toFixed(2)}${spentToday.unknown ? "; some request did not say what it cost and counts as its estimate" : ""}.`,
     ...(last === null ? ["It has not run yet."] : [`Last run: ${last.at}, ${last.outcome}${last.reason === null ? "" : `: ${last.reason}`}`]),
     ...formatLocal(status.branch ?? "", status.localBehind),
   ];
   return printable(lines.join("\n") + "\n");
+}
+
+function parseLimit(text: string): number {
+  const limit = Number(text.replace(/^\$/, ""));
+  if (!/^\$?\d+(\.\d+)?$/.test(text) || limit < MIN_DAILY_LIMIT_USD || limit > MAX_DAILY_LIMIT_USD) throw new UsageError(`--limit takes dollars a day, from ${MIN_DAILY_LIMIT_USD} to ${MAX_DAILY_LIMIT_USD}, not ${JSON.stringify(text)}`);
+  return limit;
 }
 
 async function run(args: readonly string[], io: CliIo): Promise<number> {
@@ -87,6 +99,9 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
       on: { type: "string" },
       off: { type: "boolean", default: false },
       status: { type: "boolean", default: false },
+      pause: { type: "boolean", default: false },
+      resume: { type: "boolean", default: false },
+      limit: { type: "string" },
       remote: { type: "string" },
       yes: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
@@ -94,7 +109,9 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     allowPositionals: false,
     strict: true,
   });
-  if ([values.on !== undefined, values.off, values.status].filter(Boolean).length > 1) throw new UsageError("give one of --on, --off and --status");
+  if ([values.on !== undefined, values.off, values.status, values.pause, values.resume].filter(Boolean).length > 1) throw new UsageError("give one of --on, --off, --status, --pause and --resume");
+  if (values.limit !== undefined && (values.off || values.status || values.pause || values.resume)) throw new UsageError("--limit goes with --on, or alone to change the limit");
+  const limit = values.limit === undefined ? undefined : parseLimit(values.limit);
   if (values.on === undefined && (values.remote !== undefined || values.yes)) throw new UsageError("--remote and --yes go with --on");
   const project = await resolveProject(io.cwd);
   const env = io.env;
@@ -110,8 +127,14 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     print({ command: "upkeep", ok: true, enabled: false, changed: was }, was ? "Upkeep is off. Nothing more is audited or pushed.\n" : "Upkeep was off already.\n");
     return EXIT_OK;
   }
+  if (values.on === undefined && (values.pause || values.resume || limit !== undefined)) {
+    changeUpkeep(project, limit !== undefined ? { dailyLimitUsd: limit } : { paused: values.pause }, { env });
+    const said = limit !== undefined ? `The daily limit of upkeep is $${limit.toFixed(2)} now. What was audited stays known.\n` : values.pause ? "Upkeep is paused. Nothing more is fetched, sent or pushed until `speckeeper upkeep --resume`; commits stay due.\n" : "Upkeep goes on. The next run takes up what is due.\n";
+    print({ command: "upkeep", ok: true, enabled: true, ...(limit !== undefined ? { dailyLimitUsd: limit } : { paused: values.pause }) }, said);
+    return EXIT_OK;
+  }
   if (values.on !== undefined) {
-    const terms = await describeUpkeep(project, values.on, { remote: values.remote, env });
+    const terms = await describeUpkeep(project, values.on, { remote: values.remote, dailyLimitUsd: limit, env });
     io.stderr(formatTerms(terms));
     const agreed = values.yes || (io.ask !== undefined && (await io.ask("Turn upkeep on?")));
     if (!agreed) {
@@ -121,7 +144,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     }
     const result = await turnOnUpkeep(project, terms, { env });
     const name = `${terms.branch} on ${terms.remote}`;
-    print({ command: "upkeep", ok: true, enabled: true, changed: result === "on", terms }, result === "on" ? `Upkeep is on for ${name}. \`speckeeper upkeep\` does the audit that is due.\n` : `Upkeep was on for ${name} already.\n`);
+    print({ command: "upkeep", ok: true, enabled: true, changed: result === "on", terms }, result === "on" ? `Upkeep is on for ${name}. \`speckeeper upkeep\` does the audit that is due.\n` : `Upkeep was on for ${name} already. Its daily limit is $${terms.dailyLimitUsd.toFixed(2)}.\n`);
     return EXIT_OK;
   }
 
@@ -131,7 +154,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   process.once("SIGINT", interrupt);
   process.once("SIGTERM", interrupt);
   try {
-    const words = { fetch: "Fetching", audit: "Auditing", renew: "Renewing stale citations", push: "Pushing", "fast-forward": null };
+    const words = { fetch: "Fetching", audit: "Auditing", recheck: "Comparing tests with their rules", renew: "Renewing stale citations", push: "Pushing", "fast-forward": null };
     const report = await runUpkeep(project, {
       signal: stop.signal,
       env,
@@ -150,7 +173,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
 
 export const upkeepCommand: Command = {
   name: "upkeep",
-  usage: "speckeeper upkeep [--on <branch> [--remote <name>] [--yes] | --off | --status] [--json]",
+  usage: "speckeeper upkeep [--on <branch> [--remote <name>] [--limit <usd>] [--yes] | --limit <usd> | --pause | --resume | --off | --status] [--json]",
   summary: "audit what reached the followed branch on the Git remote and push the spec updates to it; off until turned on",
   run,
 };

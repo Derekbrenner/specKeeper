@@ -7,8 +7,9 @@
  */
 import assert from "node:assert/strict";
 import { cpSync, existsSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { resolveProject } from "../../src/cli/project.ts";
 import { REPLAY_VARIABLE } from "../../src/model/index.ts";
 import { SYNC_STATE_PATH } from "../../src/review/index.ts";
 import { buildApp } from "../../src/server/app.ts";
@@ -32,6 +33,7 @@ import {
   SyncStatusSchema,
 } from "../../src/server/shared/model.ts";
 import type { AutomaticSync, InboxResponse, ResolveResponse, RunListResponse, RunResponse, ServerEvent, StartRunResponse, SyncStatus } from "../../src/server/shared/model.ts";
+import { changeUpkeep, describeUpkeep, turnOffUpkeep, turnOnUpkeep } from "../../src/upkeep/index.ts";
 import { acquireLock } from "../../src/write/index.ts";
 import { FakeClaude } from "../fake-claude.ts";
 import { PROJECT_ROOT } from "../helpers.ts";
@@ -728,6 +730,42 @@ test("UI-09: paused, it looks at nothing; resumed, it takes up what was committe
   await t.app.automaticSync.tick();
   assert.equal((await automaticRuns(t)).length, 1);
   assert.deepEqual(JSON.parse(readFileSync(join(t.registry.file, "..", AUTOMATIC_FILE), "utf8")).projects, {});
+});
+
+test("UI-09: automatic sync leaves a branch that upkeep follows to upkeep, says why, and takes it up again when upkeep is turned off", async () => {
+  const dir = await synced("confirmed");
+  const bare = join(folder(), "origin.git");
+  git(dir, "clone", "-q", "--bare", dir, bare);
+  git(dir, "remote", "add", "origin", bare);
+  const t = app(dir);
+  const env = { ...process.env, [REGISTRY_ENV]: dirname(t.registry.file) };
+  const project = await resolveProject(dir);
+  await turnOnUpkeep(project, await describeUpkeep(project, "main", { env }), { env });
+  await enable(t);
+  const baseline = checkpoint(dir);
+  commitPatch(dir);
+  await t.app.automaticSync.tick();
+  const left = await automatic(t);
+  assert.deepEqual([left.state, left.lastAttempt, (await automaticRuns(t)).length, checkpoint(dir)], ["watching", null, 0, baseline]);
+  assert.match(left.deferred!, /upkeep follows main on origin .* leaves this branch to it$/);
+  // Paused, it is still upkeep's.
+  changeUpkeep(project, { paused: true }, { env });
+  await t.app.automaticSync.tick();
+  assert.match((await automatic(t)).deferred!, /upkeep is paused now$/);
+
+  // Another branch is automatic sync's, as before.
+  git(dir, "switch", "-q", "-c", "feature");
+  await t.app.automaticSync.tick();
+  const [run] = await automaticRuns(t);
+  assert.deepEqual([run?.outcome, run?.counts.disputesRaised, (await automatic(t)).deferred], ["succeeded", 1, null]);
+  commitAll(dir);
+
+  git(dir, "switch", "-q", "main");
+  await t.app.automaticSync.tick();
+  assert.equal((await automaticRuns(t)).length, 1);
+  await turnOffUpkeep(project, { env });
+  await t.app.automaticSync.tick();
+  assert.deepEqual([(await automaticRuns(t)).length, (await automatic(t)).deferred], [2, null]);
 });
 
 test("PRV-02: when what would be sent is no longer what was agreed to, automatic sync stops until it is turned on again", async () => {

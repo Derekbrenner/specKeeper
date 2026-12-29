@@ -1,11 +1,13 @@
 /**
- * One upkeep run (UPKEEP-01 to UPKEEP-08, UPKEEP-10): fetch the followed
- * branch, audit what is due in a worktree of its own, renew stale citations,
- * push one commit with the result, and bring the developer's copy of the
- * branch along when that is safe.
+ * One upkeep run (UPKEEP-01 to UPKEEP-10): fetch the followed branch, audit
+ * what is due in a worktree of its own, recheck the tests it affected, renew
+ * stale citations, push one commit with the result, and bring the developer's
+ * copy of the branch along when that is safe.
  *
  * The steps between fetching and pushing are `audit` below. What each may
- * spend is asked of one `Budget`, so a caller's limit holds for the whole run.
+ * spend is asked of one `Budget`, which holds the daily limit and a caller's
+ * smaller one, so whoever starts a run obeys both. A pause holds here too: a
+ * request already sent is finished, and nothing more is sent or pushed.
  *
  * The audited commit in upkeep's state moves only at the two places where all
  * of a range is settled: it was pushed, or there was nothing to push. Every
@@ -20,14 +22,17 @@ import type { GitRepository } from "../git/index.ts";
 import { commitFilesOnly, fastForward, fetchBranch, filesBetween, holdCommit, openUpkeepGit, pushCommit, remoteAddress, resetWorktree, withoutCredentials } from "../git/upkeep.ts";
 import type { LocalCopy, UpkeepGit } from "../git/upkeep.ts";
 import { REPLAY_VARIABLE } from "../model/index.ts";
+import { pairsAffectedSince, recheckTests, samePair } from "../checks/index.ts";
+import type { RecheckResult } from "../checks/index.ts";
 import { VERIFIED, syncCommits } from "../pipeline/sync.ts";
 import { renewCitations } from "../pipeline/renew.ts";
 import { CONFIG_PATH, EVIDENCE_DIR, STATE_DIR, parseProjectConfig } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
 import type { OutboundPreview, RunUsage } from "../runs/index.ts";
 import { LockHeldError, acquireLock } from "../write/index.ts";
+import { upkeepSpentToday, usd } from "./spend.ts";
 import { UpkeepStore, addressDigest } from "./store.ts";
-import type { PendingAudit, UpkeepOutcome, UpkeepSettings, UpkeepState } from "./store.ts";
+import type { PausedBy, PendingAudit, UpkeepOutcome, UpkeepSettings, UpkeepState } from "./store.ts";
 import { bringRunsHome, makeWorktree, removeLeftover } from "./worktree.ts";
 import type { UpkeepWorktree } from "./worktree.ts";
 
@@ -36,10 +41,10 @@ export const MAX_PUSHES = 5;
 /** Commits looked through to see whether any changed code. A longer range is taken to have some. */
 const MAX_COMMITS = 1000;
 
-export type UpkeepStep = "fetch" | "audit" | "renew" | "push" | "fast-forward";
+export type UpkeepStep = "fetch" | "audit" | "recheck" | "renew" | "push" | "fast-forward";
 
 export interface UpkeepOptions {
-  /** What this run may still spend, in dollars; a request that would pass it is not sent and the run ends as paused. Default: no limit. */
+  /** What this run may still spend, in dollars; a request that would pass it is not sent and the run ends as paused. The daily limit holds as well, so the smaller one decides. */
   readonly spendLimitUsd?: number | undefined;
   /** Abort it to stop the run: nothing more is sent or pushed, and the worktree is removed. */
   readonly signal?: AbortSignal | undefined;
@@ -47,6 +52,15 @@ export interface UpkeepOptions {
   readonly now?: (() => Date) | undefined;
   /** Called as each step begins. `attempt` counts from 1 and rises when the branch moved. */
   readonly progress?: ((event: { readonly step: UpkeepStep; readonly attempt: number }) => void) | undefined;
+}
+
+export interface UpkeepDue {
+  /** Commits with code changes that are not audited, or whose audit is not on the branch. */
+  readonly commits: number;
+  /** Stale citations an earlier run could not renew. */
+  readonly renewal: boolean;
+  /** Tests an earlier run could not compare with their rules. */
+  readonly rechecks: boolean;
 }
 
 export interface UpkeepReport {
@@ -67,9 +81,11 @@ export interface UpkeepReport {
   readonly disputes: readonly string[];
   readonly files: readonly string[];
   readonly renewed: readonly string[];
+  /** Rules with a test this range affected, compared again, and what came of it. */
+  readonly rechecked: readonly RecheckResult[];
   readonly notAnalyzed: readonly { readonly what: string; readonly reason: string }[];
   /** What is still to do afterwards. */
-  readonly due: { readonly commits: number; readonly renewal: boolean };
+  readonly due: UpkeepDue;
   /** Known spend; `unknown` when some request did not say what it cost. */
   readonly spent: { readonly usd: number; readonly unknown: boolean };
   readonly local: LocalCopy | null;
@@ -80,6 +96,9 @@ const short = (commit: string): string => commit.slice(0, 12);
 const below = (root: string, file: string): boolean => file === root || file.startsWith(`${root}/`);
 const messageOf = (e: unknown): string => withoutCredentials(e instanceof Error ? e.message : String(e));
 
+/** Why a run that finds upkeep paused does nothing. */
+export const PAUSED = "upkeep is paused, so nothing is fetched, audited or pushed until it is resumed";
+
 /** Ends a run with its commits still due. */
 class Stop extends Error {
   readonly outcome: UpkeepOutcome;
@@ -89,26 +108,48 @@ class Stop extends Error {
   }
 }
 
-/** The spend of one upkeep run against the caller's limit. */
+interface Refusal {
+  readonly by: PausedBy;
+  readonly reason: string;
+}
+
+/** The spend of one upkeep run against its caller's limit, and with today's earlier runs against the daily one (UPKEEP-09). */
 class Budget {
   usd = 0;
   unknown = false;
+  /** What today's earlier runs spent. */
+  before = 0;
   readonly #limit: number | undefined;
+  /** As it is now: a person may change it during the run. */
+  readonly #daily: () => number;
   /** Answers come from a recording, which has no price and costs nothing. */
   readonly #recorded: boolean;
-  constructor(limit: number | undefined, recorded: boolean) {
+  constructor(limit: number | undefined, daily: () => number, recorded: boolean) {
     this.#limit = limit;
+    this.#daily = daily;
     this.#recorded = recorded;
   }
 
+  /** Why nothing more may be sent today, whatever it is. */
+  dayIsOver(): Refusal | null {
+    const [today, daily] = [this.before + this.usd, this.#daily()];
+    return today >= daily ? { by: "daily-limit", reason: `the daily limit of ${usd(daily)} for upkeep is reached: ${usd(today)} was spent by it today` } : null;
+  }
+
   /** Why the previewed request may not be sent; null when it may. */
-  refusal(preview: OutboundPreview): string | null {
-    if (this.#limit === undefined) return null;
-    const limit = `the spend limit of $${this.#limit.toFixed(2)} for this run`;
-    if (this.usd >= this.#limit) return `${limit} is reached`;
+  refusal(preview: OutboundPreview): Refusal | null {
     const estimate = preview.estimatedCostUsd;
-    if (estimate === null) return this.#recorded ? null : `the price of what would be sent next is not known, so ${limit} could not be kept`;
-    return this.usd + estimate > this.#limit ? `what would be sent next is estimated at $${estimate.toFixed(2)}, which would pass ${limit}` : null;
+    if (this.#limit !== undefined) {
+      const limit = `the spend limit of ${usd(this.#limit)} for this run`;
+      if (this.usd >= this.#limit) return { by: "run-limit", reason: `${limit} is reached` };
+      if (estimate !== null && this.usd + estimate > this.#limit) return { by: "run-limit", reason: `what would be sent next is estimated at ${usd(estimate)}, which would pass ${limit}` };
+    }
+    const over = this.dayIsOver();
+    if (over !== null) return over;
+    const [today, daily] = [this.before + this.usd, this.#daily()];
+    if (estimate === null) return this.#recorded ? null : { by: "daily-limit", reason: "the price of what would be sent next is not known, so no spend limit could be kept; under [model] in .speckeeper/project.toml, name a model whose price is known: fable, opus or sonnet" };
+    if (estimate > daily) return { by: "daily-limit", reason: `what would be sent next is estimated at ${usd(estimate)}, more than the daily limit of ${usd(daily)} for upkeep allows on any day; raise it with \`speckeeper upkeep --limit <usd>\`` };
+    return today + estimate > daily ? { by: "daily-limit", reason: `what would be sent next is estimated at ${usd(estimate)}, which on top of the ${usd(today)} spent by upkeep today would pass its daily limit of ${usd(daily)}` } : null;
   }
 
   /** A request whose cost is not known counts as what was estimated for it. */
@@ -139,13 +180,13 @@ export async function codeCommits(repo: GitRepository, from: string, to: string)
 }
 
 /** The message of upkeep's commit: the range, the runs and any dispute (UPKEEP-04). Nothing the model wrote is in it. */
-function commitMessage(from: string, to: string, runs: readonly string[], disputes: readonly string[]): string {
-  // Without new commits it is a renewal an earlier run could not do.
+function commitMessage(from: string, to: string, runs: readonly string[], disputes: readonly string[], renewed: boolean): string {
+  // Without new commits it is what an earlier run could not do: renewals, rechecks or both.
   const audited = from !== to;
   return [
-    audited ? `Update the spec for ${short(from)}..${short(to)}` : `Renew citations of the spec at ${short(to)}`,
+    audited ? `Update the spec for ${short(from)}..${short(to)}` : `${renewed ? "Renew citations" : "Recheck tests"} of the spec at ${short(to)}`,
     "",
-    `SpecKeeper upkeep ${audited ? "audited these commits against the spec" : "renewed stale citations"}. This commit holds only spec and evidence files.`,
+    `SpecKeeper upkeep ${audited ? "audited these commits against the spec" : "finished what an earlier audit left: stale citations and tests to compare with their rules"}. This commit holds only spec and evidence files.`,
     "",
     ...(audited ? [`Commits: ${from}..${to}`] : []),
     ...runs.map((r) => `Run: ${r}`),
@@ -159,11 +200,16 @@ export async function runUpkeep(project: Project, options: UpkeepOptions = {}): 
   const settings = store.settings();
   const nothing: UpkeepReport = {
     command: "upkeep", ok: true, outcome: "off", reason: "upkeep is off for this project; `speckeeper upkeep --on <branch>` turns it on", remote: null, branch: null, range: null, commit: null,
-    runs: [], disputes: [], files: [], renewed: [], notAnalyzed: [], due: { commits: 0, renewal: false }, spent: { usd: 0, unknown: false }, local: null,
+    runs: [], disputes: [], files: [], renewed: [], rechecked: [], notAnalyzed: [], due: { commits: 0, renewal: false, rechecks: false }, spent: { usd: 0, unknown: false }, local: null,
   };
   if (settings === null) return nothing;
   const repo = await openRepository(project.projectRoot);
   if (repo === null) throw new Error("this folder is not in a Git repository any more");
+  if (settings.paused) {
+    const { audited, tip, renewalDue, rechecksDue } = store.state(settings);
+    const commits = await codeCommits(repo, audited, tip).catch(() => 1);
+    return { ...nothing, ok: false, outcome: "paused", reason: PAUSED, remote: settings.remote, branch: settings.branch, due: { commits, renewal: renewalDue, rechecks: rechecksDue } };
+  }
   let lock;
   try {
     lock = store.lock();
@@ -192,9 +238,13 @@ class UpkeepRun {
   /** Every run this upkeep recorded; `#work.runs` holds those behind the commit. */
   readonly #runs: string[] = [];
   readonly #renewed = new Set<string>();
+  #rechecked: RecheckResult[] = [];
+  /** What the last audit was not allowed to send, and why some of its renewals or rechecks were left. */
+  #refused: Refusal | null = null;
+  #left: string | null = null;
   #notAnalyzed: { what: string; reason: string }[] = [];
   #commit: string | null = null;
-  #work: Omit<PendingAudit, "commit" | "base"> = { files: [], runs: [], disputes: [], renewalDue: false };
+  #work: Omit<PendingAudit, "commit" | "base"> = { files: [], runs: [], disputes: [], renewalDue: false, rechecksDue: false };
 
   constructor(project: Project, store: UpkeepStore, settings: UpkeepSettings, git: UpkeepGit, options: UpkeepOptions) {
     this.#project = project;
@@ -202,7 +252,7 @@ class UpkeepRun {
     this.#settings = settings;
     this.#git = git;
     this.#options = options;
-    this.#budget = new Budget(options.spendLimitUsd, Boolean((options.env ?? process.env)[REPLAY_VARIABLE]));
+    this.#budget = new Budget(options.spendLimitUsd, () => this.#now().dailyLimitUsd, Boolean((options.env ?? process.env)[REPLAY_VARIABLE]));
     this.#state = store.state(settings);
   }
 
@@ -223,7 +273,7 @@ class UpkeepRun {
       if (OK.has(outcome)) [outcome, reason] = ["failed", why];
       else reason = `${reason}; ${why}`;
     }
-    if (!this.#options.signal?.aborted && this.#store.stands(this.#settings)) {
+    if (!this.#options.signal?.aborted && this.#store.stands(this.#settings) && !this.#now().paused) {
       try {
         this.#step("fast-forward");
         local = await this.#bringLocalAlong();
@@ -231,13 +281,16 @@ class UpkeepRun {
         local = { kind: "left", reason: messageOf(e), suggest: "git pull --rebase" };
       }
     }
-    this.#state = { ...this.#state, lastAttempt: { at: this.#time(), outcome, reason, runs: [...this.#runs], commit: this.#commit, local } };
+    const { audited, tip, renewalDue, rechecksDue } = this.#state;
+    // What an earlier run left keeps its reason until it is done.
+    const left = renewalDue || rechecksDue ? (this.#left ?? this.#state.lastAttempt?.left ?? null) : null;
+    const pausedBy = outcome === "paused" || left !== null ? (this.#refused?.by ?? null) : null;
+    this.#state = { ...this.#state, lastAttempt: { at: this.#time(), outcome, reason, runs: [...this.#runs], commit: this.#commit, local, pausedBy, limitUsd: pausedBy === "daily-limit" ? this.#now().dailyLimitUsd : null, left } };
     this.#store.saveState(this.#settings, this.#state);
-    const { audited, tip, renewalDue } = this.#state;
     return {
       command: "upkeep", ok: OK.has(outcome), outcome, reason, remote: this.#settings.remote, branch: this.#settings.branch, range: this.#range, commit: this.#commit,
-      runs: this.#runs, disputes: this.#work.disputes, files: this.#work.files, renewed: [...this.#renewed].sort(), notAnalyzed: this.#notAnalyzed,
-      due: { commits: OK.has(outcome) ? 0 : await codeCommits(this.#git.repo, audited, tip).catch(() => 1), renewal: renewalDue },
+      runs: this.#runs, disputes: this.#work.disputes, files: this.#work.files, renewed: [...this.#renewed].sort(), rechecked: this.#rechecked, notAnalyzed: this.#notAnalyzed,
+      due: { commits: OK.has(outcome) ? 0 : await codeCommits(this.#git.repo, audited, tip).catch(() => 1), renewal: renewalDue, rechecks: rechecksDue },
       spent: { usd: this.#budget.usd, unknown: this.#budget.unknown },
       local,
     };
@@ -256,15 +309,35 @@ class UpkeepRun {
     if (!this.#store.stands(this.#settings)) throw new Stop("cancelled", "upkeep was turned off or changed while it ran, so nothing was pushed");
   }
 
+  /** The settings as they are now: the limit and the pause may be changed during a run. */
+  #now(): UpkeepSettings {
+    try {
+      const now = this.#store.settings();
+      return now?.id === this.#settings.id ? now : this.#settings;
+    } catch {
+      return this.#settings;
+    }
+  }
+
+  /** Ends the run with the reason why nothing may be sent or pushed. */
+  #hold(refused: Refusal): never {
+    this.#refused = refused;
+    throw new Stop("paused", refused.reason);
+  }
+
+  #checkPause(): void {
+    if (this.#now().paused) this.#hold({ by: "person", reason: "upkeep was paused while it ran, so nothing was pushed" });
+  }
+
   async #fetch(): Promise<string> {
     const tip = await fetchBranch(this.#git, this.#settings.remote, this.#settings.branch, this.#store.refs.tip, this.#options.signal);
     this.#state = { ...this.#state, tip };
     return tip;
   }
 
-  /** All of the branch up to `commit` is settled. */
-  async #settle(commit: string, renewalDue: boolean): Promise<void> {
-    this.#state = { ...this.#state, audited: commit, auditedAt: this.#time(), renewalDue, pending: null };
+  /** All of the branch up to `commit` is settled, but for the renewals and rechecks said to be due. */
+  async #settle(commit: string, { renewalDue, rechecksDue }: Pick<PendingAudit, "renewalDue" | "rechecksDue">, rechecked = rechecksDue ? this.#state.rechecked : commit): Promise<void> {
+    this.#state = { ...this.#state, audited: commit, auditedAt: this.#time(), renewalDue, rechecksDue, rechecked, pending: null };
     this.#store.saveState(this.#settings, this.#state);
     await holdCommit(this.#git, this.#store.refs.pending, null);
   }
@@ -283,7 +356,7 @@ class UpkeepRun {
     if ((await resolveCommit(repo, pending.commit)) === null) return null;
     if (await isAncestor(repo, pending.commit, tip)) {
       // It did arrive, and only the answer was lost.
-      await this.#settle(pending.commit, pending.renewalDue);
+      await this.#settle(pending.commit, pending);
       return null;
     }
     return (await isAncestor(repo, pending.base, tip)) ? pending : null;
@@ -291,8 +364,9 @@ class UpkeepRun {
 
   /** Lets go of what was audited so far, so that all of the range is audited again. The runs stay recorded and paid for. */
   #startOver(): null {
-    this.#work = { files: [], runs: [], disputes: [], renewalDue: false };
+    this.#work = { files: [], runs: [], disputes: [], renewalDue: false, rechecksDue: false };
     this.#renewed.clear();
+    this.#rechecked = [];
     this.#notAnalyzed = [];
     return null;
   }
@@ -301,6 +375,8 @@ class UpkeepRun {
     const { repo } = this.#git;
     const { remote, branch } = this.#settings;
     await removeLeftover(this.#git, this.#store, this.#project);
+    // After the records of a killed run are home, and while no other run of upkeep can add to them.
+    this.#budget.before = (await upkeepSpentToday(this.#project, this.#options.now?.() ?? new Date())).usd;
     const address = await remoteAddress(repo, remote);
     if (address === null) throw new Stop("failed", `there is no remote ${remote} any more`);
     if (addressDigest(address) !== this.#settings.address) throw new Stop("failed", `the address of ${remote} has changed since upkeep was turned on, so it would push somewhere else than was agreed to; turn it off and on again`);
@@ -314,14 +390,15 @@ class UpkeepRun {
 
     for (; ; this.#attempt += 1) {
       this.#check();
+      this.#checkPause();
       if (!(await isAncestor(repo, from, tip))) {
         throw new Stop("gap", `the last audited commit ${short(from)} is no longer part of ${branch} on ${remote}, as after a force-push, so what changed since cannot be told; turn upkeep off and on to start from the branch as it is now`);
       }
       // Commits this audit covered were taken off the branch while it worked: what it wrote is about code that is gone.
       if (carried !== null && !(await isAncestor(repo, carried.base, tip))) carried = this.#startOver();
-      if (carried === null && !this.#state.renewalDue && (await codeCommits(repo, from, tip)) === 0) {
-        // Upkeep's own commits and other spec-only ones are passed over without a run (UPKEEP-08).
-        await this.#settle(tip, false);
+      if (carried === null && !this.#state.renewalDue && !this.#state.rechecksDue && (await codeCommits(repo, from, tip)) === 0) {
+        // Upkeep's own commits and other spec-only ones are passed over without a run (UPKEEP-08). A rule they changed is rechecked with the next audit.
+        await this.#settle(tip, { renewalDue: false, rechecksDue: false }, this.#state.rechecked);
         return ["nothing-due", from === tip ? "the branch has no commit since the last audit" : "only spec files changed since the last audit"];
       }
       this.#range = from === tip ? null : { from, to: tip };
@@ -337,15 +414,20 @@ class UpkeepRun {
       let clean = true;
       let commit = carried?.commit ?? null;
       if (carried === null || base !== tip) {
+        // Without anything to send, as when only specs were added, what is done can still be pushed.
+        const over = carried === null || (await codeCommits(repo, base, tip)) > 0 ? this.#budget.dayIsOver() : null;
+        if (over !== null) this.#hold(over);
+        // Rechecks begin where the last ones that were finished ended.
+        const since = carried === null || carried.rechecksDue ? this.#state.rechecked : base;
         this.#worktree ??= await makeWorktree(this.#git, this.#store, this.#project, tip, this.#options.signal);
         await resetWorktree(this.#git, this.#worktree.repo.root, tip, carried);
-        clean = await this.#audit(this.#worktree, base, tip);
-        commit = await commitFilesOnly(this.#git, this.#worktree.repo, this.#work.files, commitMessage(from, tip, this.#work.runs, this.#work.disputes));
+        clean = await this.#audit(this.#worktree, base, tip, since);
+        commit = await commitFilesOnly(this.#git, this.#worktree.repo, this.#filesToCommit(), commitMessage(from, tip, this.#work.runs, this.#work.disputes, this.#renewed.size > 0));
       }
-      const { renewalDue } = this.#work;
+      const due = this.#work;
       if (commit === null) {
         this.#work = { ...this.#work, files: [] };
-        await this.#settle(tip, renewalDue);
+        await this.#settle(tip, due);
         return clean ? ["verified", VERIFIED] : ["unchanged", "nothing had to change, but some of the range could not be looked at"];
       }
 
@@ -353,6 +435,7 @@ class UpkeepRun {
       this.#check();
       // Kept before the push as well: a run killed during it finds out next time whether the commit arrived.
       await this.#keepPending(carried);
+      this.#checkPause();
       this.#step("push");
       const pushed = await pushCommit(this.#git, remote, commit, branch, tip);
       let reason = pushed.kind === "refused" ? pushed.reason : `${branch} kept moving while upkeep worked`;
@@ -369,21 +452,38 @@ class UpkeepRun {
       } else this.#state = { ...this.#state, tip: commit };
       if (!arrived) throw new Stop("refused", `${remote} did not take the push to ${branch}: ${reason}`);
       this.#commit = commit;
-      await this.#settle(commit, renewalDue);
+      await this.#settle(commit, due);
       return ["pushed", null];
     }
   }
 
   /**
-   * The steps between the fetch and the commit, in the worktree at `tip`, for
-   * what came after `base`. Returns whether all of it was looked at.
+   * The files of this run's commit; without any, nothing is pushed.
+   *
+   * This is the one place that decides whether what a recheck writes down is
+   * worth a commit when no rule changed. It is: a comparison is paid for once
+   * and holds in every clone (CHECK-01), which it cannot when nobody else gets
+   * the record. To keep such records to this computer, leave the files that
+   * only a recheck wrote out here.
    */
-  async #audit(worktree: UpkeepWorktree, base: string, tip: string): Promise<boolean> {
+  #filesToCommit(): readonly string[] {
+    return this.#work.files;
+  }
+
+  /**
+   * The steps between the fetch and the commit, in the worktree at `tip`, for
+   * what came after `base`; the tests, for what came after `since`. Returns
+   * whether all of it was looked at.
+   */
+  async #audit(worktree: UpkeepWorktree, base: string, tip: string, since: string): Promise<boolean> {
     const at = await worktree.project();
+    [this.#refused, this.#left] = [null, null];
     const allow = (preview: OutboundPreview): true | { pause: string } => {
       if (!this.#store.stands(this.#settings)) return { pause: "upkeep was turned off before this was sent" };
-      const refusal = this.#budget.refusal(preview);
-      return refusal === null ? true : { pause: refusal };
+      const refused = this.#now().paused ? ({ by: "person", reason: "upkeep was paused before this was sent" } as const) : this.#budget.refusal(preview);
+      if (refused === null) return true;
+      this.#refused = refused;
+      return { pause: refused.reason };
     };
     const common = { trigger: "automatic" as const, signal: this.#options.signal, env: this.#options.env, now: this.#options.now };
     const did = (runId: string | null, files: readonly string[], disputes: readonly string[]): void => {
@@ -408,9 +508,28 @@ class UpkeepRun {
         clean = report.reason === VERIFIED || (report.outcome === "written" && report.notAnalyzed.length === 0 && report.uncovered.length === 0);
       }
 
-      // Rechecks of the tests this range affected go here (Flow, step 3; keeper.checks#CHECK-06): after the
-      // rules are what the code does, before their citations are renewed. Like the two steps around it: ask
-      // `allow` before sending, `#budget.add` and `did` afterwards, and leave to a later run what did not finish.
+      // After the rules are what the code does, and before their citations are renewed (CHECK-06, CHECK-07).
+      const { affected, gone } = await pairsAffectedSince(at, since);
+      const missing = gone.map((p) => ({ what: `${p.address}, ${p.path} "${p.name}"`, reason: "the test it was compared with is not there any more" }));
+      this.#notAnalyzed = [...this.#notAnalyzed, ...missing];
+      clean &&= missing.length === 0;
+      this.#work = { ...this.#work, rechecksDue: false };
+      if (affected.length > 0) {
+        this.#check();
+        this.#step("recheck");
+        const recheck = await recheckTests(at, { ...common, pairs: affected, command: "upkeep", args: ["recheck"] }, { approve: async ({ preview }) => allow(preview) });
+        this.#budget.add(recheck.usage, recheck.preview);
+        did(recheck.runId, recheck.filesWritten, []);
+        if (recheck.outcome === "cancelled") throw new Stop("cancelled", "stopped on request");
+        const [compared, open] = [recheck.results.filter((r) => r.result !== "rejected" && r.result !== "not-looked-at"), recheck.results.filter((r) => r.result === "rejected" || r.result === "not-looked-at")];
+        this.#rechecked = [...this.#rechecked, ...compared];
+        this.#notAnalyzed = [...this.#notAnalyzed, ...open.map((r) => ({ what: `${r.address}, ${r.path} "${r.name}"`, reason: r.reason }))];
+        clean &&= open.length === 0;
+        // Those that were to be asked about and got no answer are left to a later run. An answer that did not hold up, or a test that cannot be sent, would be no better then.
+        const due = open.some((r) => r.result === "not-looked-at" && recheck.plan?.pairs.some((p) => samePair(p, r)));
+        this.#work = { ...this.#work, rechecksDue: due };
+        if (due) this.#left = recheck.reason ?? open.find((r) => r.result === "not-looked-at")!.reason;
+      }
 
       if (audits || this.#state.renewalDue || this.#work.renewalDue) {
         this.#check();
@@ -423,7 +542,11 @@ class UpkeepRun {
         // The audit stands without it: it is pushed, and the citations are renewed by the next run. Where nothing could be asked, asking again would not help.
         const due = !renewal.ok && !(renewal.outcome === "not-analyzed" && renewal.usage === null);
         this.#work = { ...this.#work, renewalDue: due };
-        if (due) this.#notAnalyzed = [...this.#notAnalyzed, { what: "stale citations", reason: renewal.reason ?? renewal.errors[0]?.message ?? "they could not be renewed" }];
+        if (due) {
+          const why = renewal.reason ?? renewal.errors[0]?.message ?? "they could not be renewed";
+          this.#left = why;
+          this.#notAnalyzed = [...this.#notAnalyzed, { what: "stale citations", reason: why }];
+        }
         clean &&= !due;
       }
     } finally {

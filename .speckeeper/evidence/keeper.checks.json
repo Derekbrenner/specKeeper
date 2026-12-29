@@ -237,18 +237,55 @@
     },
     "CHECK-06": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T06:55:26.144Z",
       "model": null,
       "digest": "sha256:132e5bd9e38e5646bbde9e80b0a1847d206c7723825e5cdfd49cec66d982ee00",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            520,
+            520
+          ],
+          "quote": "await recheckTests(at, { ...common, pairs: affected, command: \"upkeep\", args: [\"recheck\"] }, { approve: async ({ preview }) => allow(preview) })"
+        },
+        {
+          "path": "src/checks/range.ts",
+          "lines": [
+            69,
+            69
+          ],
+          "quote": "(ruleChanged(p) || testThen(p) !== p.digests.test)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep-recheck.test.ts",
+          "name": "CHECK-06: a commit that edits one test file cited by several rules rechecks only the two whose test it changed"
+        },
+        {
+          "path": "test/upkeep-recheck.test.ts",
+          "name": "CHECK-06: a person can recheck chosen rules at any time, and with --offline nothing is sent and both still need it"
+        },
+        {
+          "path": "test/upkeep-recheck.test.ts",
+          "name": "CHECK-06: a recheck the limit stopped is carried over: the audit is pushed, status says why, and the next run compares only those"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T06:55:26.144Z",
         "client": "claude-code 2.1.358",
         "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:31:37.033Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "CHECK-07": {
@@ -257,14 +294,47 @@
       "time": "2026-12-29T06:55:26.144Z",
       "model": null,
       "digest": "sha256:2911c083e9ef860ecf46cb69c62d29252528358ddf80ca813870888e87c9a08d",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/checks/pairs.ts",
+          "lines": [
+            101,
+            101
+          ],
+          "quote": "if (record === null) return { state: \"never-checked\", changed: [] };"
+        },
+        {
+          "path": "src/checks/range.ts",
+          "lines": [
+            69,
+            69
+          ],
+          "quote": "(ruleChanged(p) || testThen(p) !== p.digests.test)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/checks.test.ts",
+          "name": "CHECK-07: a pair that was never compared shows as never checked, and nothing is sent or written until someone asks"
+        },
+        {
+          "path": "test/upkeep-recheck.test.ts",
+          "name": "CHECK-07: tests that were never compared are sent nowhere when upkeep is turned on or audits other changes, only once their own rule or test changes"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T06:55:26.144Z",
         "client": "claude-code 2.1.358",
         "note": "User asked for a spec, for their review, of tests as dependencies of a rule that a model rechecks after a change"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:31:37.192Z",
+        "client": "claude-code 2.1.358"
       }
     }
   }

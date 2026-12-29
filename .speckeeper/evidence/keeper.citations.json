@@ -266,18 +266,47 @@
     },
     "RENEW-07": {
       "origin": "hand",
-      "commit": "cef1cad448342ee07f400900886c8bc8e7d1a3ec",
+      "commit": "unknown",
       "time": "2026-12-29T18:22:14.200Z",
       "model": null,
       "digest": "sha256:db59ae94fdf7086931f78329aba245e4e570605189111bab13ab15c215aa6fab",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            537,
+            537
+          ],
+          "quote": "await renewCitations(at, { ...common, command: \"upkeep\", args: [\"renew\"] }, { approve: async ({ preview }) => allow(preview) })"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "RENEW-07: citations a refactor made stale are renewed after the audit and pushed without asking"
+        },
+        {
+          "path": "test/upkeep-audit.test.ts",
+          "name": "RENEW-07: a renewal that could not be done stays due by itself, and the next run does it"
+        },
+        {
+          "path": "test/upkeep-recheck.test.ts",
+          "name": "RENEW-07, CHECK-06: rechecks and renewals are counted against one daily limit with the audit"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T18:22:14.200Z",
         "client": "claude-code 2.1.358",
         "note": "Owner asked for citation renewal as a headless Sonnet job"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:31:37.338Z",
+        "client": "claude-code 2.1.358"
       }
     }
   }

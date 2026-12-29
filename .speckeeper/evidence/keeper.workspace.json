@@ -281,16 +281,77 @@
     },
     "UI-09": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:9a3a17dd463d0ead9fde30ca7a9e00f93eb74d703dc2befd474fd74b82f05e3c",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/server/automatic.ts",
+          "lines": [
+            324,
+            324
+          ],
+          "quote": "if (spent >= limit) return { pause:"
+        },
+        {
+          "path": "src/server/automatic.ts",
+          "lines": [
+            340,
+            340
+          ],
+          "quote": "trigger: \"automatic\""
+        },
+        {
+          "path": "src/server/automatic.ts",
+          "lines": [
+            371,
+            371
+          ],
+          "quote": "if (settings === null || settings.branch !== branch) return null;"
+        },
+        {
+          "path": "src/server/automatic.ts",
+          "lines": [
+            403,
+            403
+          ],
+          "quote": "const moved = last === null || last.head !== head || last.branch !== branch;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/sync.test.ts",
+          "name": "UI-09: automatic sync is off until it is turned on with the digest of what was shown, and says exactly what it would send"
+        },
+        {
+          "path": "test/server/sync.test.ts",
+          "name": "gate 2 step 5: with automatic sync on, committing the patch gives an automatic run in activity and the dispute in the inbox, and resolving it through the API clears it"
+        },
+        {
+          "path": "test/server/sync.test.ts",
+          "name": "UI-09: with the daily limit reached the run is recorded as paused with the reason and sends nothing; a new day or a higher limit lets it run"
+        },
+        {
+          "path": "test/server/sync.test.ts",
+          "name": "UI-09: paused, it looks at nothing; resumed, it takes up what was committed meanwhile; turned off, it forgets"
+        },
+        {
+          "path": "test/server/sync.test.ts",
+          "name": "UI-09: automatic sync leaves a branch that upkeep follows to upkeep, says why, and takes it up again when upkeep is turned off"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:31:36.880Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {

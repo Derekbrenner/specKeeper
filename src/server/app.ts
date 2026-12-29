@@ -7,7 +7,8 @@
  * the shared wire model. Reading never writes. The inbox's decisions
  * (inbox.ts) write through the functions behind `confirm`, `reject` and
  * `review` and `resolve`; only a run started in start.ts calls a model, after
- * approval, or under the standing consent of automatic sync (automatic.ts).
+ * approval, or under the standing consent of automatic sync (automatic.ts) or
+ * of upkeep (upkeep.ts), which also commits and pushes.
  *
  * Adding a route of a project:
  *   read(app, scoped("/api/thing"), ThingSchema, async (request) => { const { workspace } = await host.of(request); ... })
@@ -47,6 +48,8 @@ import {
 } from "./shared/model.ts";
 import type { ApiError, Capabilities, RuleLabel, Session } from "./shared/model.ts";
 import { serveStatic } from "./static.ts";
+import { DEFAULT_UPKEEP_INTERVAL_MS, createUpkeep, registerUpkeep } from "./upkeep.ts";
+import type { UpkeepController } from "./upkeep.ts";
 
 export const VERSION = "0.7.0";
 
@@ -78,7 +81,9 @@ export interface AppOptions {
   /**
    * Automatic sync's clock (UI-09). `intervalMs`: how often HEAD is looked at;
    * null or left out, there is no timer and `app.automaticSync.tick()` is the
-   * only look, which is how tests drive it. `now` replaces the clock.
+   * only look, which is how tests drive it. `now` replaces the clock. Upkeep
+   * goes by the same clock, at an interval of its own (upkeep.ts), and with
+   * no timer here it has none either: `app.upkeep.tick()`.
    */
   readonly automatic?: { readonly intervalMs?: number | null; readonly now?: () => Date } | undefined;
 }
@@ -107,6 +112,8 @@ declare module "fastify" {
   interface FastifyInstance {
     /** Automatic sync of the tracked projects: `tick()` looks once. */
     automaticSync: AutomaticController;
+    /** Upkeep of the tracked projects: `tick()` looks once. */
+    upkeep: UpkeepController;
   }
   interface FastifyContextConfig {
     /** Set by `mutation` and by the login route; see the `onRoute` check. */
@@ -300,12 +307,17 @@ export function buildApp(options: AppOptions): FastifyInstance {
   app.decorate("automaticSync", automatic);
   registerRuns(app, host, starter, automatic);
   registerSync(app, host, automatic, { env: options.env });
+  const upkeep = createUpkeep(host, { intervalMs: options.automatic?.intervalMs == null ? null : DEFAULT_UPKEEP_INTERVAL_MS, now: options.automatic?.now, env: options.env });
+  app.decorate("upkeep", upkeep);
+  registerUpkeep(app, host, upkeep);
 
-  // Automatic sync stops looking, runs started here end with the server, and every stream with them.
+  // Automatic sync and upkeep stop looking, runs started here end with the server, and every stream with them.
   app.addHook("preClose", async () => {
     automatic.close();
+    upkeep.close();
     await starter.close();
     await automatic.idle();
+    await upkeep.idle();
     host.close();
   });
 

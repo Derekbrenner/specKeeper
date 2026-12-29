@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { recheckTests } from "../src/checks/index.ts";
 import { resolveProject } from "../src/cli/project.ts";
 import { SYNC_STATE_PATH } from "../src/review/index.ts";
 import type { ReviewModel } from "../src/review/index.ts";
@@ -16,7 +17,7 @@ import type { UpkeepReport } from "../src/upkeep/index.ts";
 import { VERIFIED } from "../src/pipeline/sync.ts";
 import { FakeClaude } from "./fake-claude.ts";
 import { commitAll, folder, git, put, readText, run } from "./temp.ts";
-import { ALL_UNCHANGED, CANNON, CODE, EVIDENCE, LASER, SPEC, assertTidy, audited, cannonChanged, cli, delayLaser, edit, emptyTemplate, findings, fixture, head, holds, laserChanged, place, push, show, slowCannon, theirs, unchanged, upkeep } from "./upkeep-place.ts";
+import { ALL_UNCHANGED, CANNON, CODE, EVIDENCE, LASER, SPEC, assertTidy, audited, cannonChanged, checked, cli, delayLaser, edit, emptyTemplate, findings, fixture, head, holds, laserChanged, place, push, recorded, show, slowCannon, theirs, unchanged, upkeep } from "./upkeep-place.ts";
 
 test("UPKEEP-06: an observed rule is rewritten; a confirmed one keeps its text, is disputed on main and waits in the inbox", async () => {
   const { dir, bare, mate } = await place();
@@ -56,10 +57,15 @@ test("UPKEEP-07: commits that arrive together are one range, by their net change
 
 test("UPKEEP-08: a change that brought its spec along is verified and nothing is pushed; spec-only commits are never audited", async () => {
   const { dir, bare, mate } = await place();
-  const to = push(mate, "slower, and its rule", (d) => {
-    slowCannon(5)(d);
-    edit(d, SPEC, "damage three ticks after", "damage 5 ticks after");
-  });
+  slowCannon(5)(mate);
+  edit(mate, SPEC, "damage three ticks after", "damage 5 ticks after");
+  // The rule's test was compared with its new words as well, so not even that is left to write down.
+  const compared = await recheckTests(await resolveProject(mate), { targets: [CANNON], yes: true, env: recorded([checked(30, "assert.equal(target.health, 96);")]) });
+  assert.equal(compared.results[0]!.result, "still-checks", compared.results[0]!.reason);
+  git(mate, "add", "-A");
+  git(mate, "commit", "-q", "-m", "slower, and its rule");
+  git(mate, "push", "-q", "origin", "main");
+  const to = head(mate);
   const report = await upkeep(dir, { audit: [ALL_UNCHANGED] });
   assert.deepEqual([report.outcome, report.reason, report.commit, head(bare, "main"), await audited(dir)], ["verified", VERIFIED, null, to, to]);
   const record = (await getRun(await resolveProject(dir), report.runs[0]!))!;
@@ -159,7 +165,7 @@ test("RENEW-07: a renewal that could not be done stays due by itself, and the ne
   const { dir, bare, mate } = await place();
   const to = push(mate, "rename", (d) => edit(d, CODE, "AUTOCANNON_TRAVEL_TICKS", "CANNON_TICKS"));
   const failed = await upkeep(dir, { audit: [ALL_UNCHANGED] });
-  assert.deepEqual([failed.outcome, failed.due, await audited(dir)], ["unchanged", { commits: 0, renewal: true }, to]);
+  assert.deepEqual([failed.outcome, failed.due, await audited(dir)], ["unchanged", { commits: 0, renewal: true, rechecks: false }, to]);
   assert.match((await cli(dir, "--status")).out, /Due: stale citations still to renew/);
   const next = await upkeep(dir, { renew: [[holds(CANNON, 21, "world.tick + CANNON_TICKS")]] });
   assert.deepEqual([next.outcome, next.renewed, next.due.renewal], ["pushed", [CANNON], false]);
@@ -175,7 +181,7 @@ test("RENEW-07: renewal is under the same spend limit as the audit before it", a
   // The audit turns out to cost more than the whole limit.
   const claude = new FakeClaude({ output: findings(cannonChanged(5)), result: { total_cost_usd: 5 } });
   const report = await runUpkeep(await resolveProject(dir), { env: { ...process.env, ...claude.env }, spendLimitUsd: 1 });
-  assert.deepEqual([report.outcome, report.spent, report.due, claude.calls.length], ["pushed", { usd: 5, unknown: false }, { commits: 0, renewal: true }, 1]);
+  assert.deepEqual([report.outcome, report.spent, report.due, claude.calls.length], ["pushed", { usd: 5, unknown: false }, { commits: 0, renewal: true, rechecks: false }, 1]);
   assert.match(report.notAnalyzed.at(-1)!.reason, /spend limit of \$1\.00 for this run is reached/);
   assert.match(show(bare, "main", SPEC), /damage 5 ticks after/);
 });

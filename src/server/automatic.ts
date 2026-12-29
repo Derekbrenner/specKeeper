@@ -37,6 +37,13 @@
  *   It is tried again when HEAD moves, the day changes or the limit is raised.
  * - Another command holding the project's lock defers it to the next check,
  *   with no run recorded. One automatic run per project at a time.
+ * - A branch that upkeep follows is upkeep's (src/upkeep): the same commits
+ *   would be audited and paid for twice, and what sync wrote into the working
+ *   tree would keep upkeep from moving it forward. On such a branch it starts
+ *   nothing, remembers no attempt and says why. That holds while upkeep is
+ *   paused too: whoever paused it did not ask for sync to take over.
+ * - Runs of upkeep are recorded as automatic as well, and have a limit of
+ *   their own: only automatic runs of `sync` are counted here.
  * - It never commits, stages or fetches: it is `syncCommits`, which does none.
  * - A project whose folder has gone is skipped, and looked for again next time.
  */
@@ -51,10 +58,12 @@ import { ConfigError, DEFAULT_EXCLUDE } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
 import { listRuns } from "../runs/index.ts";
 import type { SpecLocation } from "../documents/index.ts";
+import { UpkeepStore } from "../upkeep/index.ts";
 import { LockHeldError } from "../write/index.ts";
 import { HttpError } from "./app.ts";
 import { currentProject } from "./extras.ts";
 import type { OpenProject, ProjectHost } from "./projects.ts";
+import { REGISTRY_ENV } from "./registry.ts";
 import { AUTOMATIC_OUTCOMES } from "./shared/model.ts";
 import type { AutomaticDisclosure, AutomaticSync, AutomaticSyncRequest } from "./shared/model.ts";
 import type { RunStarter } from "./start.ts";
@@ -126,7 +135,7 @@ export async function automaticSpend(location: SpecLocation, now: Date): Promise
   let unknown = false;
   let before: string | undefined;
   for (;;) {
-    const page = await listRuns(location, { trigger: "automatic", limit: 200, ...(before === undefined ? {} : { before }) });
+    const page = await listRuns(location, { command: "sync", trigger: "automatic", limit: 200, ...(before === undefined ? {} : { before }) });
     for (const run of page.runs) {
       const started = new Date(run.startedAt);
       // Newest first: the first run of an earlier day ends the count. A run stamped in the future is today's.
@@ -351,6 +360,18 @@ export function createAutomaticSync(host: ProjectHost, starter: Pick<RunStarter,
     else attempt(report.outcome, report.runId, report.reason);
   };
 
+  /** Why this branch is left to upkeep; null when upkeep does not follow it. */
+  const leftToUpkeep = (location: SpecLocation, branch: string | null): string | null => {
+    let settings;
+    try {
+      settings = new UpkeepStore(location, { ...(options.env ?? process.env), [REGISTRY_ENV]: dirname(host.registry.file) }).settings();
+    } catch (e) {
+      return `it cannot be told whether upkeep follows this branch, so automatic sync starts nothing: ${e instanceof Error ? e.message : String(e)}`;
+    }
+    if (settings === null || settings.branch !== branch) return null;
+    return `upkeep follows ${branch} on ${settings.remote} and audits its commits once they are there, so automatic sync leaves this branch to it${settings.paused ? "; upkeep is paused now" : ""}`;
+  };
+
   const check = async (id: string): Promise<void> => {
     const settings = settingsOf(id);
     if (settings === null || !settings.enabled || settings.paused || flights.has(id)) return;
@@ -372,6 +393,11 @@ export function createAutomaticSync(host: ProjectHost, starter: Pick<RunStarter,
     if (repository === null || head === UNKNOWN_REVISION) return done();
     const branch = await currentBranch(repository);
     [look.head, look.branch] = [head, branch];
+    const followed = leftToUpkeep(opened.workspace.location, branch);
+    if (followed !== null) {
+      look.deferred = followed;
+      return done();
+    }
 
     const last = settings.lastAttempt;
     const moved = last === null || last.head !== head || last.branch !== branch;

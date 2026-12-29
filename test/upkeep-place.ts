@@ -90,17 +90,37 @@ export interface Answers {
   /** The answer to each audit in turn, and to each renewal. One that is missing fails the request. */
   readonly audit?: readonly object[];
   readonly renew?: readonly object[][];
+  /** The answer to each recheck in turn. Default: the autocannon test still checks its rule, which is the pair most of these tests affect. */
+  readonly recheck?: readonly object[][];
+}
+export const checked = (line: number, quote: string, verdict = "still-checks", pair = 1): object => ({ pair, verdict, evidence: [{ lines: [line, line], quote }], reason: "It compares the health left." });
+export const TESTS = "src/combat/weapons.test.ts";
+/** The line of a text in a file of the followed branch, as upkeep fetched it. */
+function fetchedLine(dir: string, path: string, text: string): number {
+  const tip = git(dir, "for-each-ref", "--format=%(refname)", "refs/speckeeper").split("\n").find((r) => r.endsWith("/tip"))!;
+  return git(dir, "show", `${tip}:./${path}`).split("\n").findIndex((l) => l.includes(text)) + 1;
+}
+const CANNON_ASSERTS = "assert.equal(target.health, 96);";
+/** An environment in which one request gets these recorded answers. */
+export function recorded(answers: readonly object[]): NodeJS.ProcessEnv {
+  const file = join(folder(), "answers.json");
+  writeFileSync(file, JSON.stringify([{ answers }]));
+  return { ...process.env, [REPLAY_VARIABLE]: file };
 }
 /** Runs upkeep with recorded answers; `at` is called as each step begins, to interfere. */
 export async function upkeep(dir: string, answers: Answers = {}, at: (step: UpkeepStep, attempt: number) => void = () => {}, more: UpkeepOptions = {}): Promise<UpkeepReport> {
   const file = join(folder(), "answers.json");
-  let [audits, renewals] = [0, 0];
+  let [audits, renewals, rechecks] = [0, 0, 0];
   return runUpkeep(await resolveProject(dir), {
     ...more,
     env: { ...process.env, [REPLAY_VARIABLE]: file },
     progress: ({ step, attempt }) => {
       if (step === "audit") writeFileSync(file, JSON.stringify([answers.audit?.[audits++]].filter((a) => a !== undefined)));
       if (step === "renew") writeFileSync(file, JSON.stringify([answers.renew?.[renewals++]].filter((a) => a !== undefined).map((a) => ({ answers: a }))));
+      if (step === "recheck") {
+        const answer = answers.recheck === undefined ? [checked(fetchedLine(dir, TESTS, CANNON_ASSERTS), CANNON_ASSERTS)] : answers.recheck[rechecks++];
+        writeFileSync(file, JSON.stringify([answer].filter((a) => a !== undefined).map((a) => ({ answers: a }))));
+      }
       at(step, attempt);
     },
   });

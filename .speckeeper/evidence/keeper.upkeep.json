@@ -72,16 +72,16 @@
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            304,
-            308
+            399,
+            399
           ],
-          "quote": "if (carried === null && !this.#state.renewalDue && (await codeCommits(repo, from, tip)) === 0) {"
+          "quote": "if (carried === null && !this.#state.renewalDue && !this.#state.rechecksDue && (await codeCommits(repo, from, tip)) === 0) {"
         },
         {
           "path": "src/cli/upkeep.ts",
           "lines": [
-            135,
-            135
+            158,
+            158
           ],
           "quote": "const report = await runUpkeep(project, {"
         }
@@ -102,7 +102,7 @@
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T18:59:29.182Z",
+        "time": "2026-12-29T19:34:31.582Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -436,16 +436,77 @@
     },
     "UPKEEP-09": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:4e211ab161be3b7593fb1dbb68b5318ee57b1e61ac10dc946b63407e0f7e6fb6",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            136,
+            136
+          ],
+          "quote": "return today >= daily ? { by: \"daily-limit\""
+        },
+        {
+          "path": "src/upkeep/run.ts",
+          "lines": [
+            293,
+            293
+          ],
+          "quote": "commits: OK.has(outcome) ? 0 : await codeCommits(this.#git.repo, audited, tip)"
+        },
+        {
+          "path": "src/upkeep/index.ts",
+          "lines": [
+            235,
+            236
+          ],
+          "quote": "unfinished || commits > 0 || due.renewal || due.rechecks ? \"due\" : \"waiting\""
+        },
+        {
+          "path": "src/server/upkeep.ts",
+          "lines": [
+            269,
+            269
+          ],
+          "quote": "if (request.consent !== shown.digest) throw new HttpError(409"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/upkeep-spend.test.ts",
+          "name": "UPKEEP-09: turning it on shows the daily limit it sets, and a limit that is none is refused"
+        },
+        {
+          "path": "test/upkeep-spend.test.ts",
+          "name": "UPKEEP-09: the limit is reached at noon with two commits left: both stay due with the reason, and the first run the next day covers them"
+        },
+        {
+          "path": "test/upkeep-spend.test.ts",
+          "name": "UPKEEP-09: paused before the audit was sent, nothing goes out; paused after it, nothing is pushed and nothing is paid for twice"
+        },
+        {
+          "path": "test/server/upkeep.test.ts",
+          "name": "UPKEEP-09: turning it on in the workspace shows what it sends, commits and pushes and sets the daily limit"
+        },
+        {
+          "path": "test/server/upkeep.test.ts",
+          "name": "UPKEEP-09: a run that fails leaves its commits due with the reason, and is tried again at growing distances"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T17:59:09.317Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T19:31:19.199Z",
         "client": "claude-code 2.1.358"
       }
     },
