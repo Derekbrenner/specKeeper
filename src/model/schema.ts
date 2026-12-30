@@ -11,7 +11,10 @@ import { DOCUMENT_ID_PATTERN, DOCUMENT_KINDS } from "../documents/index.ts";
 import { ItemTextSchema, NewRuleIdSchema, PrefixSchema } from "../edits/index.ts";
 import { RelativePathSchema, relativePathProblem } from "../project/index.ts";
 
-/** Asked of the model, per document and run (NEW-03). The caller enforces it with `limitRules`. */
+/**
+ * How many new rules one sync adds to a document when nobody says otherwise.
+ * `document` has no such number: named to a model it works as a target (NEW-03).
+ */
 export const DEFAULT_MAX_RULES = 12;
 /** More than this is not an answer but a malfunction. */
 export const LIMITS = { documents: 20, rules: 50, evidence: 10, tests: 20, findings: 500, paths: 50, text: 1000, quote: 2000 } as const;
@@ -62,8 +65,60 @@ export const ProposedDocumentSchema = z.strictObject({
   rules: z.array(ProposedRuleSchema).max(LIMITS.rules),
 });
 
+/** Files that got no rules because they are not the project's own behavior (NEW-18), so that a person is told. */
+const leftOut = z
+  .array(z.strictObject({ path: z.string().min(1).max(500).describe("Path exactly as given in the material"), reason: oneLine.max(300).describe("What it is, such as a vendored library or a font license") }))
+  .max(LIMITS.findings)
+  .describe("Files without rules because they are vendored code, licenses, asset metadata or test fixtures; empty when there are none");
+
 /** The answer to a document request. */
-export const DocumentResponseSchema = z.strictObject({ documents: z.array(ProposedDocumentSchema).max(LIMITS.documents) });
+export const DocumentResponseSchema = z.strictObject({ documents: z.array(ProposedDocumentSchema).max(LIMITS.documents), left_out: leftOut.optional() });
+
+/**
+ * What a finding is about (NEW-14): `behavior` anybody could observe, or
+ * `implementation`, an exact value needed to run, configure or connect to the
+ * product.
+ */
+export const FINDING_LEVELS = ["behavior", "implementation"] as const;
+
+/** Something the code does, as one reading request found it (NEW-15). Raw material for rules, not a rule. */
+export const CodeFindingSchema = z.strictObject({
+  statement: oneLine.describe("One thing the code does that a person using the product would notice, or one value needed to run, configure or connect to it, in one sentence"),
+  level: z.enum(FINDING_LEVELS).describe("behavior, controls included; or implementation for an exact value needed to run, configure or connect to the product, such as a port, a setting name or a file location"),
+  evidence,
+  tests,
+  confirm_hint: oneLine.nullable().describe("Why this looks like a decision a person should confirm; null when nothing stands out"),
+});
+
+/** The answer to a reading request: what a part of a feature's files shows. */
+export const ReadingResponseSchema = z.strictObject({ findings: z.array(CodeFindingSchema).max(LIMITS.findings), left_out: leftOut });
+
+/** A rule as the writing request gives it. It cites nothing itself: that comes from the findings it names (NEW-21). */
+export const WrittenRuleSchema = ProposedRuleSchema.omit({ evidence: true, tests: true }).extend({
+  text: itemText.describe("One requirement in one sentence of plain words"),
+  example: itemText.describe("One concrete case, with details that illustrate the rule"),
+  findings: z.array(z.int()).max(LIMITS.findings).describe("The numbers of all findings this rule rests on"),
+});
+
+/** How much a wish weighs (NEW-20). A rule is written for a core wish only. */
+export const WISH_WEIGHTS = ["core", "extra"] as const;
+
+/** The answer to a writing request: one document's rules. */
+export const WritingResponseSchema = z.strictObject({
+  intent: oneLine.describe("What this is for, in one sentence, without invented reasons"),
+  // First, so that the rules follow from it and not from the list of findings.
+  asked_for: z
+    .array(
+      z.strictObject({
+        want: oneLine.describe("One thing the person who wanted this might have asked for, in a few words"),
+        weight: z.enum(WISH_WEIGHTS).describe("core: they would have said it unprompted, and without it this is not what they asked for. extra: it makes the product more complete, fair or pleasant, and without it or done differently it would still be what they asked for"),
+      }),
+    )
+    .max(LIMITS.findings)
+    .describe("What the person who wanted this would have asked for, weighed, before any rule is written"),
+  // As many as there can be findings: a lower limit is shown to the model, which then writes up to it.
+  rules: z.array(WrittenRuleSchema).max(LIMITS.findings),
+});
 
 /**
  * What can have happened to a behavior (GIT-04). Reported by the model; what
@@ -110,6 +165,10 @@ export type ProposedTest = z.infer<typeof ProposedTestSchema>;
 export type ProposedRule = z.infer<typeof ProposedRuleSchema>;
 export type ProposedDocument = z.infer<typeof ProposedDocumentSchema>;
 export type DocumentResponse = z.infer<typeof DocumentResponseSchema>;
+export type CodeFinding = z.infer<typeof CodeFindingSchema>;
+export type ReadingResponse = z.infer<typeof ReadingResponseSchema>;
+export type WrittenRule = z.infer<typeof WrittenRuleSchema>;
+export type WritingResponse = z.infer<typeof WritingResponseSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
 export type SyncResponse = z.infer<typeof SyncResponseSchema>;
 

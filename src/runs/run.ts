@@ -426,6 +426,12 @@ export async function withRun<T>(location: SpecLocation, start: RunStart, work: 
 export interface RecordedWrite extends RunWriteOptions, Pick<RunStart, "args" | "trigger" | "lock" | "redact" | "now"> {
   readonly command: string;
   readonly dryRun?: boolean | undefined;
+  /**
+   * A run under way that this write is a part of, such as an import. It then
+   * goes into that run's record, under its lock, clock and redaction, and
+   * leaves ending the run to whoever started it, whatever became of the write.
+   */
+  readonly run?: Run | undefined;
   /** Called with the outcome of the write, to report errors only the command can see. */
   readonly review?: (summary: WriteSummary, run: Run) => void;
 }
@@ -436,9 +442,14 @@ export interface RecordedWrite extends RunWriteOptions, Pick<RunStart, "args" | 
  * leave no record.
  */
 export async function applyAsRun(location: SpecLocation, request: WriteRequest, options: RecordedWrite): Promise<WriteSummary> {
-  const { command, args, trigger, lock, redact, now, dryRun, review, ...write } = options;
+  const { command, args, trigger, lock, redact, now, dryRun, run: joined, review, ...write } = options;
   if (dryRun || (request.documents.length === 0 && !request.dropOrphanEvidence)) {
     return applyChanges(location, request, { ...write, ...(now ? { now } : {}), command, dryRun: true });
+  }
+  if (joined) {
+    const summary = await joined.apply(request, write);
+    review?.(summary, joined);
+    return summary;
   }
   return withRun(location, { command, ...(args ? { args } : {}), ...(trigger ? { trigger } : {}), lock, redact, now }, async (run) => {
     const summary = await run.apply(request, write);

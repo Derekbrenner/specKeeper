@@ -199,6 +199,22 @@ It must contain:
 - **Change it in:** `src/upkeep/spend.ts`, and the price table in `src/model/outbound.ts`.
 - **Rules:** keeper.upkeep#UPKEEP-09, keeper.workspace#UI-09
 
+### An audit corrects observed rules by itself
+
+- **Choice today:** The audit merges, moves, rewords and removes observed rules without asking about each one. Confirmed and disputed rules are never touched. One command undoes the whole audit.
+- **Why:** The owner asked on 2026-12-29 for an audit that fixes issues and runs headless. An import writes each feature by itself, so overlap is only visible once all documents are read together, and 381 rules are too many to settle one by one.
+- **Depends on it:** The undo copy kept on this machine, the record that keeps a removed rule from being proposed again, and the last step of an import.
+- **Change it in:** The audit's instructions and answer format, and the checks applied to its answer: src/model/audit.ts and src/pipeline/audit.ts.
+- **Rules:** keeper.audit#AUDIT-01, keeper.audit#AUDIT-08, keeper.audit#AUDIT-10, keeper.product#TRUST-02
+
+### Documents follow features, not folders
+
+- **Choice today:** A model first maps folders, files and README headings into the features a user would name, and each feature becomes one document.
+- **Why:** The import of web_space on 2026-12-29 made one document per folder: 36 documents and 381 rules, 27 documents at exactly the limit of 12, the same behavior described in several, no product document, and a third of the source under src not read.
+- **Depends on it:** The number and names of documents, which code each covers, and so which rules sync looks at for a change.
+- **Change it in:** The mapping request in src/model/pick.ts and the plan in src/pipeline/plan.ts.
+- **Rules:** keeper.document#NEW-11, keeper.document#NEW-12, keeper.document#NEW-13
+
 ## Open questions
 
 ### Uncommitted spec edits and a person's own commands

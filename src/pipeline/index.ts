@@ -15,14 +15,20 @@
  * `importSession` is `speckeeper session` and takes the same hooks. It resolves
  * without a `started` event, and without a run, when the export is invalid or
  * matches no commit.
+ *
+ * `auditSpec` is `speckeeper audit`, started, approved, watched and stopped
+ * like `documentCode`. What it found travels in the run's record as `audit`.
+ * An import that ends with an audit gives it its own run and calls
+ * `completeAudit` once that has finished. `undoableAudit` says whether
+ * `undoAudit` has something to put back.
  */
-export { OFFLINE_REASON, documentCode } from "./document.ts";
+export { FOUND_ITEM, OFFLINE_REASON, documentCode } from "./document.ts";
 export type { ApprovalRequest, DocumentEvent, DocumentHooks, DocumentOptions, DocumentOutcome, DocumentPlan, DocumentReport, DocumentResult } from "./document.ts";
 export { PICK_MODEL, pickFolders } from "./pick.ts";
-export type { PickHooks, PickOptions, PickReport } from "./pick.ts";
+export type { PickHooks, PickOptions, PickReport, PickedFeature } from "./pick.ts";
 export { pathsFor } from "./paths.ts";
-export { DEFAULT_BUDGET_BYTES, classifyFile, planDocuments, selectFiles } from "./plan.ts";
-export type { FileClass, PlannedDocument } from "./plan.ts";
+export { DEFAULT_BUDGET_BYTES, batchFiles, checkFeatureMap, classifyFile, notOwnBehavior, planDocuments, selectFiles, setAsideForeign } from "./plan.ts";
+export type { FileClass, MappedFeature, PlannedDocument, SetAside } from "./plan.ts";
 export { normalizeRoot, surveyFiles } from "./survey.ts";
 export type { Survey, SurveyProject } from "./survey.ts";
 export { normalizeRuleText, sortProposals } from "./match.ts";
@@ -39,3 +45,7 @@ export { WINDOW_AFTER_MS, matchSession, namesPath, namesRule, wroteQuote } from 
 export type { MatchInput, MatchResult, MatchedCommit, SessionMatch } from "./session-match.ts";
 export { decideSession, notExplicit } from "./session-outcomes.ts";
 export type { DecisionContext, ProposedRationale, SessionDecisions, SessionUse, UnusedStatement } from "./session-outcomes.ts";
+export { AUDIT_BUDGET_BYTES, auditSpec, completeAudit, refuseInterrupted } from "./audit.ts";
+export type { AuditHooks, AuditOptions, AuditOutcome, AuditPlan, AuditReport } from "./audit.ts";
+export { undoAudit, undoableAudit } from "./audit-undo.ts";
+export type { UndoAuditHooks, UndoAuditOptions, UndoAuditReport, UndoOutcome } from "./audit-undo.ts";

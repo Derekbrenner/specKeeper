@@ -40,20 +40,26 @@ When documents exist already, extend and rearrange them. Do not start over, and 
 | Product | `product` | What the application is for and for whom; the few things that must always be true, as rules; a Boundaries section for what it does not do; a section "How this specification is organized" with a table of the documents, the question each answers and whether a rebuild needs it; and when a rebuild counts as complete. |
 | One per feature area | `behavior` | What a user or caller can observe: inputs, results, defaults, limits they would notice, errors. When there is a screen, one of them says what the user sees and does: the layout and the main flow as prose sections, what must hold as rules. |
 | Architecture | `architecture` | The parts and what each is responsible for and must not know about; the flow of one request; the information kept and how long it lives; the operations offered. Tables and a flow sketch in prose sections, the guarantees as rules. |
-| Implementation | `implementation` | Today's exact choices: stack, endpoints, names, exact limits and messages. A rebuild may change all of it. |
+| Implementation | `implementation` | The values needed to run, configure or connect to today's version: ports, setting names, file locations. A rebuild may change them. None, no document. |
 | Decisions | `decision` | Made by `record_decisions`. See below. |
 
 Give the documents one namespace: `app.product`, `app.search`, `app.architecture`, `app.implementation`.
 
-How many: a feature area is a group of behavior a user would name, such as "search" or "export". Aim for 5 to 15 rules a document. Split one that passes 20 or covers two things a user names separately; fold one with fewer than 3 into its neighbor. A project of one or two source files needs the product document, one or two behavior documents, architecture and implementation. A single script needs product, one behavior document and implementation.
+How many documents: a feature area is a group of behavior a user would name, such as "search" or "export", not a folder. It takes in all its folders and tests. Split a document that covers two things a user names separately; fold one with next to nothing to say into its neighbor. A project of one or two source files needs the product document, one or two behavior documents, architecture and implementation. A single script needs product, one behavior document and implementation.
 
 ## The level
 
-Product, behavior and architecture must stay true if the application were rewritten in another language and framework. Ask of each rule: would this still hold after such a rewrite? If not, it belongs in the implementation document.
+Product, behavior and architecture must stay true if the application were rewritten in another language and framework. Ask of each rule: would this still hold after such a rewrite? If not, it belongs in the implementation document, or in none.
 
-So in those three: no file, function, library or endpoint names and no exact values, unless a user depends on them. A range the user sees, markup they type and a file format they exchange are behavior. A buffer size, a status code and a polling interval are implementation.
+So in those three: no file, function, library or endpoint names and no exact values, unless a user depends on them. A range the user sees, the keys they press, markup they type and a file format they exchange are behavior. A port and a setting name are implementation.
 
 When an implementation rule restates a general rule with today's exact values, pass `refines` with the general rule's address. Do not duplicate it silently.
+
+Each behavior has one owner: write it in the document of the feature it belongs to, and let others link to that document instead of repeating it. Two features that share a port or an allowed origin share one implementation rule.
+
+Write product decisions: what the person who wanted the product would tell the builder unasked. Leave out design details the builder was free to settle (what a screen shows, looks, which key does what, how an automatic part works) and engineering decisions: timeouts, retries, tuning values, limits, input checks, error handling. One rule is one whole capability, in one short sentence.
+
+Leave out code the project did not write, licenses, asset metadata and test fixtures, unless the user names them, and say in your report what you left out.
 
 A rule is one sentence about one observable behavior, in the present tense. Its example has concrete values. Its prefix is a short word for the behavior (`SPEED`, `EXPORT`), shared by rules about the same thing.
 
@@ -92,8 +98,8 @@ app.tags         [TAG-01] {observed} A link can carry any number of tags, and ch
                  Example: With "rust" on two of five links, choosing "rust" lists those two.
 
 app.implementation
-                 [TAG-02] {observed} A tag is stored in lower case and cut to 32 characters.   (refines app.tags#TAG-01)
-                 Example: "Rust Lang" is stored as "rust lang".
+                 [PORT-01] {observed} The server listens on port 8080 unless READING_PORT is set.
+                 Example: With READING_PORT=9000 the list opens at http://localhost:9000.
 
 Decision         Search engine
                  Choice today: the full-text index built into the embedded database.
@@ -107,4 +113,4 @@ Open question    Duplicate links
                  Rules: app.implementation#SAVE-02
 ```
 
-The first two rules would survive a rewrite. The third would not, so it is in the implementation document and points at the rule it refines. The decision is one entry a newcomer can find and change. The question is left for a person.
+The first two rules would survive a rewrite. The third would not, so it is in the implementation document. The decision is one entry a newcomer can find and change. The question is left for a person.

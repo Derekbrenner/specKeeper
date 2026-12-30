@@ -31,6 +31,8 @@ rule_tags:
   NEW-17: { feature: import }
   NEW-18: { feature: import }
   NEW-19: { feature: [import, audit] }
+  NEW-20: { feature: import }
+  NEW-21: { feature: import }
 ---
 
 ## Intent
@@ -40,7 +42,7 @@ A developer gets a useful first specification of existing code in one command, o
 
 - [NEW-01] `speckeeper init` creates `.speckeeper/project.toml` with a project ID, spec root and exclusions, and adds `.speckeeper/local/` to .gitignore. It then connects Claude Code to SpecKeeper for this user, unless `--no-connect` is given. It works in a Git repository, an empty directory or a folder without Git.
 - [NEW-02] `speckeeper document [paths]` surveys tracked files under the given paths after exclusions. It proposes feature documents with path globs. Before any file is sent, show the documents, file counts and estimated cost and wait for confirmation or `--yes`.
-- [NEW-03] Ask the model for observable behavior only, never implementation narration or invented rationale. Each rule carries evidence as a path, line range and a quote found inside that range. Name covering tests where they exist and draw the example from one when possible. Ask for the rules a user or caller would miss if they were gone, and give the model no number to aim for; a limit on rules per document applies only when the developer sets one.
+- [NEW-03] Ask the model for observable behavior only, never implementation narration or invented rationale. Each rule carries evidence as a path, line range and a quote found inside that range. Name covering tests where they exist and draw the example from one when possible. Ask for the rules a person would write to have the product built, each about one whole capability or mechanic and not about one detail of it. A limit on rules per document applies only when the developer sets one.
 - [NEW-04] Verify every evidence reference mechanically against the analyzed commit. Drop a rule whose path, range or quote fails and report it. Write surviving rules as observed in a draft document with its evidence file.
 - [NEW-05] Make reruns idempotent. Match proposed rules to existing ones. Add only new behavior. Never change a confirmed or hand-edited rule and never duplicate a rule.
 - [NEW-06] End each run with at most ten rules worth confirming, each with a reason. Rank untested rules, public interfaces and rules the model flags as likely decisions first.
@@ -65,18 +67,20 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-11] `speckeeper document --pick` has Opus map the project into the features a user would name, usually 8 to 15 in a large project and fewer in a small one, each with the folders and files that make it up and the tests that cover them. It is sent the names of the project's folders and files after exclusions and the headings of its README, and nothing else that is in them, once that is approved or with `--yes`. It says what the project is, why each feature was chosen and what was left out. Documenting the chosen features then shows its own preview and asks as usual.
 - [NEW-12] Documenting mapped features writes one document per feature, covering all of that feature's folders and tests, instead of one document per folder.
 - [NEW-13] Every request that documents a feature carries the project's whole feature list and what each kind of document is for, and asks for behavior that belongs to another feature to be left to that feature.
-- [NEW-14] Exact ports, setting names, file locations and similar values that a rebuild could change go to the project's one implementation document, whichever feature they were read in, and feature documents state the behavior without them.
-- [NEW-15] A feature whose files do not fit one request is documented over several, each keeping tests with the code they test and carrying the rules found so far, and no readable text file is left out for its size.
+- [NEW-14] Exact values a person needs to run, configure or connect to the product, such as ports, setting names and file locations, go to the project's one implementation document, grouped by topic, whichever feature they were read in. Feature documents state the behavior without them, and internal limits and timings that nobody meets are left out of both.
+- [NEW-15] A mapped feature is read whole before its document is written: its files go out in as many requests as they need, each keeping tests with the code they test and answered with findings that cite the code, and one last request sees all the findings and writes the document. No readable text file is left out for its size.
 - [NEW-16] An import ends by saying how much of the chosen source was read and names every file that was not, with the reason, and the workspace shows the same on the run.
 - [NEW-17] An import of mapped features leaves the project with one product document, which says what the product is for, what it does not do, how the specification is organized and when a rebuild is complete, and with a record of the few choices that shape it, giving a reason only where the project states one.
 - [NEW-18] An import leaves out code the project did not write, licenses, asset metadata and test fixtures, and says so, unless the developer names them.
 - [NEW-19] An import of mapped features finishes with an audit of the specification, included in the preview and estimate the developer approves, unless the developer leaves it out.
+- [NEW-20] A mapped feature gets as many rules as it has requirements, with no number asked for. A rule states a product decision: what the person who wanted the product would tell the builder without being asked, however specific, with the numbers a person using it plans around. Before any rule is written, what that person might have asked for is listed and each wish is weighed as core or extra, and only a core wish gets a rule. A design detail the builder was free to settle, such as what a screen shows of a state the rules define, how things look, which key triggers a capability or how an automatic part goes about its job, is captured in no document, and neither is an engineering decision, such as a timeout, a retry, a tuning value, an input check or the handling of an error.
+- [NEW-21] A rule written from findings carries the checked code and test citations of the findings it names, one that names no finding is dropped and reported, and one that states a number none of its findings has is dropped as well.
 
 ## Examples
 
 - [NEW-01] In a folder without Git, init succeeds and later commands report the revision as unknown. With `--no-connect` it writes the two project files and leaves Claude Code as it was.
 - [NEW-02] `speckeeper document src/combat` lists one proposed document, two files and an estimated cost, then waits.
-- [NEW-03] The LASER-01 rule cites src/combat/weapons.ts lines 14 to 17, quotes `target.health -= LASER_DAMAGE;` and names the test “laser damages on the firing tick”. No Rationale section is written.
+- [NEW-03] The LASER-01 rule cites src/combat/weapons.ts lines 14 to 17, quotes `target.health -= LASER_DAMAGE;` and names the test “laser damages on the firing tick”. No Rationale section is written. That a dropped item can be picked up, moved and put down again is one rule, and the colour of its outline is none.
 - [NEW-04] Replaying fixtures/document/response.json gives fixtures/document/expected.md byte for byte. Replaying response-fabricated.json gives the same file and reports the BEAM rule as dropped.
 - [NEW-05] Running document a second time changes no bytes. After LASER-01 is confirmed, a rerun leaves it confirmed.
 - [NEW-06] LASER-01 leads the list with the reason that damage timing is a gameplay decision the code cannot justify.
@@ -101,12 +105,14 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-11] In a shop with src/cart, src/checkout, src/payment, test/checkout and vendor/lib, `speckeeper document --pick` asks to send the names and README headings, lists Cart (src/cart) and Checkout (src/checkout, src/payment, test/checkout) with a reason each and vendor/lib as left out, then shows the files of those two features and asks again.
 - [NEW-12] Checkout is made of src/checkout, src/payment and test/checkout: one document covers the three, and test/checkout has no document of its own.
 - [NEW-13] The request for Checkout names Cart among the other features, so the rule on how a cart total is rounded is written once, in the Cart document.
-- [NEW-14] Four services each read their port from a setting: the implementation document holds the four ports and setting names, and no feature document names a port.
-- [NEW-15] A feature of 440 KB is sent in four requests and becomes one document. A 140 KB README is sent in two parts. The second request is told the rules of the first and does not repeat them.
+- [NEW-14] Four services each read their port from a setting: one rule of the implementation document lists the four ports and setting names, and no feature document names a port. That saves are gathered for 30 milliseconds is in no document.
+- [NEW-15] A feature of 440 KB is read in four requests that come to 90 findings, and a fifth turns them into one document of 11 rules. A 140 KB README is sent in two parts.
 - [NEW-16] The report says 214 of 216 files were read and names logo.png as binary and data.bin as too large.
 - [NEW-17] After importing the shop, one document of kind product lists Cart and Checkout with the question each answers, and the choice of payment provider is recorded with the reason "Not recorded".
 - [NEW-18] A vendored image decoder and a font license in public/ get no rules and are listed as left out. `speckeeper document public/decoder` documents the decoder.
 - [NEW-19] The preview of an import lists the audit as its last step with its share of the estimate. With `--no-audit` the import ends after the last document.
+- [NEW-20] Among 120 findings about placing copies of a building, that a copy can be moved, pinned and is still there after a restart are requirements and become rules. That a character can jump one block high but not two is a rule too. Which keys it walks with, the clock on the screen, how an opponent picks its target, the longest tag allowed, the time between two retries and the message for a refused connection are in no document.
+- [NEW-21] A rule about saving copies names three findings and cites the code of those three. A rule that says 45 seconds where no finding does is not written, and the report says why.
 
 ## Rationale
 The first run decides whether the tool gets a second one. It has to produce something worth reading without asking for review. Mechanical evidence checks remove the worst model failure, a confident rule about code that does not exist.

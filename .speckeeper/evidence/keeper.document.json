@@ -738,50 +738,79 @@
     },
     "NEW-03": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
-      "time": "2026-12-29T21:27:06.384Z",
+      "commit": "unknown",
+      "time": "2026-12-29T22:23:21.628Z",
       "model": null,
-      "digest": "sha256:c9a9ce0f0da0e5848ac1cf0a0c27e8f5e8afe677884100061d728032e300ce93",
-      "sources": [],
-      "tests": [],
+      "digest": "sha256:1026230c2bf6cc91faa32b543f9d69f89d3c5c92ddbadd1db9f5c4cd88004548",
+      "sources": [
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            118,
+            118
+          ],
+          "quote": "Each rule is one whole capability or mechanic with the conditions that matter, not one detail of it."
+        },
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            210,
+            210
+          ],
+          "quote": "input.maxRules === undefined ? []"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-03: the model is given no number of rules to aim for, unless the developer set a limit"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "--max-rules limits what the writing request adds to a document, and names the rest"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
-        "time": "2026-12-29T21:27:06.384Z",
+        "time": "2026-12-29T22:23:21.628Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T22:41:35.665Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {
         "id": "NEW-03",
-        "text": "Ask the model for observable behavior only, never implementation narration or invented rationale. Each rule carries evidence as a path, line range and a quote found inside that range. Name covering tests where they exist and draw the example from one when possible. Default to at most 12 rules per document per run.",
+        "text": "Ask the model for observable behavior only, never implementation narration or invented rationale. Each rule carries evidence as a path, line range and a quote found inside that range. Name covering tests where they exist and draw the example from one when possible. Ask for the rules a user or caller would miss if they were gone, and give the model no number to aim for; a limit on rules per document applies only when the developer sets one.",
         "sources": [
           {
             "path": "src/model/prompts.ts",
             "lines": [
-              48,
-              60
+              189,
+              190
             ],
-            "quote": "- Do not narrate the implementation. Do not name private functions, variables or data structures."
-          },
-          {
-            "path": "src/model/prompts.ts",
-            "lines": [
-              138,
-              150
-            ],
-            "quote": "\"- example: draw it from a test when one covers the rule, with its concrete values.\","
+            "quote": "Give the rules a user or caller would miss if they were gone, and no others."
           }
         ],
         "tests": [
           {
             "path": "test/document.test.ts",
-            "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
+            "name": "NEW-03: the model is given no number of rules to aim for, unless the developer set a limit"
           },
           {
-            "path": "test/model.test.ts",
-            "name": "PRV-03: material is data between tags it cannot close, with line numbers"
+            "path": "test/document.test.ts",
+            "name": "gate 1 step 1: init and document write the expected spec and evidence, and nothing else"
           }
         ],
-        "time": "2026-12-29T21:27:06.384Z"
+        "time": "2026-12-29T22:23:21.628Z"
       }
     },
     "NEW-04": {
@@ -1052,12 +1081,49 @@
       "time": "2026-12-29T21:27:06.384Z",
       "model": null,
       "digest": "sha256:e79bc9a9aaefd6ee005a81097fb7554f1ede9787b6bbe305268cee83942f996f",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/pick.ts",
+          "lines": [
+            155,
+            180
+          ],
+          "quote": "const map = featuresFrom(answer, open);"
+        },
+        {
+          "path": "src/model/pick.ts",
+          "lines": [
+            54,
+            54
+          ],
+          "quote": "That is usually 8 to 15 features in a large project and fewer in a small one"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/pick.test.ts",
+          "name": "NEW-11: one request to opus holds names and README headings and nothing else; its map comes back checked"
+        },
+        {
+          "path": "test/pick.test.ts",
+          "name": "NEW-11: document --pick asks about the names and headings, shows the features, then asks about their files"
+        },
+        {
+          "path": "test/pick.test.ts",
+          "name": "NEW-11: only headings are taken from a README"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T21:27:06.384Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:43:41.713Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {
@@ -1100,66 +1166,260 @@
     },
     "NEW-12": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:d08e996cf888b9ad0fdadf474d0ca3d5e475bcb00551f219b147eaca528678f0",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/plan.ts",
+          "lines": [
+            182,
+            190
+          ],
+          "quote": "existing: null, paths: globs, addedPaths: [], feature, files: covered, blocked: null"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-12, NEW-14: a feature of several folders is one document, and exact values go to the one implementation document"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-12: the rest of a feature joins the document that covers part of it, and an existing implementation document is used"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:40.988Z",
         "client": "claude-code 2.1.358",
         "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:43:41.865Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "NEW-13": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:ab7e83d101c06913dc6f387f8fdf34c121e9e1ed4efd4d024ba59b360f62939b",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/model/findings.ts",
+          "lines": [
+            87,
+            90
+          ],
+          "quote": "- Leave behavior that belongs to another feature to that feature, also when these files show it."
+        },
+        {
+          "path": "src/model/findings.ts",
+          "lines": [
+            147,
+            150
+          ],
+          "quote": "- Leave behavior that belongs to another feature to that feature, also when findings show it."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-13: each request names all features, the one it is about and what each kind of document is for"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:40.988Z",
         "client": "claude-code 2.1.358",
         "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T22:41:36.498Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "NEW-14": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
-      "time": "2026-12-29T21:27:40.988Z",
+      "commit": "unknown",
+      "time": "2026-12-30T00:39:41.400Z",
       "model": null,
-      "digest": "sha256:273b1b47d71cb436e9f207325564c2a6ba4b23fb7ce207a55e74d3eb6cc552b7",
-      "sources": [],
-      "tests": [],
+      "digest": "sha256:0e88dd126f1a77d4b936be28b951f43da383a2710443715931e389337b9f871b",
+      "sources": [
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1107,
+            1107
+          ],
+          "quote": "values.push(...verified.findings.filter((f) => f.level === \"implementation\"));"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1167,
+            1167
+          ],
+          "quote": "const answer = await askForRules(null, values, to.id, got);"
+        },
+        {
+          "path": "src/model/findings.ts",
+          "lines": [
+            140,
+            140
+          ],
+          "quote": "Here one rule is one topic, such as the ports of all services or the settings of the server."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-14: exact values from all features are written after the last one, by topic, and without any there is no implementation document"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-12, NEW-14: a feature of several folders is one document, and exact values go to the one implementation document"
+        }
+      ],
       "entered": {
-        "via": "agent",
-        "tool": "mcp.add_requirements",
-        "time": "2026-12-29T21:27:40.988Z",
-        "client": "claude-code 2.1.358",
-        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-30T00:39:41.400Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2026-12-30T00:41:33.479Z"
+      },
+      "replaces": {
+        "id": "NEW-14",
+        "text": null,
+        "sources": [
+          {
+            "path": "src/model/findings.ts",
+            "lines": [
+              158,
+              158
+            ],
+            "quote": "Details come after all core rules and have level detail"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/document.test.ts",
+            "name": "NEW-14: exact values from all features are written after the last one, by topic, and without any there is no implementation document"
+          }
+        ],
+        "time": "2026-12-30T00:39:41.400Z"
       }
     },
     "NEW-15": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
-      "time": "2026-12-29T21:27:40.988Z",
+      "commit": "unknown",
+      "time": "2026-12-29T22:23:21.628Z",
       "model": null,
-      "digest": "sha256:500005fe892d81a384862e3aca9594e8f65e562abe5a05abab7daa0620723f73",
-      "sources": [],
-      "tests": [],
+      "digest": "sha256:c0bc43e5f1b29cc524deda995ed72c2cce7a8d28f2b4f3298f5b3ae6cc763f70",
+      "sources": [
+        {
+          "path": "src/pipeline/plan.ts",
+          "lines": [
+            357,
+            365
+          ],
+          "quote": "for (const part of chunk(large, budgetBytes - sizeOf(small))) place([...small, ...part]);"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1083,
+            1083
+          ],
+          "quote": "const answers = await readAll(reads, reading);"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1123,
+            1123
+          ],
+          "quote": "const answer = await askForRules(p, behavior, id, got);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-15: batches keep a test with its code, split large files by lines and leave nothing out"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-15: a feature too large for one request is read over several, and one last request sees all findings and writes the document"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-15: when a reading request fails the document is written from the others, and the report says what was not read"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-15: independent reading requests overlap, never more than four, and usage, answers and failures stay right"
+        }
+      ],
       "entered": {
         "via": "agent",
-        "tool": "mcp.add_requirements",
-        "time": "2026-12-29T21:27:40.988Z",
-        "client": "claude-code 2.1.358",
-        "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+        "tool": "mcp.adopt_edits",
+        "time": "2026-12-29T22:23:21.628Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T22:41:36.001Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "NEW-15",
+        "text": "A feature whose files do not fit one request is documented over several, each keeping tests with the code they test and carrying the rules found so far, and no readable text file is left out for its size.",
+        "sources": [
+          {
+            "path": "src/pipeline/plan.ts",
+            "lines": [
+              357,
+              365
+            ],
+            "quote": "for (const part of chunk(large, budgetBytes - sizeOf(small))) place([...small, ...part]);"
+          },
+          {
+            "path": "src/pipeline/document.ts",
+            "lines": [
+              707,
+              707
+            ],
+            "quote": "found.length === 0 ? batch.request : batch.again(found)"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/document.test.ts",
+            "name": "NEW-15: batches keep a test with its code, split large files by lines and leave nothing out"
+          },
+          {
+            "path": "test/document.test.ts",
+            "name": "NEW-15: a feature too large for one request becomes one document; later requests are told what was found, and the preview says so"
+          }
+        ],
+        "time": "2026-12-29T22:23:21.628Z"
       }
     },
     "NEW-16": {
@@ -1180,50 +1440,281 @@
     },
     "NEW-17": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:25efc71d4598dce18a73bbfccb7f2dd8583127216f712791d62c87212a331ce5",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1047,
+            1051
+          ],
+          "quote": "const report = await writeDocument(project, { id: productTarget!.id, kind: \"product\", title: answer.product.title, ...productSections(answer.product, listed) }, writing);"
+        },
+        {
+          "path": "src/model/overview.ts",
+          "lines": [
+            198,
+            205
+          ],
+          "quote": "{ heading: \"How this specification is organized\", body: organization(documents, product.questions) },"
+        },
+        {
+          "path": "src/model/overview.ts",
+          "lines": [
+            173,
+            177
+          ],
+          "quote": "!flat(readme.text).includes(quote)) return NOT_RECORDED;"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-17: an import leaves one product document that says what it is for, what it does not do, how the specification is organized and when a rebuild is complete"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-17: a decision has a reason only where the README states it, and names only rules and files there are"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-17: a product document and decisions that exist are left as they are, and no second one is made"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:40.988Z",
         "client": "claude-code 2.1.358",
         "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T22:07:01.141Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "NEW-18": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:05741bf74fed8290ea74b20f7279c8f1be0091ab4ad52f23a5b073073680261b",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            438,
+            438
+          ],
+          "quote": "const { files, aside } = setAsideForeign(survey.files,"
+        },
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            191,
+            191
+          ],
+          "quote": "Write no rules about code the project did not write, licenses, asset metadata or test fixtures, and list such files in left_out"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-18: vendored code, licenses, asset metadata and fixtures are left out and named, unless the developer names them"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:40.988Z",
         "client": "claude-code 2.1.358",
         "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:43:42.466Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "NEW-19": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:5bc3682504b0c7a8d30a65575e95b62fb8363d5ac28a568694479b0fc60a8020",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1100,
+            1100
+          ],
+          "quote": "if (auditing) await lastStep(\"audit\", \"the closing audit\", auditAll);"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            663,
+            663
+          ],
+          "quote": "steps.push({ name: \"audit\", basis, requests, estimatedTokens: inputTokens, estimatedCostUsd: costUsd, actual: null });"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            458,
+            458
+          ],
+          "quote": "options.audit !== false"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-19: the preview lists the audit last with its share of the estimate, one approval covers it, and the audit is part of the import's record"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-19: the audit can be left out of preview, estimate and run, and an import without features has no last steps"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:40.988Z",
         "client": "claude-code 2.1.358",
         "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T22:07:01.310Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-20": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T01:15:32.163Z",
+      "model": null,
+      "digest": "sha256:bac17dbe22eb9680fbb986c8875910f86b4ad41ee2d6ea83c42dae63df8cfd45",
+      "sources": [
+        {
+          "path": "src/model/findings.ts",
+          "lines": [
+            161,
+            161
+          ],
+          "quote": "core: they would have said it when they first described this to the builder"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-20: the writing request asks for product decisions and leaves engineering decisions out, with no number of rules to aim for"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-30T01:15:32.163Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2026-12-30T01:15:42.552Z"
+      },
+      "replaces": {
+        "id": "NEW-20",
+        "text": null,
+        "sources": [
+          {
+            "path": "src/model/prompts.ts",
+            "lines": [
+              89,
+              89
+            ],
+            "quote": "The test: would a person using it notice, and would the person who wanted it tell the builder?"
+          },
+          {
+            "path": "src/model/prompts.ts",
+            "lines": [
+              102,
+              102
+            ],
+            "quote": "An engineering decision is not captured, neither as a rule here nor in another document instead."
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/document.test.ts",
+            "name": "NEW-20: the writing request asks for product decisions and leaves engineering decisions out, with no number of rules to aim for"
+          },
+          {
+            "path": "test/document.test.ts",
+            "name": "NEW-20: few rules can come of many findings, and an import says how many"
+          },
+          {
+            "path": "test/document.test.ts",
+            "name": "NEW-20: when writing fails or is unusable the findings are not written as rules, and nothing is asked twice"
+          }
+        ],
+        "time": "2026-12-30T01:15:32.163Z"
+      }
+    },
+    "NEW-21": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T22:23:21.861Z",
+      "model": null,
+      "digest": "sha256:681f231f8abacce5ed2ffd6379212a4c50feaff5d22e009318d2fd448f9c670e",
+      "sources": [
+        {
+          "path": "src/model/verify.ts",
+          "lines": [
+            266,
+            275
+          ],
+          "quote": "if (unknown.length > 0) return reject(\"number\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-21: a rule carries the citations and tests of the findings it names; one that names none, or states a number none of them has, is dropped and reported"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "NEW-21: a rule gets each citation of its findings once, from as many files as fit, and counts what does not fit"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "NEW-21: a number in a rule has to be in one of the findings it names, however it is written there"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T22:23:21.861Z",
+        "client": "claude-code 2.1.358",
+        "note": "The user found the first trial import far too granular and agreed to rules about whole capabilities, written once from everything that was read"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T22:41:36.332Z",
+        "client": "claude-code 2.1.358"
       }
     }
   }

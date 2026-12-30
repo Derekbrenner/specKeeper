@@ -3,6 +3,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { addCommand } from "./add.ts";
 import { adoptCommand } from "./adopt.ts";
+import { auditCommand } from "./audit.ts";
 import { bookCommand } from "./book.ts";
 import { checkCommand } from "./check.ts";
 import { confirmCommand } from "./confirm.ts";
@@ -46,6 +47,7 @@ export const COMMANDS: readonly Command[] = [
   guideCommand,
   describeCommand,
   documentCommand,
+  auditCommand,
   extractCommand,
   newCommand,
   checkCommand,

@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { Acting, RequirementActionOptions } from "../requirements/index.ts";
-import type { RecordedWrite } from "../runs/index.ts";
+import type { RecordedWrite, Run } from "../runs/index.ts";
 
 /**
  * The tag dimension that links an exact rule to the general rule it restates
@@ -10,7 +10,10 @@ import type { RecordedWrite } from "../runs/index.ts";
  */
 export const REFINES = "refines";
 
-export type AuthoringOptions = RequirementActionOptions;
+export interface AuthoringOptions extends RequirementActionOptions {
+  /** A run under way that the write joins instead of being a run of its own. */
+  readonly run?: Run | undefined;
+}
 
 export const actingOf = (options: AuthoringOptions, command: string): Acting => options.acting ?? { via: "cli", tool: command };
 
@@ -21,6 +24,7 @@ export function runOptions(options: AuthoringOptions): Omit<RecordedWrite, "comm
     yes: options.yes,
     confirm: options.confirm,
     lock: options.lock,
+    ...(options.run ? { run: options.run } : {}),
     now: options.now,
     observe: options.observe,
     actor: "person",

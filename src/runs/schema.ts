@@ -100,6 +100,21 @@ export const RunUsageSchema = z.object({
 });
 export type RunUsage = z.infer<typeof RunUsageSchema>;
 
+/** A step of an import of mapped features after its files are read, and its share of the preview's estimate (NEW-19). */
+const importStep = z.object({
+  /** `writing`: each document from what was found in its files. `overview`: the product document and the decisions. `audit`: the audit of the whole specification. */
+  name: z.enum(["writing", "overview", "audit"]),
+  /** What the estimate is based on, for people. */
+  basis: z.string(),
+  /** As estimated before the rules it is about were written: what was approved. */
+  requests: count,
+  estimatedTokens: count,
+  estimatedCostUsd: z.number().min(0).nullable(),
+  /** The same worked out from the request itself, once there is one. Null until then. */
+  actual: z.object({ requests: count, estimatedTokens: count.nullable(), estimatedCostUsd: z.number().min(0).nullable() }).nullable(),
+});
+export type ImportStep = z.infer<typeof importStep>;
+
 /** What would leave the machine, shown before the first request (PRV-02, UI-08). Never the content itself. */
 export const OutboundPreviewSchema = z.object({
   items: z.array(
@@ -116,6 +131,8 @@ export const OutboundPreviewSchema = z.object({
   estimatedTokens: count.nullable(),
   estimatedCostUsd: z.number().min(0).nullable(),
   approval: z.enum(["pending", "approved", "declined", "not-required"]),
+  /** The steps of an import of mapped features after reading, in order. Their figures are part of the totals. Absent for every other run. */
+  steps: z.array(importStep).optional(),
 });
 export type OutboundPreview = z.infer<typeof OutboundPreviewSchema>;
 
@@ -149,6 +166,77 @@ export const RunProgressSchema = z.object({
 });
 export type RunProgress = z.infer<typeof RunProgressSchema>;
 
+export const AUDIT_CORRECTIONS = ["merge", "move", "remove", "correct", "combine"] as const;
+const statedAt = z.object({ address: z.string(), text: z.string() });
+/** One correction an audit made, or in a dry run would have made (AUDIT-11). */
+export const AuditCorrectionRecordSchema = z.object({
+  kind: z.enum(AUDIT_CORRECTIONS),
+  reason: z.string(),
+  /** Why a removed rule was none of the product's behavior, such as `vendored`. Null for the other kinds. */
+  category: z.string().nullable(),
+  /** The rules as they were, each at its old address; for `combine` the documents by ID, with title and intent. */
+  before: z.array(statedAt),
+  /** What stands in their place, at its new address. Empty for a removal. */
+  after: z.array(statedAt),
+  /** Every address that changed with it, those of merged rules included. */
+  moved: z.array(move),
+  /** Exact values and conditions a merged rule stated and the remaining one does not, with the rules that held them (AUDIT-04). */
+  lost: z.array(z.object({ value: z.string(), rules: z.array(z.string()) })),
+  /** Citations of merged rules that were not added, because the remaining rule is a person's decision. */
+  citationsLeftOut: z.array(z.string()),
+  notes: z.array(z.string()),
+});
+export type AuditCorrectionRecord = z.infer<typeof AuditCorrectionRecordSchema>;
+
+const specSize = z.object({ documents: count, rules: count });
+/** What an audit of the specification found and did (AUDIT-11). */
+export const AuditRecordSchema = z.object({
+  /** In how many parts the specification was read. Above 1, overlap between two parts can have been missed (AUDIT-12). */
+  parts: count,
+  dryRun: z.boolean(),
+  before: specSize,
+  /** For a dry run what it would be. */
+  after: specSize,
+  corrections: z.array(AuditCorrectionRecordSchema),
+  /** Proposed and not carried out, each with why not (AUDIT-09). `reason` is the model's. */
+  dropped: z.array(z.object({ kind: z.string(), addresses: z.array(z.string()), reason: z.string(), why: z.string() })),
+  /** Contradictions left to a person. `recorded` is false for one that was among the open questions already. */
+  questions: z.array(z.object({ title: z.string(), question: z.string(), today: z.string(), rules: z.array(z.string()), document: z.string(), recorded: z.boolean() })),
+  /** What a person could do about rules an audit never touches (AUDIT-08). */
+  suggestions: z.array(z.object({ addresses: z.array(z.string()), suggestion: z.string(), reason: z.string() })),
+  /** Anything else worth knowing, such as a document deleted because it had no rule left. */
+  notes: z.array(z.string()),
+  /** True when a copy of the files as they were was kept (AUDIT-10). Whether it can still be used now: `undoableAudit`. */
+  undo: z.boolean(),
+});
+export type AuditRecord = z.infer<typeof AuditRecordSchema>;
+
+const ending = z.object({
+  /** An outcome of `documentCode` or `auditSpec`, or `not-run`. */
+  outcome: z.enum(["not-run", "written", "corrected", "unchanged", "empty", "dry-run", "declined", "offline", "paused", "not-analyzed", "failed", "cancelled"]),
+  reason: z.string().nullable(),
+});
+/** How an import of mapped features ended (NEW-17, NEW-19). What its audit found is in `audit`, as for any audit. */
+export const ImportClosingSchema = z.object({
+  overview: ending,
+  /** The product document. `existing`: there was one, which was left as it was. Null when it did not come to that. */
+  product: z.object({ id: z.string().nullable(), path: z.string(), state: z.enum(["written", "existing", "dry-run", "skipped", "failed"]), message: z.string().nullable() }).nullable(),
+  decisions: z.array(
+    z.object({
+      title: z.string(),
+      /** The reason as recorded: `Not recorded` unless the project states one. */
+      why: z.string(),
+      /** `existing`: an entry of that title was there and was left as it was. */
+      state: z.enum(["written", "existing", "dry-run", "skipped", "failed"]),
+      message: z.string().nullable(),
+    }),
+  ),
+  /** The document the decisions are in; null when none was recorded. */
+  decisionsDocument: z.string().nullable(),
+  audit: ending,
+});
+export type ImportClosing = z.infer<typeof ImportClosingSchema>;
+
 export const RunRecordSchema = z.object({
   schema: z.literal(1),
   id: RunIdSchema,
@@ -176,6 +264,10 @@ export const RunRecordSchema = z.object({
   preview: OutboundPreviewSchema.nullable(),
   /** For a run in which an agent worked by itself (`describe`): how long, and which tools it called how often. Absent for every other run. */
   agent: RunAgentSchema.optional(),
+  /** What an audit found and did. Absent for every other run, and for an audit that did not get that far. */
+  audit: AuditRecordSchema.optional(),
+  /** How an import of mapped features ended. Absent for every other run, and while it is at work. */
+  closing: ImportClosingSchema.optional(),
   progress: RunProgressSchema.nullable(),
   /** When someone asked for it to stop. The outcome says whether it did. */
   cancelRequestedAt: z.iso.datetime().nullable(),
@@ -220,8 +312,8 @@ const derived = {
   counts: RunCountsSchema,
 };
 
-/** A record as lists carry it: without its diffs. */
-export const RunSummarySchema = RunRecordSchema.omit({ diff: true, pendingWrite: true }).extend({ ...derived, hasDiff: z.boolean() });
+/** A record as lists carry it: without its diffs, and without an audit's corrections, which hold the wording of every rule concerned. */
+export const RunSummarySchema = RunRecordSchema.omit({ diff: true, pendingWrite: true, audit: true }).extend({ ...derived, hasDiff: z.boolean() });
 export type RunSummary = z.infer<typeof RunSummarySchema>;
 
 /** A whole record with the figures a view needs. */
@@ -254,7 +346,7 @@ function derive(record: RunRecord): Pick<RunDetail, "durationMs" | "counts"> {
 export const runDetail = (record: RunRecord): RunDetail => ({ ...record, ...derive(record) });
 
 export function runSummary(record: RunRecord): RunSummary {
-  const { diff, pendingWrite, ...rest } = record;
+  const { diff, pendingWrite, audit: _, ...rest } = record;
   return { ...rest, ...derive(record), hasDiff: diff !== "" || pendingWrite !== null };
 }
 

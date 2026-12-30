@@ -1,5 +1,6 @@
 /** Opening a model for a command: which provider answers, and sending exactly what was shown. */
 import { randomBytes } from "node:crypto";
+import { mkdirSync, writeFileSync } from "node:fs"; // TEMP-TRACE
 import { isAbsolute } from "node:path";
 import { describeIssues } from "../edits/index.ts";
 import { ModelNameSchema } from "../project/index.ts";
@@ -94,6 +95,11 @@ export function openModel(project: Pick<Project, "projectRoot" | "model" | "reda
     redactor,
     notices,
     prepare: (type, input) => {
+      // TEMP-TRACE: for tuning prompts against a recorded import. Remove before committing.
+      if (env["SPECKEEPER_TRACE"]) {
+        mkdirSync(env["SPECKEEPER_TRACE"], { recursive: true });
+        writeFileSync(`${env["SPECKEEPER_TRACE"]}/${Date.now()}-${randomBytes(3).toString("hex")}-${type.name}.input.json`, JSON.stringify(input));
+      }
       const { system, prompt } = type.render(input, randomBytes(12).toString("hex"));
       return {
         // Once more over the whole, for rules, titles and commit messages, which are not outbound items.
@@ -117,6 +123,7 @@ export function openModel(project: Pick<Project, "projectRoot" | "model" | "reda
     send: async (prepared, { signal } = {}) => {
       try {
         const { output, usage, model } = await provider.send(prepared.request, { signal });
+        if (env["SPECKEEPER_TRACE"]) writeFileSync(`${env["SPECKEEPER_TRACE"]}/${Date.now()}-${randomBytes(3).toString("hex")}-${prepared.request.name}.output.json`, JSON.stringify(output)); // TEMP-TRACE
         const parsed = prepared.type.schema.safeParse(output);
         if (!parsed.success) {
           const problems = describeIssues(parsed.error);

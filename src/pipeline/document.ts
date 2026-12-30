@@ -1,51 +1,87 @@
 /**
  * `speckeeper document` as a function (NEW-02 to NEW-06): survey, plan, the
- * outbound preview and its approval, then per document one request, the
- * evidence check, matching against what is there and one write. The CLI and
- * the workspace both call it; neither does any of this itself.
+ * outbound preview and its approval, then per request the evidence check,
+ * matching against what is there and the write. The CLI and the workspace
+ * both call it; neither does any of this itself.
+ *
+ * Without a feature map a document is a folder, and each request over its
+ * files answers with rules. With one (NEW-12 to NEW-15) a document is a
+ * feature: requests over its files answer with findings, one more request
+ * writes the rules from all of them, and after the last feature another one
+ * writes the implementation document from the exact values found anywhere.
+ * Such an import ends with two more steps in the same
+ * run, lock and approval: one request for the product document and the
+ * decisions (NEW-17), and the audit of the whole specification (NEW-19). What
+ * goes wrong in either is reported and costs none of the documented features.
  *
  * It all happens inside one run record, so whoever watches the record sees the
  * step, each document's state and the preview waiting for an answer, and can
- * stop it between documents with `requestCancel` (UI-06, UI-08).
+ * stop it between requests with `requestCancel` (UI-06, UI-08).
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { activeRules, examplesFor, loadSpecSet } from "../documents/index.ts";
+import { decisionsOf, recordDecisions, writeDocument } from "../authoring/index.ts";
+import type { AuthoringOptions } from "../authoring/index.ts";
+import { activeRules, examplesFor, findSection, formatAddress, loadSpecSet, parseAddress } from "../documents/index.ts";
 import type { SpecDocument, SpecSet } from "../documents/index.ts";
 import { loadEvidence, readInside } from "../evidence/index.ts";
 import type { EvidenceFile, EvidenceMap } from "../evidence/index.ts";
 import { UNKNOWN_REVISION, fileStates, openRepository, readBlobs } from "../git/index.ts";
 import {
-  DEFAULT_MAX_RULES,
   ModelError,
+  NOT_RECORDED,
+  auditRequest,
   blockedPaths,
+  checkedReason,
+  composeRules,
   documentRequest,
+  estimate,
   explainUnreadable,
+  fitRules,
   limitRules,
   openModel,
+  overviewRequest,
+  productSections,
   readSources,
+  readingRequest,
   sendInRun,
   verifyDocumentResponse,
+  verifyReading,
+  writingRequest,
 } from "../model/index.ts";
-import type { DocumentResponse, DroppedTest, KnownRule, Model, OutboundItem, PreparedRequest, SourceMap, VerifiedRule } from "../model/index.ts";
-import { DEFAULT_EXCLUDE } from "../project/index.ts";
+import type { CheckedFinding, ComposedRule, DocumentResponse, DroppedTest, FeatureLine, KnownRule, Model, ModelAnswer, OutboundItem, OverviewDocument, OverviewResponse, OverviewRule, PreparedRequest, ReadingResponse, SourceMap, VerifiedRule, WritingInput, WritingResponse } from "../model/index.ts";
+import { DEFAULT_EXCLUDE, matchesAnyGlob } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
 import { loadReview } from "../review/index.ts";
 import type { ConfirmCandidate } from "../review/index.ts";
 import { RunCancelledError, withRun } from "../runs/index.ts";
-import type { OutboundPreview, Run, RunDocument, RunRecord, RunTrigger, RunUsage } from "../runs/index.ts";
-import { PathRejectedError, checkWritePath } from "../write/index.ts";
+import type { AuditRecord, ImportClosing, ImportStep, OutboundPreview, Run, RunDocument, RunRecord, RunTrigger, RunUsage } from "../runs/index.ts";
+import { PathRejectedError, acquireLock, checkWritePath } from "../write/index.ts";
 import type { ChangeStep, DocumentChange, EvidenceDraft, EvidenceRejection, WriteSummary } from "../write/index.ts";
-import { sortProposals } from "./match.ts";
+import { documentPathFor } from "../requirements/index.ts";
+import { AUDIT_BUDGET_BYTES, auditSpec, completeAudit, refuseInterrupted } from "./audit.ts";
+import { completeRecord } from "./audit-undo.ts";
+import { normalizeRuleText, sortProposals } from "./match.ts";
 import type { MatchedProposal, SuppressedProposal } from "./match.ts";
-import { DEFAULT_BUDGET_BYTES, planDocuments, selectFiles } from "./plan.ts";
-import type { PlannedDocument } from "./plan.ts";
+import { DEFAULT_BUDGET_BYTES, batchFiles, checkFeatureMap, planDocuments, setAsideForeign } from "./plan.ts";
+import type { MappedFeature, PlannedDocument, SetAside } from "./plan.ts";
 import { surveyFiles } from "./survey.ts";
 import type { Survey } from "./survey.ts";
 
 export interface DocumentOptions {
   /** What to document, relative to the project root. Empty for the whole project. */
   readonly paths?: readonly string[];
+  /**
+   * The project's features (NEW-12): each becomes one document, and files under
+   * `paths` that are in none are left out. Plain data, checked before the run
+   * starts; it groups what the survey finds and cannot add to it. Without it
+   * documents follow folders.
+   */
+  readonly features?: readonly MappedFeature[] | undefined;
+  /** What the feature map says the project is. Tells the product document what the rules do not say, such as that it runs in a browser. */
+  readonly about?: string | undefined;
+  /** False leaves out the audit an import of mapped features ends with (NEW-19). Without `features` there is none. */
+  readonly audit?: boolean | undefined;
   /** Send and, without Git, write without asking. */
   readonly yes?: boolean | undefined;
   /** Ask the model, show the diff and write nothing to the specs or the evidence. */
@@ -56,7 +92,7 @@ export interface DocumentOptions {
   readonly allowDirty?: boolean | undefined;
   /** Instead of the model in project.toml. */
   readonly model?: string | undefined;
-  /** Rules added per document in this run. Default 12 (NEW-03). */
+  /** Rules added per document in this run. Without it there is no limit, and the model is given no number (NEW-03). */
   readonly maxRules?: number | undefined;
   /** What one request may hold of the project, in bytes. Default `DEFAULT_BUDGET_BYTES`. */
   readonly budgetBytes?: number | undefined;
@@ -78,12 +114,30 @@ export interface DocumentPlan {
   readonly roots: readonly string[];
   /** Files left out before reading. */
   readonly leftOut: Survey["leftOut"];
+  /** Code the project did not write, licenses, asset metadata and fixtures (NEW-18), and with a map the folders in no feature. */
+  readonly setAside: readonly SetAside[];
+  /** Where rules with exact values go (NEW-14); null without a map. It is created when there is the first such rule. */
+  readonly implementation: { readonly id: string; readonly path: string; readonly existing: boolean; readonly uncommitted: boolean } | null;
+  /** The last steps of an import (NEW-17, NEW-19); null without a map. What writing the documents takes is in the preview's `steps` as well. */
+  readonly closing: {
+    /** The product document there is, or the one to be written. */
+    readonly product: { readonly id: string | null; readonly path: string; readonly existing: boolean };
+    /** Decisions recorded already. */
+    readonly decisions: number;
+    /** Why a step is not made; null when it is. */
+    readonly overviewLeftOut: string | null;
+    readonly auditLeftOut: string | null;
+  } | null;
   readonly documents: readonly {
     readonly key: string;
+    /** The mapped feature it is about; null without a map. */
+    readonly feature: string | null;
     readonly existing: PlannedDocument["existing"];
     readonly paths: readonly string[];
-    /** The files that go to the model, in the order sent. */
+    /** The files that go to the model, in the order sent, each once. */
     readonly files: readonly string[];
+    /** Over how many requests they are sent (NEW-15). With a map the one that writes the document comes on top. */
+    readonly requests: number;
     /** Files of this document that do not go, each reported as not analyzed. */
     readonly filesLeftOut: number;
     /** Rules the document has, told to the model so that it reports only what is new. */
@@ -138,14 +192,18 @@ export interface DocumentResult {
   readonly files: number;
   /** Addresses of the rules added. */
   readonly added: readonly string[];
-  /** Proposals the document already had; nothing was changed for them. */
-  readonly matched: readonly MatchedProposal[];
+  /** Proposals the document already had, or with `doc` the document of that ID; nothing was changed for them. */
+  readonly matched: readonly (MatchedProposal & { readonly doc?: string })[];
   /** Proposals held back because a person rejected them (DOC-11). */
   readonly suppressed: readonly SuppressedProposal[];
   /** Proposals dropped because their evidence does not exist (NEW-04). */
   readonly rejected: readonly EvidenceRejection[];
   /** Test references dropped from rules that were kept. */
   readonly droppedTests: readonly DroppedTest[];
+  /** Findings the document was written from, those with a citation that failed left out; null when it was not made from findings. */
+  readonly findings: number | null;
+  /** Citations and tests of findings that its new rules do not carry, because one rule can only carry so many. */
+  readonly citationsLeftOut: number;
   /** Verified new rules beyond the limit for one run; they were not written. */
   readonly overLimit: readonly { readonly prefix: string; readonly text: string }[];
 }
@@ -176,6 +234,10 @@ export interface DocumentReport {
   readonly plan: DocumentPlan | null;
   readonly preview: OutboundPreview | null;
   readonly documents: readonly DocumentResult[];
+  /** How the last steps of an import ended (NEW-17, NEW-19); null without a map. The figures of both steps are in `preview.steps`. */
+  readonly closing: ImportClosing | null;
+  /** What the closing audit found and did; null when there was none or it did not get that far. */
+  readonly audit: AuditRecord | null;
   /** Everything the run wrote, or in a dry run would, with its diff (REV-04). */
   readonly write: WriteSummary;
   readonly notAnalyzed: readonly { readonly what: string; readonly reason: string }[];
@@ -188,8 +250,132 @@ export const OFFLINE_REASON = "--offline was given, so nothing was sent to a mod
 
 interface Prepared {
   readonly planned: PlannedDocument;
-  readonly sent: readonly OutboundItem[];
-  readonly request: PreparedRequest<DocumentResponse>;
+  /** What a new document of a feature is called; null for the others, where the model chooses or the document is there. */
+  readonly target: { readonly id: string; readonly path: string } | null;
+  /** Without a map: requests that answer with rules. */
+  readonly batches: readonly {
+    readonly sent: readonly OutboundItem[];
+    /** As previewed. */
+    readonly request: PreparedRequest<DocumentResponse>;
+    /** The same with rules found since the preview. */
+    readonly again: (found: readonly KnownRule[]) => PreparedRequest<DocumentResponse>;
+  }[];
+  /** With one: requests that answer with findings (NEW-15). */
+  readonly reads: readonly { readonly sent: readonly OutboundItem[]; readonly request: PreparedRequest<ReadingResponse> }[];
+}
+
+/** Reading requests of one feature at work at the same time. They do not depend on each other. */
+const MAX_READING = 4;
+
+/** How many globs the write path takes for one document. */
+const MAX_PATHS = 200;
+
+/**
+ * What the preview says of the rules later requests carry: they are not known
+ * when it is shown, so they are listed without a size (PRV-02).
+ */
+export const FOUND_ITEM = "rules found by earlier requests of this run, sent with later ones";
+
+const README = /^readme(?:\.(?:md|markdown|mdown|txt))?$/i;
+/** The preview's items for what is sent after reading and nobody can list yet. */
+export const WRITING_ITEM = "what is found in the files, for writing each document (estimated size)";
+export const OVERVIEW_ITEM = "rules found by this run, for the product document and the decisions (estimated size)";
+export const AUDIT_ITEM = "the whole specification with the lines it cites, for the closing audit (estimated size)";
+/** What the request for the product document may hold of the rules, in bytes. */
+const OVERVIEW_BUDGET_BYTES = 300_000;
+/**
+ * For estimating the steps after reading, whose size follows from what nobody
+ * has found or written yet. Guesses to tune on real imports: how many rules a
+ * document gets, how many findings a reading request gives and how many of
+ * those are exact values, and what each takes in a request, in bytes. The
+ * model is told none of these numbers (NEW-20).
+ */
+const ESTIMATED = { rules: 10, findings: 25, values: 5, finding: 450, toldRule: 200, overviewRule: 300, auditRule: 800, auditDocument: 400 } as const;
+
+const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const requestBytes = ({ request }: PreparedRequest<unknown>): number => Buffer.byteLength(request.system + request.prompt + JSON.stringify(request.jsonSchema));
+const both = (a: number | null, b: number | null): number | null => (a === null || b === null ? null : a + b);
+
+/** The product document there is. One that cannot be read still counts by its name: a second one is never made (NEW-17). */
+const productOf = (set: SpecSet): SpecDocument | undefined => set.documents.find((d) => d.meta?.kind === "product") ?? set.documents.find((d) => d.meta === null && /(?:^|\/)product\.md$/i.test(d.path));
+
+/** A document rules are written to during the run, and what the run has put there so far. */
+interface Destination {
+  readonly id: string;
+  readonly path: string;
+  /** As it was when the run began; null when it did not exist. */
+  readonly document: SpecDocument | null;
+  readonly evidence: EvidenceFile | null;
+  /** How to create it; null once it is there. */
+  create: DocumentChange["create"] | null;
+  /** What it covers, and whether that has grown since it was last written. */
+  paths: readonly string[];
+  widened: boolean;
+  /** This run wrote it, so its uncommitted changes are this run's own (APP-04). */
+  written: boolean;
+  readonly found: VerifiedRule[];
+  /** What a dry run would write, all at once at the end. */
+  readonly pending: ChangeStep[];
+}
+
+const knownRules = (document: SpecDocument): KnownRule[] =>
+  activeRules(document).flatMap((r) => (r.id === null ? [] : [{ doc: document.id!, id: r.id, text: r.text, examples: examplesFor(document, r).map((e) => e.text) }]));
+
+const sameSentence = (a: { readonly text: string }, b: { readonly text: string }): boolean => normalizeRuleText(a.text) === normalizeRuleText(b.text);
+
+/** Rules of this run as later requests are told them. Their numbers do not matter there, so only the prefix is given. */
+const foundRules = (to: Destination | null): KnownRule[] => (to?.found ?? []).map((r) => ({ doc: to!.id, id: r.prefix, text: r.text, examples: [r.example] }));
+
+/** Whether an earlier request of this run found the same: the same sentence, or the same prefix and quote. */
+const foundBefore = (to: Destination, rule: VerifiedRule): boolean =>
+  to.found.some(
+    (f) =>
+      sameSentence(f, rule) ||
+      (f.prefix === rule.prefix && f.sources.some((a) => rule.sources.some((b) => a.path === b.path && a.quote !== undefined && a.quote === b.quote))),
+  );
+
+/**
+ * What was sent, for checking citations against exactly that (NEW-04). Of a
+ * file sent in part the lines that were not are blank, so the line numbers
+ * are the file's own and no quote is found where nothing was shown.
+ */
+function asSent(sent: readonly OutboundItem[]): SourceMap {
+  const parts = new Map<string, OutboundItem[]>();
+  for (const item of sent) parts.set(item.path, [...(parts.get(item.path) ?? []), item]);
+  return new Map(
+    [...parts].map(([path, items]) => {
+      if (items[0]!.lines === null) return [path, { ok: true, item: items[0]! }];
+      const lines: string[] = [];
+      for (const { lines: range, text } of items) text.split(/\r\n|\r|\n/).slice(0, range![1] - range![0] + 1).forEach((line, i) => (lines[range![0] - 1 + i] = line));
+      return [path, { ok: true, item: { ...items[0]!, lines: null, text: Array.from(lines, (l) => l ?? "").join("\n") } }];
+    }),
+  );
+}
+
+/** The first part of the project's document IDs, the most common one: `app` in `app.search`. */
+function namespaceOf(set: SpecSet): string {
+  const counts = new Map<string, number>();
+  for (const { id } of set.documents) if (id?.includes(".")) counts.set(id.split(".")[0]!, (counts.get(id.split(".")[0]!) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "app";
+}
+
+/** Names the project's own documents have, which a feature of the same name must not take. */
+const RESERVED = new Set(["product", "architecture", "implementation", "decisions"]);
+
+/** A feature's name as part of an ID and a file name. */
+function slugOf(name: string): string {
+  const slug = name.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60).replace(/^-|-$/g, "");
+  return slug === "" ? "feature" : RESERVED.has(slug) ? `${slug}-feature` : slug;
+}
+
+/** Documents that describe behavior and are not part of this run, as features the others leave their behavior to (NEW-13). */
+function otherFeatures(set: SpecSet, planned: readonly PlannedDocument[], features: readonly MappedFeature[]): FeatureLine[] {
+  const names = new Set(features.map((f) => f.name.toLowerCase()));
+  return set.documents.flatMap((d) => {
+    if (d.meta?.kind !== "behavior" || planned.some((p) => p.existing?.path === d.path) || names.has(d.meta.title.toLowerCase())) return [];
+    const intent = findSection(d, "intent");
+    return [{ name: d.meta.title, scope: intent && d.source ? d.source.slice(intent.bodySpan).replace(/\s+/g, " ").trim().slice(0, 300) : "" }];
+  });
 }
 
 export const isCancel = (run: Run, e: unknown): boolean => e instanceof RunCancelledError || (run.signal.aborted && e instanceof Error && e.name === "AbortError");
@@ -269,12 +455,13 @@ export function mergeWrites(parts: readonly WriteSummary[], revision: string, dr
  * Documents code: writes observed rules with evidence for the files under
  * `options.paths`, as one recorded run. Resolves with a report whatever the
  * outcome, cancellation included. Throws `LockHeldError` when another command
- * is writing, and an `Error` for a wrong option, before any run exists; throws
- * what went wrong unexpectedly, after recording the run as failed.
+ * is writing, and an `Error` for a wrong option or when an earlier audit has to
+ * be undone before the closing one, before any run exists; throws what went wrong unexpectedly, after recording the run as failed.
  */
 export async function documentCode(project: Project, options: DocumentOptions = {}, hooks: DocumentHooks = {}): Promise<DocumentReport> {
-  const maxRules = options.maxRules ?? DEFAULT_MAX_RULES;
-  if (!Number.isSafeInteger(maxRules) || maxRules < 1) throw new Error("the rule limit must be a whole number from 1");
+  const { maxRules } = options;
+  if (maxRules !== undefined && (!Number.isSafeInteger(maxRules) || maxRules < 1)) throw new Error("the rule limit must be a whole number from 1");
+  const features = options.features === undefined ? undefined : checkFeatureMap(options.features);
   const budget = options.budgetBytes ?? DEFAULT_BUDGET_BYTES;
   // Without project.toml the exclusions `init` would write apply (PRV-01).
   const source = { projectRoot: project.projectRoot, specRoot: project.specRoot, exclude: project.configured ? project.exclude : DEFAULT_EXCLUDE };
@@ -288,8 +475,21 @@ export async function documentCode(project: Project, options: DocumentOptions = 
   const results: DocumentResult[] = [];
   const writes: WriteSummary[] = [];
   let started: Run | undefined;
+  let completed: RunRecord | undefined;
+  const auditing = features !== undefined && options.audit !== false && !dryRun;
+  const closing: ImportClosing | null = features
+    ? {
+        overview: { outcome: "not-run", reason: null },
+        product: null,
+        decisions: [],
+        decisionsDocument: null,
+        audit: { outcome: "not-run", reason: options.audit === false ? "it was left out on request" : dryRun ? "a dry run writes nothing, so there is nothing to audit" : null },
+      }
+    : null;
 
-  await withRun(project, { command: "document", args: options.args ?? options.paths ?? [], trigger: options.trigger, redact: model.redactor.text, now: options.now }, async (run) => {
+  // An import holds the lock until its record is complete, which is after the run has ended.
+  const lock = features ? acquireLock(project, "document") : undefined;
+  const work = async (run: Run): Promise<void> => {
     started = run;
     const stop = (): void => {
       if (!run.finished) run.cancel();
@@ -318,13 +518,73 @@ export async function documentCode(project: Project, options: DocumentOptions = 
       }
       run.notAnalyzedAll(survey.empty.map((root) => ({ what: root, reason: `no ${survey.tracked ? "tracked " : ""}files are there` })));
       const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
-      const planned = planDocuments(set, survey.files, survey.roots);
+      // A document that covers such code was somebody's decision to describe it, as naming it is (NEW-18).
+      const { files, aside } = setAsideForeign(survey.files, [...(features ?? []).flatMap((f) => f.paths), ...(features ? [] : survey.roots), ...set.documents.flatMap((d) => d.meta?.paths ?? [])]);
+      const planned = planDocuments(set, files, survey.roots, features);
+      const inPlan = new Set(planned.flatMap((p) => p.files));
+      const setAside: SetAside[] = [...aside];
+      for (const file of files) {
+        if (inPlan.has(file)) continue;
+        const folder = file.includes("/") ? file.slice(0, file.lastIndexOf("/") + 1) : file;
+        const at = setAside.findIndex((a) => a.path === folder);
+        if (at < 0) setAside.push({ path: folder, files: 1, reason: "in none of the features" });
+        else setAside[at] = { ...setAside[at]!, files: setAside[at]!.files + 1 };
+      }
+      run.notAnalyzedAll(setAside.map((a) => ({ what: a.path, reason: a.reason })));
+      if (planned.length === 0) {
+        run.error(`every file under ${everything} was left out: ${setAside.map((a) => `${a.path} (${a.reason})`).slice(0, 5).join(", ")}`);
+        return;
+      }
+      if (features) run.notAnalyzedAll(features.filter((f) => !files.some((file) => matchesAnyGlob(f.paths, file))).map((f) => ({ what: f.name, reason: `no ${survey.tracked ? "tracked " : ""}files are in this feature` })));
 
-      step("Reading files", { total: survey.files.length });
-      const sources = await readSources(source, revision, survey.files, model.redactor);
+      step("Reading files", { total: inPlan.size });
+      const sources = await readSources(source, revision, [...inPlan], model.redactor);
       const repository = await openRepository(project.projectRoot);
-      const dirty = repository ? await fileStates(repository, planned.flatMap((p) => (p.existing ? [p.existing.path] : []))) : new Map<string, string>();
+      const taken = { ids: new Set<string>(), paths: new Set<string>() };
+      const namespace = namespaceOf(set);
+      /** A free ID and path for a document this run names itself. */
+      const freeTarget = (name: string, pathOf: (name: string) => string): { id: string; path: string } => {
+        for (let n = 1; ; n += 1) {
+          const numbered = n === 1 ? name : `${name}-${n}`;
+          const [id, path] = [`${namespace}.${numbered}`, pathOf(numbered)];
+          if (newTargetProblem(project, set, taken, id, path) !== null) continue;
+          taken.ids.add(id);
+          taken.paths.add(path);
+          return { id, path };
+        }
+      };
+      const destination = (document: SpecDocument | null, id: string, path: string, create: Destination["create"] = null): Destination => ({
+        id,
+        path,
+        document,
+        evidence: evidenceOf(evidence, id),
+        create,
+        paths: document?.meta?.paths ?? create?.paths ?? [],
+        widened: false,
+        written: false,
+        found: [],
+        pending: [],
+      });
+      // The one implementation document (NEW-14): the one there is, else one at the top of the spec folder. A change is
+      // reported to the first document in path order that covers the code, and that has to be the feature's.
+      let implementation: Destination | null = null;
+      if (features) {
+        const all = set.documents.filter((d) => d.id !== null && d.meta?.kind === "implementation" && set.byId.get(d.id)!.length === 1);
+        const there = all.find((d) => d.writable) ?? all[0];
+        if (there) implementation = destination(there, there.id!, there.path);
+        else {
+          const { id, path } = freeTarget("implementation", (name) => `${project.specRoot}/${name}.md`);
+          implementation = destination(null, id, path, { id, kind: "implementation", title: "Implementation", paths: [], intent: "Today's exact values, such as ports, setting names and file locations. A rebuild may change all of them." });
+        }
+      }
+      const dirty = repository
+        ? await fileStates(repository, [...planned.flatMap((p) => (p.existing ? [p.existing.path] : [])), ...(implementation?.document ? [implementation.path] : [])])
+        : new Map<string, string>();
+      const uncommitted = (path: string): boolean => (dirty.get(path) ?? "clean") !== "clean";
+      const featureLines: FeatureLine[] = features ? [...features.map(({ name, scope }) => ({ name, scope })), ...otherFeatures(set, planned, features)] : [];
+      const named = features ? [] : survey.roots.filter((root) => root !== ".");
       const prepared: Prepared[] = [];
+      const everyDestination: Destination[] = [];
       const unread: { what: string; reason: string }[] = [];
       const planDocumentsShown: DocumentPlan["documents"][number][] = [];
       for (const p of planned) {
@@ -334,41 +594,160 @@ export async function documentCode(project: Project, options: DocumentOptions = 
           if (file.ok) readable.push(file.item);
           else unread.push({ what: path, reason: explainUnreadable(file.reason) });
         }
-        const { sent, leftOut } = selectFiles(readable, budget);
-        unread.push(...leftOut.map((f) => ({ what: f.path, reason: `left out to keep the request for ${p.key} within ${budget} bytes of source; tests and exported interfaces went first` })));
+        const parts = batchFiles(readable, budget);
+        const sent = [...new Set(parts.flat().map((f) => f.path))];
         const document = p.existing ? set.documents.find((d) => d.path === p.existing!.path)! : null;
-        const known: KnownRule[] = document ? activeRules(document).flatMap((r) => (r.id === null ? [] : [{ doc: document.id!, id: r.id, text: r.text, examples: examplesFor(document, r).map((e) => e.text) }])) : [];
+        const known = document ? knownRules(document) : [];
         const skipped = p.blocked ?? (sent.length === 0 ? "none of its files can be sent" : null);
         if (skipped === null) {
-          const target = p.existing ? { id: p.existing.id, path: p.existing.path, title: p.existing.title, paths: p.paths } : { paths: p.paths };
-          prepared.push({ planned: p, sent, request: model.prepare(documentRequest, { target, specRoot: project.specRoot, files: sent, existing: known, maxRules }) });
-        } else if (p.blocked !== null) unread.push(...sent.map((f) => ({ what: f.path, reason: `${p.key}: ${p.blocked}` })));
+          const target = features && !p.existing ? freeTarget(slugOf(p.feature!.name), (name) => documentPathFor(project.specRoot, `${namespace}.${name}`)) : null;
+          const numbered = parts.map((files, i) => ({ files, ...(parts.length > 1 ? { part: { number: i + 1, of: parts.length } } : {}) }));
+          if (p.feature) {
+            const feature = { name: p.feature.name, scope: p.feature.scope };
+            prepared.push({ planned: p, target, batches: [], reads: numbered.map((input) => ({ sent: input.files, request: model.prepare(readingRequest, { ...input, feature, features: featureLines }) })) });
+          } else {
+            const base = { target: p.existing ? { id: p.existing.id, path: p.existing.path, title: p.existing.title, paths: p.paths } : { paths: p.paths }, specRoot: project.specRoot, maxRules, named };
+            const batches = numbered.map((input) => {
+              const again = (found: readonly KnownRule[]): PreparedRequest<DocumentResponse> => model.prepare(documentRequest, { ...base, ...input, existing: [...known, ...found] });
+              return { sent: input.files, request: again([]), again };
+            });
+            prepared.push({ planned: p, target, batches, reads: [] });
+          }
+        } else if (p.blocked !== null) unread.push(...sent.map((path) => ({ what: path, reason: `${p.key}: ${p.blocked}` })));
         planDocumentsShown.push({
           key: p.key,
+          feature: p.feature?.name ?? null,
           existing: p.existing,
           paths: p.paths,
-          files: skipped === null ? sent.map((f) => f.path) : [],
+          files: skipped === null ? sent : [],
+          requests: skipped === null ? parts.length : 0,
           filesLeftOut: p.files.length - (skipped === null ? sent.length : 0),
           knownRules: known.length,
           skipped,
-          uncommitted: p.existing !== null && (dirty.get(p.existing.path) ?? "clean") !== "clean",
+          uncommitted: p.existing !== null && uncommitted(p.existing.path),
         });
       }
       run.notAnalyzedAll(unread);
-      plan = { revision, tracked: survey.tracked, roots: survey.roots, leftOut: survey.leftOut, documents: planDocumentsShown };
+
+      const documentOf = (p: PlannedDocument): SpecDocument | null => (p.existing ? set.documents.find((d) => d.path === p.existing!.path)! : null);
+      /** Asks for a feature's rules, or with null for those of the implementation document, from what was found. */
+      const writingOf = (about: PlannedDocument | null, findings: readonly CheckedFinding[]): PreparedRequest<WritingResponse> => {
+        const document = about ? documentOf(about) : (implementation?.document ?? null);
+        const path = about ? (about.existing?.path ?? null) : implementation!.path;
+        // What the documents of this import said before it, and what it has written to them since.
+        const said = [...new Set([...prepared.map((o) => documentOf(o.planned)), implementation?.document ?? null])].filter((d) => d !== null && d !== document).flatMap((d) => knownRules(d!));
+        const since = [...everyDestination, ...(implementation ? [implementation] : [])].filter((d) => d.path !== path).flatMap(foundRules);
+        const input: WritingInput = { feature: about ? { name: about.feature!.name, scope: about.feature!.scope } : null, features: featureLines, findings, own: document ? knownRules(document) : [], others: [...said, ...since], maxRules };
+        return model.prepare(writingRequest, input);
+      };
+
+      // The last steps of an import. What they are about is not written yet, so the requests are made again when it is.
+      const productTarget = features ? freeTarget("product", (name) => documentPathFor(project.specRoot, `${namespace}.${name}`)) : null;
+      const readme = features ? await readmeOf(source, revision, budget, model, run) : null;
+      const overviewOf = (now: SpecSet, evidenceNow: EvidenceMap, found: readonly Destination[]): { request: PreparedRequest<OverviewResponse>; documents: OverviewDocument[]; rules: OverviewRule[] } => {
+        const documents = now.documents.flatMap((d) => (d.id === null || d.meta === null || d.meta.kind === "product" ? [] : [{ id: d.id, kind: d.meta.kind as string, title: d.meta.title }]));
+        for (const d of found) if (!documents.some((o) => o.id === d.id)) documents.push({ id: d.id, kind: d.create?.kind ?? "behavior", title: d.create?.title ?? d.id });
+        const rules = [
+          ...now.documents.flatMap((d) => (d.id === null ? [] : activeRules(d).flatMap((r) => (r.id === null ? [] : [{ address: formatAddress(d.id!, r.id), document: d.id!, text: r.text, paths: [...new Set((evidenceOf(evidenceNow, d.id!)?.rules[r.id]?.sources ?? []).map((s) => s.path))] }])))),
+          ...found.flatMap((d) => d.found.map((r) => ({ address: `${d.id} [${r.prefix}]`, document: d.id, text: r.text, paths: [...new Set(r.sources.map((s) => s.path))] }))),
+        ];
+        const fitting = fitRules(rules, OVERVIEW_BUDGET_BYTES);
+        const input = { readme, about: options.about?.trim() || null, features: featureLines, documents, rules: fitting, rulesLeftOut: rules.length - fitting.length, wantsProduct: productOf(now) === undefined, decisions: decisionsOf(now).decisions };
+        return { request: model.prepare(overviewRequest, input), documents, rules };
+      };
+      /** Nothing is left for the overview to do when there are a product document and decisions: a second import changes neither. */
+      const overviewDone = (now: SpecSet): boolean => productOf(now) !== undefined && decisionsOf(now).decisions.length > 0;
+      const existingProduct = productOf(set);
+      const steps: ImportStep[] = [];
+      let writingItems: OutboundPreview["items"] = [];
+      let overviewItems: OutboundPreview["items"] = [];
+      let auditItems: OutboundPreview["items"] = [];
+      if (features && prepared.length > 0) {
+        const sized = (path: string, bytes: number): OutboundPreview["items"][number] => ({ path, kind: "hunk", lines: null, bytes, redactions: 0 });
+        // Of a document that exists at least the rules it has are expected again.
+        const expect = (there: number): number => Math.max(there, Math.min(maxRules === undefined ? Infinity : there + maxRules, ESTIMATED.rules));
+        const each = prepared.map(({ planned: p }) => expect(planDocumentsShown.find((d) => d.key === p.key)!.knownRules));
+        const values = expect(implementation?.document ? knownRules(implementation.document).length : 0);
+        const expected = each.reduce((n, r) => n + r, values);
+        const others = set.documents.filter((d) => d !== implementation?.document && !prepared.some((p) => p.planned.existing?.path === d.path));
+        const rules = expected + others.reduce((n, d) => n + activeRules(d).length, 0);
+        const documents = prepared.length + 1 + others.length;
+        const basis = `about ${rules} rules in ${documents} documents, a guess until the code is read`;
+
+        // One request a feature, which is told what was found for it and what the documents before it say, and one for the values.
+        const requests = [...prepared.map((p) => writingOf(p.planned, [])), writingOf(null, [])];
+        const reads = prepared.map((p) => p.reads.length);
+        const found = [...reads.map((n) => n * (ESTIMATED.findings - ESTIMATED.values)), reads.reduce((n, m) => n + m, 0) * ESTIMATED.values].map((n) => n * ESTIMATED.finding);
+        const told = requests.map((_, i) => each.slice(0, i).reduce((n, r) => n + r, 0) * ESTIMATED.toldRule);
+        const writing = estimate(requests.map((r, i) => requestBytes(r) + found[i]! + told[i]!), model.model);
+        const recorded = model.preview(requests).items.filter((i) => i.path.startsWith("rules of ") && (i.bytes ?? 0) > 0);
+        writingItems = [...new Map(recorded.map((i) => [i.path, i])).values(), sized(WRITING_ITEM, [...found, ...told].reduce((n, b) => n + b, 0))];
+        steps.push({ name: "writing", basis: `about ${ESTIMATED.findings} findings from each request that reads files, a guess until they are read`, requests: requests.length, estimatedTokens: writing.inputTokens, estimatedCostUsd: writing.costUsd, actual: null });
+        if (!overviewDone(set)) {
+          const { request } = overviewOf(set, evidence, []);
+          const bytes = Math.min(OVERVIEW_BUDGET_BYTES, expected * ESTIMATED.overviewRule);
+          const { inputTokens, costUsd } = estimate([requestBytes(request) + bytes], model.model);
+          overviewItems = [...model.preview([request]).items, sized(OVERVIEW_ITEM, bytes)];
+          steps.push({ name: "overview", basis, requests: 1, estimatedTokens: inputTokens, estimatedCostUsd: costUsd, actual: null });
+        }
+        if (auditing) {
+          const bytes = rules * ESTIMATED.auditRule + documents * ESTIMATED.auditDocument;
+          const requests = Math.max(1, Math.ceil(bytes / AUDIT_BUDGET_BYTES));
+          const empty = requestBytes(model.prepare(auditRequest, { documents: [], outline: [], questions: [], part: [1, requests], items: [] }));
+          const { inputTokens, costUsd } = estimate(Array.from({ length: requests }, () => empty + Math.ceil(bytes / requests)), model.model);
+          auditItems = [sized(AUDIT_ITEM, bytes)];
+          steps.push({ name: "audit", basis, requests, estimatedTokens: inputTokens, estimatedCostUsd: costUsd, actual: null });
+        }
+      }
+      const overviewLeftOut = overviewDone(set) ? "the project has a product document and decisions, which stay as they are" : null;
+
+      plan = {
+        revision,
+        tracked: survey.tracked,
+        roots: survey.roots,
+        leftOut: survey.leftOut,
+        setAside,
+        implementation: implementation && { id: implementation.id, path: implementation.path, existing: implementation.document !== null, uncommitted: implementation.document !== null && uncommitted(implementation.path) },
+        closing: closing && {
+          product: existingProduct ? { id: existingProduct.id, path: existingProduct.path, existing: true } : { ...productTarget!, existing: false },
+          decisions: decisionsOf(set).decisions.length,
+          overviewLeftOut,
+          auditLeftOut: auditing ? null : closing.audit.reason,
+        },
+        documents: planDocumentsShown,
+      };
+      const nothingYet = { created: false, added: [], matched: [], suppressed: [], rejected: [], droppedTests: [], findings: null, citationsLeftOut: 0, overLimit: [] };
       for (const d of planDocumentsShown) {
-        const base: DocumentResult = { key: d.key, id: d.existing?.id ?? null, path: d.existing?.path ?? null, created: false, state: d.skipped === null ? "pending" : "skipped", message: d.skipped, files: d.files.length, added: [], matched: [], suppressed: [], rejected: [], droppedTests: [], overLimit: [] };
-        results.push(base);
+        results.push({ key: d.key, id: d.existing?.id ?? null, path: d.existing?.path ?? null, state: d.skipped === null ? "pending" : "skipped", message: d.skipped, files: d.files.length, ...nothingYet });
       }
       const count = (n: number): string => `${n} ${n === 1 ? "file" : "files"}`;
-      run.documents(...planDocumentsShown.map((d) => ({ path: d.key, id: d.existing?.id ?? null, state: d.skipped === null ? ("pending" as const) : ("skipped" as const), message: d.skipped ?? `${d.existing ? "" : "new document, "}${count(d.files.length)}` })));
+      run.documents(...planDocumentsShown.map((d) => ({ path: d.key, id: d.existing?.id ?? null, state: d.skipped === null ? ("pending" as const) : ("skipped" as const), message: d.skipped ?? `${d.feature === null ? "" : `${d.feature}: `}${d.existing ? "" : "new document, "}${count(d.files.length)}${d.requests > 1 ? ` in ${d.requests} requests` : ""}` })));
       const update = (key: string, change: Partial<DocumentResult>): DocumentResult => {
         const at = results.findIndex((r) => r.key === key);
         return (results[at] = { ...results[at]!, ...change });
       };
 
       // The outbound preview and its approval (PRV-02, UI-08). Requests are prepared first: what is shown is what is sent.
-      let preview = model.preview(prepared.map((p) => p.request));
+      // Only what is found on the way cannot be shown yet, and the list says that it goes.
+      let preview = model.preview(prepared.flatMap((p) => [...p.batches, ...p.reads].map((b) => b.request)));
+      if (prepared.some((p) => p.batches.length > 1)) preview = { ...preview, items: [...preview.items, { path: FOUND_ITEM, kind: "hunk", lines: null, bytes: null, redactions: 0 }] };
+      const ofFiles = preview;
+      /** The whole preview as known now: a step whose request has been made counts with that, the others as estimated. */
+      const withSteps = (approval: OutboundPreview["approval"], leaveOut: ImportStep["name"] | null = null): OutboundPreview => {
+        const counted = steps.filter((s) => s.name !== leaveOut).map((s) => s.actual ?? s);
+        return {
+          items: [...ofFiles.items, ...writingItems, ...overviewItems, ...(leaveOut === "audit" ? [] : auditItems)],
+          estimatedTokens: counted.reduce((n, s) => both(n, s.estimatedTokens), ofFiles.estimatedTokens),
+          estimatedCostUsd: counted.reduce((n, s) => both(n, s.estimatedCostUsd), ofFiles.estimatedCostUsd),
+          approval,
+          steps: [...steps],
+        };
+      };
+      const setStep = (name: ImportStep["name"], actual: NonNullable<ImportStep["actual"]>): void => {
+        const at = steps.findIndex((s) => s.name === name);
+        if (at >= 0) steps[at] = { ...steps[at]!, actual };
+      };
+      if (steps.length > 0) preview = withSteps(preview.approval);
       run.preview(preview);
       emit({ type: "plan", plan, preview });
       if (prepared.length === 0) {
@@ -399,122 +778,602 @@ export async function documentCode(project: Project, options: DocumentOptions = 
         if (!agreed) return end("declined", "what would be sent was not approved");
       }
 
-      // One request, one check and one write per document, so that stopping between two leaves whole documents (UI-06).
-      const taken = { ids: new Set<string>(), paths: new Set<string>() };
+      // Each document is written as soon as its rules are there, so that stopping leaves whole documents (UI-06) and keeps what was paid for.
+      const allowDirty = options.allowDirty === true;
+      const rawFiles = new Map<string, string>();
+      /** Files that rejections of these documents cite, to see whether the lines are still the same (DOC-11). */
+      const readRejected = async (...to: (Destination | null)[]): Promise<void> => {
+        const cited = to.flatMap((d) => (d?.evidence?.rejected ?? []).flatMap((r) => r.sources.map((s) => s.path))).filter((path) => !rawFiles.has(path));
+        if (cited.length > 0) for (const [path, text] of await readRaw(source, revision, [...new Set(cited)])) rawFiles.set(path, text);
+      };
+      /** What is new for `to`, given what it, the documents `others` and this run have already. */
+      const sortFor = <R extends VerifiedRule>(rules: readonly R[], to: Destination, others: readonly Destination[]): { fresh: R[]; matched: (MatchedProposal & { doc: string })[]; suppressed: SuppressedProposal[] } => {
+        const sorted = { fresh: rules.filter((r) => !foundBefore(to, r) && !others.some((o) => o.found.some((f) => sameSentence(f, r)))), matched: [] as (MatchedProposal & { doc: string })[], suppressed: [] as SuppressedProposal[] };
+        // A rerun may call a rule behavior that was filed as a value before, or the other way round: it stays where it is (NEW-05).
+        for (const d of [to, ...others]) {
+          const { fresh, matched, suppressed } = sortProposals(sorted.fresh, d.document, d.evidence, (path) => rawFiles.get(path) ?? null);
+          sorted.fresh = fresh as R[];
+          sorted.matched.push(...matched.map((m) => ({ ...m, doc: d.id })));
+          sorted.suppressed.push(...suppressed);
+        }
+        return sorted;
+      };
+      /** Adds rules to a document, creating it first when it is not there. Null in a dry run, which writes everything at the end. */
+      const write = async (to: Destination, rules: readonly VerifiedRule[], answeredBy: string): Promise<WriteSummary | null> => {
+        const time = (options.now?.() ?? new Date()).toISOString();
+        to.pending.push(
+          ...rules.map((rule): ChangeStep => ({
+            operation: { op: "add", prefix: rule.prefix, label: "observed", text: rule.text, example: rule.example },
+            evidence: evidenceFor(rule, revision, time, answeredBy),
+          })),
+        );
+        to.found.push(...rules);
+        return dryRun ? null : flush(to);
+      };
+      const flush = async (to: Destination): Promise<WriteSummary> => {
+        const steps: ChangeStep[] = [...(to.widened && !to.create ? [{ operation: { op: "set-meta" as const, paths: [...to.paths] } }] : []), ...to.pending];
+        const change: DocumentChange = { path: to.path, ...(to.create ? { create: { ...to.create, paths: [...to.paths] } } : {}), steps };
+        const summary = dryRun
+          ? await run.wouldApply({ documents: [change] }, { allowDirty })
+          : await run.apply({ documents: [change] }, { yes: options.yes === true, allowDirty, ownWritesAreClean: to.written, ...(hooks.confirmWrite ? { confirm: hooks.confirmWrite } : {}) });
+        writes.push(summary);
+        to.pending.length = 0;
+        if (summary.outcome !== "declined" && !summary.filesSkipped.some((f) => f.path === to.path)) {
+          to.create = null;
+          to.widened = false;
+          to.written = true;
+        }
+        return summary;
+      };
+      const rulesOf = (n: number): string => `${n} ${n === 1 ? "rule" : "rules"}`;
+      const findingsOf = (n: number): string => `${n} ${n === 1 ? "finding" : "findings"}`;
+      type Got = { -readonly [K in "added" | "matched" | "suppressed" | "rejected" | "droppedTests" | "overLimit"]: DocumentResult[K][number][] };
+      const gotNothing = (): Got => ({ added: [], matched: [], suppressed: [], rejected: [], droppedTests: [], overLimit: [] });
+      /** Which verified rules are new for a document, within the developer's limit. What became of the others goes to `got`. */
+      const choose = async <R extends VerifiedRule>(candidates: readonly R[], to: Destination, others: readonly Destination[], label: string, got: Got): Promise<R[]> => {
+        await readRejected(to, ...others);
+        const sorted = sortFor(candidates, to, others);
+        const { kept, over } = limitRules(sorted.fresh, maxRules === undefined ? Infinity : Math.max(0, maxRules - to.found.length));
+        if (over.length > 0) run.notAnalyzed(label, `${over.length} more new ${over.length === 1 ? "rule was" : "rules were"} proposed than the ${maxRules} one run adds to a document; run document again for the rest`);
+        got.matched.push(...sorted.matched.map(({ doc, ...m }) => (doc === to.id ? m : { ...m, doc })));
+        got.suppressed.push(...sorted.suppressed);
+        got.overLimit.push(...over.map(({ prefix, text }) => ({ prefix, text })));
+        return kept;
+      };
+      /** Why a write left a document as it was; null when it did not. */
+      const refused = (to: Destination, summary: WriteSummary): { readonly state: "skipped" | "failed"; readonly message: string } | null => {
+        const skipped = summary.filesSkipped.find((f) => f.path === to.path);
+        if (skipped) return { state: skipped.reason === "uncommitted-changes" ? "skipped" : "failed", message: skipped.message };
+        return summary.outcome === "declined" ? { state: "skipped", message: "the change was not confirmed" } : null;
+      };
+
+      /** Documents the model gave no usable answer for, out of how many it was asked about. */
       let unanswered = 0;
-      for (const [index, { planned: p, sent, request }] of prepared.entries()) {
+      let asked = prepared.length;
+      /** What went wrong with a part of a document that was written all the same. */
+      const partly: string[] = [];
+      let unavailable = false;
+      const giveUp = (index: number): void => {
+        unavailable = true;
+        for (const rest of prepared.slice(index + 1)) update(rest.planned.key, { state: "not-analyzed", message: "the model could not be asked" });
+        unanswered += prepared.length - index - 1;
+      };
+      /** Takes up a document, and what both ways of documenting do with it. */
+      const takeUp = (index: number, p: PlannedDocument) => {
         run.throwIfCancelled();
         const total = prepared.length;
-        step("Documenting", { detail: p.existing?.id ?? p.key, done: index, total });
-        run.documents({ path: p.key, state: "running" });
+        const existing = p.existing ? destination(documentOf(p), p.existing.id, p.existing.path) : null;
+        if (existing && p.addedPaths.length > 0) Object.assign(existing, { paths: p.paths, widened: true });
         emit({ type: "document", index, total, document: update(p.key, { state: "running" }) });
-        const settled = (path: string, state: RunDocument["state"], message: string | null, more: Partial<DocumentResult> = {}): void => {
-          run.documents({ path, state, message });
-          emit({ type: "document", index, total, document: update(p.key, { state, message, ...more }) });
+        const task = {
+          own: existing,
+          got: gotNothing(),
+          created: false,
+          /** Why nothing more is done for this document. */
+          stopped: null as { readonly state: RunDocument["state"]; readonly message: string } | null,
+          shownAs: (): string => task.own?.path ?? p.key,
+          collect: (more: Partial<DocumentResult> = {}): void => void update(p.key, { ...task.got, created: task.created && !dryRun, ...more }),
+          settled: (state: RunDocument["state"], message: string | null): void => {
+            run.documents({ path: task.shownAs(), state, message });
+            emit({ type: "document", index, total, document: update(p.key, { state, message }) });
+          },
+          /** Settles on the document to create. */
+          name: (create: NonNullable<Destination["create"]>, path: string): void => {
+            taken.ids.add(create.id);
+            taken.paths.add(path);
+            run.renameDocument(p.key, path);
+            task.own = destination(null, create.id, path, create);
+            run.documents({ path, id: create.id });
+            update(p.key, { id: create.id, path });
+          },
+          write: async (rules: readonly VerifiedRule[], answeredBy: string): Promise<void> => {
+            const to = task.own!;
+            const isNew = to.create !== null;
+            const summary = await write(to, rules, answeredBy);
+            if (summary) {
+              task.stopped = refused(to, summary);
+              if (task.stopped === null) task.created ||= isNew;
+              if (summary.outcome !== "declined") task.got.added.push(...summary.rules.added);
+            }
+            task.collect();
+          },
+          /** In a dry run what would be written is worked out once, when everything is there. */
+          finish: async (): Promise<void> => {
+            const to = task.own;
+            if (to === null) return;
+            if (dryRun && (to.pending.length > 0 || to.widened) && task.stopped === null) {
+              const isNew = to.create !== null;
+              const summary = await flush(to);
+              task.stopped = refused(to, summary);
+              task.got.added.push(...summary.rules.added);
+              task.created = isNew && task.stopped === null;
+              if (task.stopped?.state === "failed") run.error(task.stopped.message, to.path);
+            }
+            everyDestination.push(to);
+            task.collect({ created: task.created });
+          },
+          wrote: (): boolean => task.own !== null && (task.own.written || (dryRun && task.got.added.length > 0)),
         };
+        return task;
+      };
 
-        let answer;
+      /** Without a map: every request over a folder's files answers with rules for its document. */
+      const documentFolder = async (index: number, { planned: p, batches }: Prepared): Promise<void> => {
+        const task = takeUp(index, p);
+        const { got } = task;
+        const total = prepared.length;
+        const many = batches.length > 1;
+        const unreadFrom = (n: number, why: string): void => run.notAnalyzedAll([...new Set(batches.slice(n).flatMap((b) => b.sent.map((f) => f.path)))].map((what) => ({ what, reason: why })));
+        let failures = 0;
+        let lastFailure = "";
+        let described = false;
+
+        for (const [n, batch] of batches.entries()) {
+          run.throwIfCancelled();
+          const of = many ? `request ${n + 1} of ${batches.length}` : "";
+          if (maxRules !== undefined && task.own !== null && task.own.found.length >= maxRules) {
+            unreadFrom(n, `not sent for ${p.key}, which has the ${maxRules} new ${maxRules === 1 ? "rule" : "rules"} one run may add to a document`);
+            break;
+          }
+          step("Documenting", { detail: `${p.existing?.id ?? p.key}${many ? `, ${of}` : ""}`, done: index, total });
+          run.documents({ path: task.shownAs(), state: "running", ...(many ? { message: of } : {}) });
+
+          let answer;
+          try {
+            const found = foundRules(task.own);
+            answer = await sendInRun(run, model, found.length === 0 ? batch.request : batch.again(found));
+          } catch (e) {
+            if (!(e instanceof ModelError) || e.kind === "cancelled") throw e;
+            failures += 1;
+            lastFailure = e.message;
+            if (many) run.notAnalyzedAll(batch.sent.map((f) => ({ what: f.path, reason: `${of} for ${p.key} got no usable answer: ${e.message}` })));
+            else run.notAnalyzed(p.key, e.message);
+            // A provider that is not there will not be there for the next request either.
+            if (e.kind !== "unavailable" && e.kind !== "offline") continue;
+            if (n + 1 < batches.length) unreadFrom(n + 1, "the model could not be asked");
+            giveUp(index);
+            break;
+          }
+
+          const sent = new Set(batch.sent.map((f) => f.path));
+          run.notAnalyzedAll((answer.response.left_out ?? []).filter((f) => sent.has(f.path)).map((f) => ({ what: f.path, reason: `read and left out: ${f.reason}` })));
+          const [proposed, ...extra] = answer.response.documents;
+          if (extra.length > 0) run.notAnalyzed(p.key, `the model answered with ${extra.length + 1} documents where one was asked for; only the first was used`);
+          described ||= proposed !== undefined;
+          if (!proposed) continue;
+          if (task.own === null) {
+            const { id, path, kind, title, intent } = proposed;
+            const problem = newTargetProblem(project, set, taken, id, path);
+            if (problem !== null) {
+              run.error(problem, p.key);
+              task.stopped = { state: "failed", message: problem };
+              if (n + 1 < batches.length) unreadFrom(n + 1, `not sent, because the document for ${p.key} could not be created`);
+              break;
+            }
+            task.name({ id, kind, title, paths: [...p.paths], intent }, path);
+          }
+          const to = task.own!;
+
+          // Evidence is checked against exactly what was sent (NEW-04): a citation of anything else is not one.
+          const verified = verifyDocumentResponse({ documents: [{ ...proposed, id: to.id }] }, asSent(batch.sent));
+          const rejected = verified.rejected.map(({ rule, reason: why }) => ({ rule, reason: why }));
+          run.rejectEvidence(rejected);
+          got.rejected.push(...rejected);
+          const kept = await choose(verified.documents[0]?.rules ?? [], to, [], p.key, got);
+          // Only of rules that are written: a test dropped from a rule that is not, is of no interest.
+          const names = new Set(kept.map((r) => `${to.id} [${r.prefix}] ${r.text}`));
+          got.droppedTests.push(...verified.droppedTests.filter((t) => names.has(t.rule)));
+          task.collect();
+          if (kept.length > 0) await task.write(kept, answer.model);
+          if (task.stopped) {
+            if (n + 1 < batches.length) unreadFrom(n + 1, `not sent, because ${task.shownAs()} could not be written`);
+            break;
+          }
+        }
+
+        if (failures > 0) unanswered += 1;
+        await task.finish();
+        if (task.stopped) task.settled(task.stopped.state, task.stopped.message);
+        else if (failures === batches.length) task.settled("not-analyzed", lastFailure);
+        else if (failures > 0) task.settled("not-analyzed", `${failures} of its ${batches.length} requests got no usable answer: ${lastFailure}${got.added.length > 0 && !dryRun ? "; the rules the others found were written" : ""}`);
+        else if (dryRun && task.wrote()) task.settled("unchanged", `dry run: ${rulesOf(got.added.length)} would be added`);
+        else if (task.wrote()) task.settled("written", null);
+        else if (!described) task.settled("unchanged", "the model found no behavior to record");
+        else task.settled("unchanged", p.existing ? null : "no rule could be recorded, so the document was not created");
+      };
+
+      /**
+       * Sends a feature's reading requests, a few at a time, and waits for all
+       * of them, so that none reports to a run that has moved on. Null is a
+       * request that was not made, because the model is not there.
+       */
+      const readAll = async (reads: Prepared["reads"], answered: (done: number) => void): Promise<(ModelAnswer<ReadingResponse> | ModelError | null)[]> => {
+        const answers = reads.map((): ModelAnswer<ReadingResponse> | ModelError | null => null);
+        let next = 0;
+        let done = 0;
+        let [gone, reached] = [false, false];
+        const thrown: unknown[] = [];
+        const worker = async (): Promise<void> => {
+          while (next < reads.length && thrown.length === 0 && (reached || !gone)) {
+            const n = next++;
+            try {
+              answers[n] = await sendInRun(run, model, reads[n]!.request);
+              reached = true;
+            } catch (e) {
+              if (!(e instanceof ModelError) || e.kind === "cancelled") return void thrown.push(e);
+              answers[n] = e;
+              // One that ran out of time while others are answered says nothing about the provider.
+              gone ||= e.kind === "unavailable" || e.kind === "offline";
+            }
+            done += 1;
+            if (thrown.length === 0) answered(done);
+          }
+        };
+        const ended = await Promise.allSettled(Array.from({ length: Math.min(MAX_READING, reads.length) }, worker));
+        thrown.push(...ended.flatMap((w) => (w.status === "rejected" ? [w.reason] : [])));
+        if (thrown.length > 0) throw thrown[0];
+        return answers;
+      };
+
+      /** Exact values found in any feature, for the implementation document (NEW-14). */
+      const values: CheckedFinding[] = [];
+      /** Of all findings; reported for those a written rule rests on. */
+      const droppedTests: DroppedTest[] = [];
+      const droppedFrom = (rules: readonly ComposedRule[], findings: readonly CheckedFinding[]): DroppedTest[] => {
+        const used = new Set(rules.flatMap((r) => r.findings.map((n) => findings[n - 1]!.statement)));
+        return droppedTests.filter((t) => used.has(t.rule));
+      };
+      /** The writing requests made, for the figures that take the estimate's place. */
+      const written: PreparedRequest<WritingResponse>[] = [];
+      /** Asks for a document's rules and gives them their citations (NEW-21). A string says why there are none to use. */
+      const askForRules = async (about: PlannedDocument | null, findings: readonly CheckedFinding[], id: string, got: Got): Promise<{ readonly rules: ComposedRule[]; readonly intent: string; readonly model: string } | string> => {
+        const request = writingOf(about, findings);
+        written.push(request);
+        let answer: ModelAnswer<WritingResponse>;
         try {
           answer = await sendInRun(run, model, request);
         } catch (e) {
           if (!(e instanceof ModelError) || e.kind === "cancelled") throw e;
-          run.notAnalyzed(p.key, e.message);
-          settled(p.key, "not-analyzed", e.message);
-          unanswered += 1;
-          // A provider that is not there will not be there for the next document either.
-          if (e.kind === "unavailable" || e.kind === "offline") {
-            for (const rest of prepared.slice(index + 1)) update(rest.planned.key, { state: "not-analyzed", message: "the model could not be asked" });
-            unanswered += total - index - 1;
-            break;
-          }
-          continue;
+          return e.message;
         }
+        const { rules, rejected } = composeRules(answer.response, findings, id);
+        const dropped = rejected.map(({ rule, reason: why }) => ({ rule, reason: why }));
+        run.rejectEvidence(dropped);
+        got.rejected.push(...dropped);
+        if (rules.length === 0 && dropped.length > 0) return `none of the ${rulesOf(dropped.length)} it gave can be used; the first was dropped because ${dropped[0]!.reason}`;
+        return { rules, intent: answer.response.intent, model: answer.model };
+      };
+      const leftOutOf = (rules: readonly ComposedRule[]): number => rules.reduce((n, r) => n + r.citationsLeftOut, 0);
+      /** How many findings became how many rules, for people. */
+      const cameTo = (findings: number, rules: number, citations: number): string =>
+        [
+          dryRun ? `dry run: ${rulesOf(rules)} would be added from ${findingsOf(findings)}` : `${rulesOf(rules)} from ${findingsOf(findings)}`,
+          ...(citations > 0 ? [`${citations} of their citations left out, because a rule carries only so many`] : []),
+        ].join("; ");
 
-        const [proposed, ...extra] = answer.response.documents;
-        if (extra.length > 0) run.notAnalyzed(p.key, `the model answered with ${extra.length + 1} documents where one was asked for; only the first was used`);
-        if (!proposed) {
-          settled(p.key, "unchanged", "the model found no behavior to record");
-          continue;
-        }
-        const id = p.existing?.id ?? proposed.id;
-        const path = p.existing?.path ?? proposed.path;
-        if (!p.existing) {
-          const problem = newTargetProblem(project, set, taken, id, path);
-          if (problem !== null) {
-            run.error(problem, p.key);
-            settled(p.key, "failed", problem);
+      /** With a map: a feature is read whole, and one request then writes its document (NEW-15). */
+      const documentFeature = async (index: number, { planned: p, target, reads }: Prepared): Promise<void> => {
+        const task = takeUp(index, p);
+        const { got } = task;
+        const { name } = p.feature!;
+        const id = p.existing?.id ?? target!.id;
+        const total = prepared.length;
+        const many = reads.length > 1;
+        const reading = (done: number): void => step("Reading the code", { detail: `${name}${many ? `, ${done} of ${reads.length} requests answered` : ""}`, done: index, total });
+        reading(0);
+        run.documents({ path: task.shownAs(), state: "running" });
+        const answers = await readAll(reads, reading);
+
+        const behavior: CheckedFinding[] = [];
+        const failures: ModelError[] = [];
+        for (const [n, answer] of answers.entries()) {
+          const { sent } = reads[n]!;
+          if (answer === null || answer instanceof ModelError) {
+            if (answer) failures.push(answer);
+            const why = answer === null ? "not sent, because the model could not be asked" : `request ${n + 1} of ${reads.length} for ${p.key} got no usable answer: ${answer.message}`;
+            if (many) run.notAnalyzedAll([...new Set(sent.map((f) => f.path))].map((what) => ({ what, reason: why })));
+            else run.notAnalyzed(p.key, answer!.message);
             continue;
           }
-          taken.ids.add(id);
-          taken.paths.add(path);
-          run.renameDocument(p.key, path);
-          run.documents({ path, id });
-          update(p.key, { id, path });
+          const paths = new Set(sent.map((f) => f.path));
+          run.notAnalyzedAll(answer.response.left_out.filter((f) => paths.has(f.path)).map((f) => ({ what: f.path, reason: `read and left out: ${f.reason}` })));
+          // Evidence is checked against exactly what was sent (NEW-04): a citation of anything else is not one.
+          const verified = verifyReading(answer.response, asSent(sent), id);
+          const rejected = verified.rejected.map(({ rule, reason: why }) => ({ rule, reason: why }));
+          run.rejectEvidence(rejected);
+          got.rejected.push(...rejected);
+          droppedTests.push(...verified.droppedTests);
+          behavior.push(...verified.findings.filter((f) => f.level === "behavior"));
+          values.push(...verified.findings.filter((f) => f.level === "implementation"));
         }
-
-        // Evidence is checked against exactly what was sent (NEW-04): a citation of anything else is not one.
-        const cited: SourceMap = new Map(sent.map((item) => [item.path, { ok: true, item }]));
-        const verified = verifyDocumentResponse({ documents: [{ ...proposed, id }] }, cited);
-        const rejected = verified.rejected.map(({ rule, reason: why }) => ({ rule, reason: why }));
-        run.rejectEvidence(rejected);
-
-        const document: SpecDocument | null = p.existing ? set.documents.find((d) => d.path === path)! : null;
-        const file = evidenceOf(evidence, id);
-        const rejectedPaths = [...new Set((file?.rejected ?? []).flatMap((r) => r.sources.map((s) => s.path)))];
-        const raw = rejectedPaths.length > 0 ? await readRaw(source, revision, rejectedPaths) : new Map<string, string>();
-        const sorted = sortProposals(verified.documents[0]!.rules, document, file, (at) => raw.get(at) ?? null);
-        const { kept, over } = limitRules(sorted.fresh, maxRules);
-        if (over.length > 0) run.notAnalyzed(p.key, `${over.length} more new ${over.length === 1 ? "rule was" : "rules were"} proposed than the ${maxRules} one run adds to a document; run document again for the rest`);
-        // Only of rules that are written: a test dropped from a rule that is not, is of no interest.
-        const names = new Set(kept.map((r) => `${id} [${r.prefix}] ${r.text}`));
-        const found = { matched: sorted.matched, suppressed: sorted.suppressed, rejected, droppedTests: verified.droppedTests.filter((t) => names.has(t.rule)), overLimit: over.map(({ prefix, text }) => ({ prefix, text })) };
-        if (kept.length === 0) {
-          settled(path, "unchanged", p.existing ? null : "no rule could be recorded, so the document was not created", found);
-          continue;
-        }
-
-        const time = (options.now?.() ?? new Date()).toISOString();
-        const steps = kept.map((rule): ChangeStep => ({
-          operation: { op: "add", prefix: rule.prefix, label: "observed", text: rule.text, example: rule.example },
-          evidence: evidenceFor(rule, revision, time, answer.model),
-        }));
-        const change: DocumentChange = {
-          path,
-          ...(p.existing ? {} : { create: { id, kind: proposed.kind, title: proposed.title, paths: [...p.paths], intent: proposed.intent } }),
-          steps,
+        task.collect({ findings: behavior.length });
+        const unread = answers.filter((a) => a === null || a instanceof ModelError).length;
+        const notAnswered = (message: string): void => {
+          unanswered += 1;
+          task.settled("not-analyzed", message);
         };
-        const summary = dryRun
-          ? await run.wouldApply({ documents: [change] }, { allowDirty: options.allowDirty === true })
-          : await run.apply({ documents: [change] }, { yes: options.yes === true, allowDirty: options.allowDirty === true, ...(hooks.confirmWrite ? { confirm: hooks.confirmWrite } : {}) });
-        writes.push(summary);
-        const skipped = summary.filesSkipped.find((f) => f.path === path);
-        const more = { ...found, added: summary.outcome === "declined" ? [] : summary.rules.added, created: !p.existing && !skipped && summary.outcome !== "declined" };
-        if (skipped) {
-          const failed = skipped.reason !== "uncommitted-changes";
-          if (failed && dryRun) run.error(skipped.message, path);
-          settled(path, failed ? "failed" : "skipped", skipped.message, more);
-        } else if (summary.outcome === "declined") settled(path, "skipped", "the change was not confirmed", more);
-        else if (dryRun) settled(path, "unchanged", `dry run: ${summary.rules.added.length} ${summary.rules.added.length === 1 ? "rule" : "rules"} would be added`, more);
-        else settled(path, "written", null, more);
+        if (unread === reads.length) {
+          notAnswered(failures.at(-1)!.message);
+          if (failures.some((e) => e.kind === "unavailable" || e.kind === "offline")) giveUp(index);
+          return;
+        }
+        const missing = unread === 0 ? "" : `${unread} of the ${reads.length} requests that read its files got no usable answer: ${failures.at(-1)!.message}`;
+
+        if (behavior.length > 0) {
+          run.throwIfCancelled();
+          step("Writing the document", { detail: `${name}, from ${findingsOf(behavior.length)}`, done: index, total });
+          const answer = await askForRules(p, behavior, id, got);
+          if (typeof answer === "string") {
+            const why = `its ${findingsOf(behavior.length)} were not written as rules: ${answer}`;
+            run.notAnalyzed(p.key, why);
+            task.collect();
+            return notAnswered(missing === "" ? why : `${why}; ${missing}`);
+          }
+          // A feature's name and place were settled with the plan.
+          const to = task.own ?? destination(null, id, target!.path, { id, kind: "behavior", title: name, paths: [...p.paths], intent: answer.intent });
+          const kept = await choose(answer.rules, to, implementation ? [implementation] : [], p.key, got);
+          got.droppedTests.push(...droppedFrom(kept, behavior).filter((t) => t.doc === id));
+          task.collect({ citationsLeftOut: leftOutOf(kept) });
+          if (kept.length > 0) {
+            if (task.own === null) task.name(to.create!, to.path);
+            await task.write(kept, answer.model);
+          }
+        }
+        // The rest of a feature joins its document, whether or not there is something to say about it.
+        if (!dryRun && task.own?.widened && task.stopped === null) await task.write([], model.model);
+        await task.finish();
+
+        const { citationsLeftOut } = results.find((r) => r.key === p.key)!;
+        const outcome = cameTo(behavior.length, got.added.length, citationsLeftOut);
+        if (task.stopped) task.settled(task.stopped.state, task.stopped.message);
+        else if (task.wrote()) task.settled(dryRun ? "unchanged" : "written", missing === "" ? outcome : `${outcome}; ${missing}`);
+        else if (missing !== "") task.settled("not-analyzed", missing);
+        else if (behavior.length === 0) task.settled("unchanged", "the model found no behavior to record");
+        else task.settled("unchanged", p.existing ? `no new rule from ${findingsOf(behavior.length)}` : `no rule came of ${findingsOf(behavior.length)}, so the document was not created`);
+        if (missing !== "") partly.push(`${name}: ${missing}`);
+      };
+
+      /** After the last feature: one rule per topic for the exact values found in all of them (NEW-14). Without any there is no document. */
+      const documentValues = async (to: Destination): Promise<void> => {
+        run.throwIfCancelled();
+        asked += 1;
+        step("Writing the implementation document", { detail: `from ${findingsOf(values.length)}`, done: prepared.length, total: prepared.length });
+        const got = gotNothing();
+        const isNew = to.document === null;
+        const settled = (state: RunDocument["state"], message: string | null, more: Partial<DocumentResult> = {}): void => {
+          results.push({ key: to.path, id: to.id, path: to.path, state, message, files: 0, ...nothingYet, findings: values.length, ...got, ...more });
+          run.documents({ path: to.path, id: to.id, state, message });
+        };
+        const answer = await askForRules(null, values, to.id, got);
+        if (typeof answer === "string") {
+          const why = `${findingsOf(values.length)} with exact values were not written as rules: ${answer}`;
+          run.notAnalyzed(to.path, why);
+          unanswered += 1;
+          return settled("not-analyzed", why);
+        }
+        const kept = await choose(answer.rules, to, everyDestination, to.path, got);
+        got.droppedTests.push(...droppedFrom(kept, values));
+        if (kept.length === 0) {
+          if (!isNew) settled("unchanged", `no new rule from ${findingsOf(values.length)}`);
+          return;
+        }
+        // It covers the code its values were read in, so that a change there is held against them.
+        const covers = prepared.flatMap((p) => p.planned.paths).filter((g) => !to.paths.includes(g) && kept.some((r) => r.sources.some((s) => matchesAnyGlob([g], s.path))));
+        const paths = [...new Set([...to.paths, ...covers])].slice(0, Math.max(MAX_PATHS, to.paths.length));
+        if (paths.length > to.paths.length) Object.assign(to, { paths, widened: true });
+        const summary = (await write(to, kept, answer.model)) ?? (await flush(to));
+        const stopped = refused(to, summary);
+        if (stopped === null) got.added.push(...summary.rules.added);
+        else if (stopped.state === "failed" && dryRun) run.error(stopped.message, to.path);
+        const citationsLeftOut = leftOutOf(kept);
+        settled(stopped?.state ?? (dryRun ? "unchanged" : "written"), stopped?.message ?? cameTo(values.length, got.added.length, citationsLeftOut), { created: isNew && stopped === null, citationsLeftOut });
+      };
+
+      for (const [index, item] of prepared.entries()) {
+        if (unavailable) break;
+        await (features ? documentFeature : documentFolder)(index, item);
+      }
+      if (implementation !== null && values.length > 0) {
+        if (unavailable) run.notAnalyzed(implementation.path, `${findingsOf(values.length)} with exact values were not written, because the model could not be asked`);
+        else await documentValues(implementation);
+      }
+      if (features) {
+        const { items, estimatedTokens, estimatedCostUsd } = model.preview(written);
+        writingItems = items;
+        setStep("writing", { requests: written.length, estimatedTokens, estimatedCostUsd });
+        run.preview(withSteps(run.record.preview!.approval));
+      }
+
+      const problems = [...(unanswered > 0 ? [`the model gave no usable answer for ${unanswered} of ${asked} ${asked === 1 ? "document" : "documents"}`] : []), ...partly];
+      if (closing) {
+        const problem = (what: string, why: string): void => void problems.push(`${what}: ${why}`);
+        /** The product document and the decisions, through the functions the agent tools use (NEW-17). */
+        const describeProduct = async (): Promise<void> => {
+          const [now, evidenceNow] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
+          const there = productOf(now);
+          if (there) closing.product = { id: there.id, path: there.path, state: "existing", message: null };
+          if (overviewDone(now)) {
+            closing.overview = { outcome: "unchanged", reason: "the project has a product document and decisions, which stay as they are" };
+            return;
+          }
+          // In a dry run what was found is on no disk.
+          const found = dryRun ? [...everyDestination, ...(implementation ? [implementation] : [])].filter((d) => d.found.length > 0) : [];
+          const { request, documents, rules } = overviewOf(now, evidenceNow, found);
+          if (rules.length === 0) {
+            closing.overview = { outcome: "not-run", reason: "no rule is recorded, so there is nothing to describe" };
+            return;
+          }
+          run.throwIfCancelled();
+          step("Writing the product document and the decisions");
+          const real = model.preview([request]);
+          overviewItems = real.items;
+          setStep("overview", { requests: 1, estimatedTokens: real.estimatedTokens, estimatedCostUsd: real.estimatedCostUsd });
+          run.preview(withSteps(run.record.preview!.approval));
+          let answer: OverviewResponse;
+          try {
+            answer = (await sendInRun(run, model, request)).response;
+          } catch (e) {
+            if (!(e instanceof ModelError) || e.kind === "cancelled") throw e;
+            run.notAnalyzed("the product document and the decisions", e.message);
+            closing.overview = { outcome: "not-analyzed", reason: e.message };
+            return problem("the product document and the decisions were not written", e.message);
+          }
+
+          const writing: AuthoringOptions = { run, dryRun, yes: options.yes === true, allowDirty, ownWritesAreClean: true, ...(options.now ? { now: options.now } : {}), ...(hooks.confirmWrite ? { confirm: hooks.confirmWrite } : {}) };
+          type State = "written" | "dry-run" | "skipped" | "failed";
+          /** What became of one write. A file that is a person's to settle is no failure, as for a feature's document. */
+          const settledAs = (what: string, report: { readonly ok: boolean; readonly message: string | null; readonly write: WriteSummary }): { state: State; message: string | null } => {
+            writes.push(report.write);
+            if (report.ok) return { state: dryRun ? "dry-run" : "written", message: report.message };
+            const message = report.message ?? "it could not be written";
+            const skipped = report.write.filesSkipped[0];
+            if (report.write.outcome === "declined") return { state: "skipped", message: "the change was not confirmed" };
+            if (skipped?.reason === "uncommitted-changes") return { state: "skipped", message };
+            if (!skipped || dryRun) run.error(message, what);
+            problem(`${what} could not be written`, message);
+            return { state: "failed", message };
+          };
+          // Read again: the model took its time, and what somebody wrote meanwhile is theirs.
+          const latest = await loadSpecSet(project);
+          const recorded = decisionsOf(latest);
+          const known = new Set(latest.documents.flatMap((d) => (d.id === null ? [] : activeRules(d).flatMap((r) => (r.id === null ? [] : [formatAddress(d.id!, r.id)])))));
+          const files = new Set(rules.flatMap((r) => r.paths));
+          const titles = new Map(recorded.decisions.map((d) => [d.title.trim().toLowerCase(), d]));
+          const fresh: { title: string; choice: string; why: string; depends_on: string; change_in: string; rules: string[] }[] = [];
+          for (const d of answer.decisions) {
+            const key = d.title.toLowerCase();
+            const old = titles.get(key);
+            if (old) closing.decisions.push({ title: old.title, why: old.why, state: "existing", message: null });
+            else if (!fresh.some((o) => o.title.toLowerCase() === key)) {
+              const change_in = [...new Set(d.change_in)].filter((f) => files.has(f)).join(", ");
+              fresh.push({ title: d.title, choice: d.choice, why: checkedReason(d.why, readme), depends_on: d.depends_on, change_in: change_in === "" || change_in.length > 1000 ? NOT_RECORDED : change_in, rules: [...new Set(d.rules)].filter((a) => known.has(a)) });
+            }
+          }
+
+          const meanwhile = productOf(latest);
+          if (meanwhile) closing.product = { id: meanwhile.id, path: meanwhile.path, state: "existing", message: null };
+          else if (answer.product === null) {
+            closing.product = { ...productTarget!, state: "failed", message: "the model gave none" };
+            run.notAnalyzed("the product document", "the model gave none");
+            problem("the product document was not written", "the model gave none");
+          } else {
+            const home = recorded.document;
+            const decisionsId = home ?? (fresh.length > 0 ? `${namespace}.decisions` : null);
+            const listed = decisionsId === null || documents.some((d) => d.id === decisionsId) ? documents : [...documents, { id: decisionsId, kind: "decision", title: "Decisions" }];
+            const report = await writeDocument(project, { id: productTarget!.id, kind: "product", title: answer.product.title, ...productSections(answer.product, listed) }, writing);
+            closing.product = { ...productTarget!, ...settledAs("the product document", report) };
+          }
+          if (fresh.length > 0) {
+            const report = await recordDecisions(project, { decisions: fresh, ...(recorded.document === null ? { document: `${namespace}.decisions` } : {}) }, writing);
+            const became = settledAs("the decisions", report);
+            closing.decisions.push(...fresh.map((d) => ({ title: d.title, why: d.why, ...became })));
+            if (report.ok) closing.decisionsDocument = report.document;
+          }
+          const states = [closing.product?.state, ...closing.decisions.map((d) => d.state)];
+          const outcome = states.includes("failed") ? "failed" : states.includes("written") ? "written" : states.includes("dry-run") ? "dry-run" : "unchanged";
+          closing.overview = { outcome, reason: closing.product?.message ?? closing.decisions.find((d) => d.message !== null)?.message ?? null };
+        };
+
+        /** The audit of everything, in this run and under the approval it has (NEW-19). */
+        const auditAll = async (): Promise<void> => {
+          run.throwIfCancelled();
+          step("Auditing the specification");
+          const approval = run.record.preview!.approval;
+          const errors = run.record.errors.length;
+          // Its real preview is about to be added, so the estimate that stood for it goes.
+          run.preview(withSteps(approval, "audit"));
+          try {
+            const { outcome, reason: why, plan: read, preview: real } = await auditSpec(
+              project,
+              { run, yes: options.yes === true, model: options.model, allowDirty, env: options.env, now: options.now },
+              { approve: async () => true, ...(hooks.confirmWrite ? { confirmWrite: hooks.confirmWrite } : {}) },
+            );
+            closing.audit = { outcome, reason: why };
+            if (read && real) setStep("audit", { requests: read.requests, estimatedTokens: real.estimatedTokens, estimatedCostUsd: real.estimatedCostUsd });
+            if (outcome === "not-analyzed" || outcome === "failed") problem("the closing audit could not be carried out", why ?? "no reason was given");
+            else if (run.record.errors.length > errors) problem("the closing audit is not complete", run.record.errors.at(-1)!.message);
+          } finally {
+            run.preview({ ...run.record.preview!, approval, steps: [...steps] });
+          }
+        };
+
+        /** Runs a last step so that whatever it throws costs neither the features nor the step after it. */
+        const lastStep = async (name: "overview" | "audit", what: string, act: () => Promise<void>): Promise<void> => {
+          try {
+            await act();
+          } catch (e) {
+            closing[name] = isCancel(run, e) ? { outcome: "cancelled", reason: "stopped on request" } : { outcome: "failed", reason: errorText(e) };
+            if (isCancel(run, e)) throw e;
+            run.error(errorText(e), what);
+            problem(`${what} failed`, errorText(e));
+          }
+        };
+        if (unavailable) {
+          closing.overview = { outcome: "not-run", reason: "the model could not be asked" };
+          if (auditing) closing.audit = { outcome: "not-run", reason: "the model could not be asked" };
+        } else {
+          await lastStep("overview", "writing the product document and the decisions", describeProduct);
+          if (auditing) await lastStep("audit", "the closing audit", auditAll);
+        }
       }
 
       run.step("Finished", { done: prepared.length, total: prepared.length });
-      if (unanswered > 0) end("not-analyzed", `the model gave no usable answer for ${unanswered} of ${prepared.length} ${prepared.length === 1 ? "document" : "documents"}`);
-      else if (dryRun && run.record.errors.length === 0) end("succeeded", "dry run: nothing was written");
+      const kept = !dryRun && run.record.write.filesWritten.length > 0 && problems.length > (unanswered > 0 ? 1 : 0) ? "; what was written stays" : "";
+      if (problems.length > 0) end(unanswered > 0 || run.record.errors.length === 0 ? "not-analyzed" : "failed", `${problems.join("; ")}${kept}`);
+      else if (dryRun && run.record.errors.length === 0) end("succeeded", `dry run: nothing was written${features && options.audit !== false ? ", so there was nothing to audit" : ""}`);
     } catch (e) {
       if (!isCancel(run, e)) throw e;
       results.forEach((r, i) => {
-        if (r.state === "pending" || r.state === "running") results[i] = { ...r, state: "cancelled" };
+        if (r.state === "pending" || r.state === "running") results[i] = { ...r, state: "cancelled", ...(r.added.length > 0 ? { message: "stopped between two of its requests; the rules written before stay" } : {}) };
       });
       reason = "stopped on request";
       if (!run.finished) run.finish("cancelled", reason);
     } finally {
       options.signal?.removeEventListener("abort", stop);
     }
-  });
+  };
+  try {
+    if (lock && auditing && !options.offline) refuseInterrupted(project);
+    try {
+      await withRun(project, { command: "document", args: options.args ?? options.paths ?? [], trigger: options.trigger, lock, redact: model.redactor.text, now: options.now }, work);
+    } finally {
+      if (closing && started?.finished) {
+        const why = started.record.outcome === "cancelled" ? "the import was stopped before it" : (started.record.outcomeReason ?? "the import ended before it");
+        for (const name of ["overview", "audit"] as const) if (closing[name].outcome === "not-run" && closing[name].reason === null) closing[name] = { outcome: "not-run", reason: why };
+        // Both ways to complete a record start from the run's own, so what the audit adds is handed on.
+        const { audit, write, touched, diff, pendingWrite } = completeAudit(project, started, options.env);
+        const patch = { ...(audit ? { audit } : {}), write, touched, diff, pendingWrite, closing };
+        completed = completeRecord(project, started, patch, options.env);
+      }
+    }
+  } finally {
+    lock?.release();
+  }
 
-  const final: RunRecord = started!.record;
-  const write = mergeWrites(writes, final.revision, dryRun, final.write.evidenceRejected);
+  const final: RunRecord = completed ?? started!.record;
+  const merged = mergeWrites(writes, final.revision, dryRun, final.write.evidenceRejected);
+  // An audit writes, and takes back, in ways only the record knows.
+  const write: WriteSummary = final.audit && !dryRun ? { ...merged, ...(final.write as Omit<WriteSummary, "outcome" | "revision" | "diff">), diff: final.diff, outcome: final.write.filesWritten.length > 0 ? "written" : merged.outcome } : merged;
   const outcome: DocumentOutcome =
     final.outcome === "succeeded"
       ? dryRun
@@ -545,11 +1404,27 @@ export async function documentCode(project: Project, options: DocumentOptions = 
     plan,
     preview: final.preview,
     documents,
+    closing: final.closing ?? null,
+    audit: final.audit ?? null,
     write,
     notAnalyzed: final.notAnalyzed,
     errors: final.errors,
-    worthConfirming: dryRun ? [] : await worthConfirming(project, documents),
+    worthConfirming: dryRun ? [] : await worthConfirming(project, documents, closing ? final : null),
   };
+}
+
+/** The README at the top of the project, read as every source is: after the exclusions, as committed, redacted and within the size limits. */
+async function readmeOf(source: { readonly projectRoot: string; readonly specRoot: string; readonly exclude: readonly string[] }, revision: string, budget: number, model: Model, run: Run): Promise<OutboundItem | null> {
+  const path = (await surveyFiles(source, [])).files.find((f) => README.test(f));
+  if (path === undefined) return null;
+  const file = (await readSources(source, revision, [path], model.redactor)).get(path)!;
+  if (!file.ok) {
+    run.notAnalyzed(path, `not read for the product document: ${explainUnreadable(file.reason)}`);
+    return null;
+  }
+  const parts = batchFiles([file.item], budget).flat();
+  if (parts.length > 1) run.notAnalyzed(path, `for the product document only lines ${parts[0]!.lines![0]} to ${parts[0]!.lines![1]} are read, because it is too large`);
+  return parts[0] ?? null;
 }
 
 export function evidenceOf(evidence: EvidenceMap, id: string): EvidenceFile | null {
@@ -571,8 +1446,9 @@ function evidenceFor(rule: VerifiedRule, commit: string, time: string, model: st
 }
 
 /** The part of `status`'s list that is about this run's documents, in its order (NEW-06). */
-async function worthConfirming(project: Project, documents: readonly DocumentResult[]): Promise<ConfirmCandidate[]> {
-  const ids = new Set(documents.flatMap((d) => (d.id === null ? [] : [d.id])));
+async function worthConfirming(project: Project, documents: readonly DocumentResult[], record: RunRecord | null): Promise<ConfirmCandidate[]> {
+  // An audit may have moved this run's rules to other documents.
+  const ids = new Set([...documents.flatMap((d) => (d.id === null ? [] : [d.id])), ...(record?.touched ?? []).flatMap((t) => parseAddress(t.address)?.documentId ?? [])]);
   if (ids.size === 0) return [];
   try {
     return (await loadReview(project)).worthConfirming.filter((c) => ids.has(c.documentId));

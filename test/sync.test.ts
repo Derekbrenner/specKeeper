@@ -934,6 +934,22 @@ test("DOC-11: new behavior a person rejected is not proposed again by sync while
   assert.deepEqual(kept(dir), before);
 });
 
+test("GIT-05, NEW-14: new behavior goes to the document that describes the code, not to an implementation document that comes before it", async () => {
+  const dir = await synced("observed");
+  const values = "specs/app/implementation.md";
+  put(dir, { [values]: '---\nschema: 1\nid: app.implementation\nkind: implementation\nstatus: draft\ntitle: Implementation\npaths: ["src/combat/**"]\n---\n\n## Intent\nExact values.\n\n## Requirements\n\n## Examples\n' });
+  commitAll(dir);
+  assert.equal((await run(dir, "sync")).code, 0);
+  commitPatch(dir);
+  const quote = "world.tick + AUTOCANNON_TRAVEL_TICKS";
+  const at = readText(dir, CODE).split("\n").findIndex((l) => l.includes(quote)) + 1;
+  const added = { doc: "combat.weapons", rule: "TRAVEL", kind: "behavior_new", before: null, after: "Shells travel.", evidence: [{ path: CODE, lines: [at, at], quote }], tests: [], proposed: { text: "A shell needs time to reach its target.", example: "A shell fired on tick 42 lands on a later tick." } };
+  const report = await json(answers({ findings: [...drift.findings, added] }), dir, "--yes");
+  assert.equal(report.ok, true, JSON.stringify(report));
+  assert.match(readText(dir, SPEC), /\[TRAVEL-01\] \{observed\} A shell needs time/);
+  assert.doesNotMatch(readText(dir, values), /TRAVEL/);
+});
+
 test("GIT-08: binary files and ranges over the budget are reported as not analyzed, never as clean", async () => {
   const dir = await synced("confirmed");
   const from = head(dir);

@@ -14,7 +14,8 @@ import type { SourceReference, TestReference } from "../evidence/index.ts";
 import type { EvidenceRejection } from "../write/index.ts";
 import { explainUnreadable } from "./outbound.ts";
 import type { SourceMap } from "./outbound.ts";
-import type { DocumentResponse, Finding, ProposedDocument, ProposedEvidence, ProposedRule, ProposedTest, SyncResponse } from "./schema.ts";
+import { LIMITS } from "./schema.ts";
+import type { CodeFinding, DocumentResponse, Finding, ProposedDocument, ProposedEvidence, ProposedRule, ProposedTest, ReadingResponse, SyncResponse, WritingResponse } from "./schema.ts";
 
 export type RejectionCode =
   | "no-evidence"
@@ -26,7 +27,10 @@ export type RejectionCode =
   | "unknown-rule"
   | "duplicate-finding"
   /** Sync: every line said to be removed is still there. */
-  | "not-removed";
+  | "not-removed"
+  /** A rule written from findings that names none of them, or states a number none of them has (NEW-21). */
+  | "no-finding"
+  | "number";
 
 /** Why a rule or finding was dropped. Also what `run.rejectEvidence` takes. */
 export interface Rejected extends EvidenceRejection {
@@ -150,6 +154,127 @@ export function verifyDocumentResponse(
     }),
   }));
   return { documents, rejected, droppedTests };
+}
+
+/** A finding whose citations hold. */
+export type CheckedFinding = Omit<CodeFinding, "evidence" | "tests"> & Verified;
+
+/** Drops every finding without evidence, or with any that fails (NEW-04). `sources` is what the request was sent. */
+export function verifyReading(response: ReadingResponse, sources: SourceMap, doc: string): { readonly findings: CheckedFinding[]; readonly rejected: Rejected[]; readonly droppedTests: DroppedTest[] } {
+  const rejected: Rejected[] = [];
+  const droppedTests: DroppedTest[] = [];
+  const findings = response.findings.flatMap(({ evidence, tests, ...finding }): CheckedFinding[] => {
+    const checked = evidence.length === 0 ? { code: "no-evidence" as const, reason: "it cites no source" } : checkAll(sources, evidence);
+    if (failed(checked)) {
+      rejected.push({ rule: `${doc}, finding: ${finding.statement}`, doc, ...checked });
+      return [];
+    }
+    return [{ ...finding, sources: checked, tests: keepTests(sources, tests, doc, finding.statement, droppedTests) }];
+  });
+  return { findings, rejected, droppedTests };
+}
+
+const WORDS = new Map<string, number>([
+  ..."one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ").map((w, i): [string, number] => [w, i + 1]),
+  ..."twenty thirty forty fifty sixty seventy eighty ninety".split(" ").map((w, i): [string, number] => [w, (i + 2) * 10]),
+]);
+const MULTIPLES = new Map([["hundred", 100], ["thousand", 1000], ["million", 1_000_000]]);
+
+/** Numbers written as words. `one` alone is not taken for one: it is mostly no number. */
+function wordNumbers(text: string): number[] {
+  const found: number[] = [];
+  let current: number | null = null;
+  const flush = (): void => {
+    if (current !== null && current !== 1) found.push(current);
+    current = null;
+  };
+  // Whatever is neither a word nor a gap inside a number, such as a comma, ends it.
+  for (const [word] of text.toLowerCase().matchAll(/\p{L}+|[^\p{L}\s-]+/gu)) {
+    const value = WORDS.get(word);
+    const times = MULTIPLES.get(word);
+    if (times !== undefined) current = (current ?? 1) * times;
+    else if (value === undefined) flush();
+    else if (current !== null && (current % 100 === 0 || (current % 100 >= 20 && current % 10 === 0 && value < 10))) current += value;
+    else {
+      flush();
+      current = value;
+    }
+  }
+  flush();
+  return found;
+}
+
+/** `1,000`, `1_000` and `1000` are one number, and so are `2.0` and `2`. A version such as 1.2.3 stays as it is. */
+function plainNumbers(token: string): string[] {
+  const joined = token.replaceAll("_", "");
+  const whole = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(joined) ? [joined.replaceAll(",", "")] : joined.split(",");
+  return whole.map((n) => (/^\d+(?:\.\d+)?$/.test(n) ? String(Number(n)) : n));
+}
+
+/**
+ * The numbers a sentence states, in digits or in words, each in one spelling.
+ * Digits that are part of a name, as in MP3 or 3D, are none.
+ */
+export function numbersIn(text: string): string[] {
+  const digits = [...text.matchAll(/(?<![\p{L}\p{N}_])\d+(?:[.,_]\d+)*(?!\p{N}|D\b)/gu)].flatMap(([n]) => plainNumbers(n));
+  return [...new Set([...digits, ...wordNumbers(text).map(String)])];
+}
+
+/** Every number there is in a finding, also inside names and code. Wider than `numbersIn`, so that a true rule is not dropped. */
+function numbersOf(finding: CheckedFinding): string[] {
+  return [finding.statement, ...finding.sources.map((s) => s.quote ?? "")].flatMap((text) => [
+    ...[...text.matchAll(/\d+(?:[.,_]\d+)*/g)].flatMap(([n]) => plainNumbers(n)),
+    ...[...text.matchAll(/(?<!\d)\.\d+/g)].map(([n]) => String(Number(`0${n}`))),
+    ...wordNumbers(text).map(String),
+  ]);
+}
+
+/** A rule with what its findings cite. */
+export type ComposedRule = VerifiedRule & {
+  /** The findings it rests on, by their number. */
+  readonly findings: readonly number[];
+  /** Citations and tests of its findings beyond what one rule may carry. */
+  readonly citationsLeftOut: number;
+};
+
+/** At most `max` references, in their order: when there are more, first one of each file, then a second one of each, and so on. */
+function spread<R extends { readonly path: string }>(all: readonly R[], max: number): R[] {
+  const seen = new Map<string, number>();
+  const ranked = all.map((reference, at) => {
+    const rank = seen.get(reference.path) ?? 0;
+    seen.set(reference.path, rank + 1);
+    return { reference, at, rank };
+  });
+  return ranked.sort((a, b) => a.rank - b.rank || a.at - b.at).slice(0, max).sort((a, b) => a.at - b.at).map((r) => r.reference);
+}
+
+const distinct = <R>(all: readonly R[]): R[] => [...new Map(all.map((r) => [JSON.stringify(r), r])).values()];
+
+/**
+ * Gives each written rule the citations of the findings it names (NEW-21).
+ * `findings` are those the request was sent, the first being number 1. A rule
+ * that names none of them is dropped, and so is one that states a number none
+ * of its own has. Its example is free: a case may use any numbers.
+ */
+export function composeRules(response: WritingResponse, findings: readonly CheckedFinding[], doc: string): { readonly rules: ComposedRule[]; readonly rejected: Rejected[] } {
+  const rejected: Rejected[] = [];
+  const rules = response.rules.flatMap(({ findings: named, ...rule }): ComposedRule[] => {
+    const reject = (code: RejectionCode, reason: string): [] => {
+      rejected.push({ rule: `${doc} [${rule.prefix}] ${rule.text}`, doc, code, reason });
+      return [];
+    };
+    const numbers = [...new Set(named)].filter((n) => findings[n - 1] !== undefined);
+    if (numbers.length === 0) return reject("no-finding", named.length === 0 ? "it names no finding it rests on" : `it names no finding there is, only ${named.join(", ")}`);
+    const own = numbers.map((n) => findings[n - 1]!);
+    const known = new Set(own.flatMap(numbersOf));
+    const unknown = numbersIn(rule.text).filter((n) => !known.has(n));
+    if (unknown.length > 0) return reject("number", `it states ${unknown.join(" and ")}, which none of the findings it names has`);
+    const sources = distinct(own.flatMap((f) => f.sources));
+    const tests = distinct(own.flatMap((f) => f.tests));
+    const [keptSources, keptTests] = [spread(sources, LIMITS.evidence), spread(tests, LIMITS.tests)];
+    return [{ ...rule, sources: keptSources, tests: keptTests, findings: numbers, citationsLeftOut: sources.length - keptSources.length + tests.length - keptTests.length }];
+  });
+  return { rules, rejected };
 }
 
 export interface SyncContext {

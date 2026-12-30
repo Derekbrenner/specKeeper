@@ -423,7 +423,11 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
 
       const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
       const covering = set.documents.filter((d) => d.id !== null && d.meta !== null && (d.meta.paths ?? []).length > 0 && set.byId.get(d.id)!.length === 1);
-      const coveredBy = (path: string): SpecDocument[] => covering.filter((d) => matchesAnyGlob(d.meta!.paths!, path));
+      // The first is where new behavior goes. An implementation document covers code whose behavior another describes (NEW-14), so it comes last.
+      const coveredBy = (path: string): SpecDocument[] => {
+        const found = covering.filter((d) => matchesAnyGlob(d.meta!.paths!, path));
+        return [...found.filter((d) => d.meta!.kind !== "implementation"), ...found.filter((d) => d.meta!.kind === "implementation")];
+      };
       const selection = new Map<string, Selected>();
       const select = (document: SpecDocument): Selected => {
         const had = selection.get(document.path);

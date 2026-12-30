@@ -1,0 +1,675 @@
+{
+  "schema": 1,
+  "document": "keeper.audit",
+  "rules": {
+    "AUDIT-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:ddea68a3e68213371ae7cf3071c080ba74d18efe3ba53af46c2b6f703290c524",
+      "sources": [
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            478,
+            479
+          ],
+          "quote": "model.prepare(auditRequest, { documents: part, outline, questions, part: [i + 1, parts.length], items: itemsOf(part, loaded, model) } satisfies AuditInput),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-01: the whole specification goes out in one request with the cited lines, and the run is recorded"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:07.178Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:f1583460dd4776e7bd529895b446969db4962cf0e02f82d5f489a872e04892fa",
+      "sources": [
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            494,
+            494
+          ],
+          "quote": "if (options.yes) approval(\"not-required\");"
+        },
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            533,
+            537
+          ],
+          "quote": "return end(\"dry-run\", \"dry run: nothing was written\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-02: nothing is sent without approval, and a dry run shows the corrections and writes nothing"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:07.353Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:9646d9739ae851bb121d54fd304498ed565b02a10a2c93a9986828d7f8c969aa",
+      "sources": [
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            457,
+            457
+          ],
+          "quote": "sources: distinct(filled.flatMap((p) => p.sources), sourceKey)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-03: rules that state the same become one that keeps every source and test"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-03: sources read at different commits are found again in the present files, or the merge is dropped"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:07.521Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:4a0f315b3dbb471c20cb929c3ecebf8b7f0fd80a23d0b200805395c90e3fc447",
+      "sources": [
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            842,
+            845
+          ],
+          "quote": "for (const r of all) for (const value of lostValues([r.item.text, ...r.examples].join(\"\\n\"), remaining)) lost.set(value, [...(lost.get(value) ?? []), r.address]);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-04: values and conditions the merged rule no longer states are named with the rules that held them"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-04: an example that a merged rule loses because it moves is named as well"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:56:19.174Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:4bd86fd1d70d7ba36a0aaccf5e8e74f1ad375f2892e5a886da5db74494a989a4",
+      "sources": [
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            710,
+            710
+          ],
+          "quote": "home.out.push(cut);"
+        },
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            728,
+            728
+          ],
+          "quote": "taker.paths = [...new Set([...taker.paths, ...(d.document.meta!.paths ?? [])])];"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-05: a rule moves with its citations, under a new ID when its own is taken, and refinements follow"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-05: documents about one feature become one that covers the code of all, and links follow"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:07.860Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T00:39:41.400Z",
+      "model": null,
+      "digest": "sha256:6b14abc0a4c37c9dc08b36508342a7ddefa167229c97ed1705011377a80624e4",
+      "sources": [
+        {
+          "path": "src/model/audit.ts",
+          "lines": [
+            147,
+            147
+          ],
+          "quote": "not-behavior: anything else that nobody who wanted this product would have asked for, because whoever built it was free to decide it."
+        },
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            693,
+            693
+          ],
+          "quote": "operation: { op: \"remove\", id: g.rule.id, expectLabel: \"observed\" }"
+        },
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            800,
+            800
+          ],
+          "quote": "w.reject.push({ ...r, id: r.id === null ? null : (ids.get(r.id) ?? r.id) });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-06: removed rules are listed with their reason, and a later import does not bring them back"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-14: details of one capability become one rule that states it, and the report names what it no longer says"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-30T00:39:41.400Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2026-12-30T00:39:42.722Z"
+      },
+      "replaces": {
+        "id": "AUDIT-06",
+        "text": null,
+        "sources": [
+          {
+            "path": "src/pipeline/audit-plan.ts",
+            "lines": [
+              343,
+              343
+            ],
+            "quote": "accepted.push({ at, proposed: c, kind: \"detail\", rule });"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/audit.test.ts",
+            "name": "AUDIT-06, LEVEL-02: an engineering decision stays as a detail; a person's decision is only suggested; a merge keeps the level that matters most"
+          }
+        ],
+        "time": "2026-12-30T00:39:41.400Z"
+      }
+    },
+    "AUDIT-07": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:4e323a857ecbde3825d18851415158b40dd55fdc3969173bfea6f5be57ce80b7",
+      "sources": [
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            341,
+            344
+          ],
+          "quote": "if (!shown) { drop("
+        },
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            829,
+            829
+          ],
+          "quote": "questions.set(a.at, { title, question: a.question, today: a.today, rules, document: decisionsId, recorded: true });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-07: the cited line settles a contradiction, and only a line that is cited can"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-07: what the lines do not settle becomes an open question, once, and changes neither rule"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:08.183Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-08": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:d6616436f14152976dbb22d08b52483a6e062502e981b53cc222f24b509344ea",
+      "sources": [
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            293,
+            296
+          ],
+          "quote": "suggest(`These rules may say the same:"
+        },
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            998,
+            998
+          ],
+          "quote": "broken(r.address, \"changes\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-08: confirmed and disputed rules are never touched; what would be done is a suggestion"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-08: an observed rule is merged into the confirmed one, whose wording and evidence stay"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:08.350Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-09": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:472fff5f7dfbee2ee424f61572131125311de388f5eccee9298c154f632e1bfe",
+      "sources": [
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            261,
+            263
+          ],
+          "quote": "const taken = claims.find((a) => usedRules.has(a));"
+        },
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            392,
+            392
+          ],
+          "quote": "restoreFiles(project, copy, new Set(group.files.map((f) => f.path)));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-09: an unknown rule or one used twice drops that correction only"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-09: a merge that would leave a rule without a source is dropped"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-09: a document with a person's uncommitted edits holds back what needs it and nothing else"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-09: when a write fails in the middle, the files written before are put back"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:08.509Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-10": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:844d7681afe9d360d66b4b3ae0f59981aaa872b7ea57724a54edcc662d5eed74",
+      "sources": [
+        {
+          "path": "src/pipeline/audit-undo.ts",
+          "lines": [
+            242,
+            242
+          ],
+          "quote": "if (changed.length > 0) return report(\"refused\""
+        },
+        {
+          "path": "src/pipeline/audit-undo.ts",
+          "lines": [
+            260,
+            260
+          ],
+          "quote": "restoreFiles(project, copy, new Set(copy.files.map((f) => f.path)), options.observe);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-10: undo restores files that were never committed byte for byte, with and without Git, once"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-10: undo refuses and names the document that has changed since"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-10: an audit killed between two files can be undone, and has to be before the next"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-10: a killed audit's copy is not overwritten by the next one when a file was edited in between"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:56:19.371Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-11": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:02159ec43f27668d387c4798c78e9fdc6ebfd06894b260788b62553944ec955c",
+      "sources": [
+        {
+          "path": "src/cli/audit.ts",
+          "lines": [
+            31,
+            43
+          ],
+          "quote": "`Before: ${size(audit.before)}`"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-11: the report gives the numbers before and after and every correction with its reason"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:08.827Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-12": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:db72bcf571300891d1c0a4c2108ff39ee0127e490ee762f519c0b846d04488da",
+      "sources": [
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            478,
+            479
+          ],
+          "quote": "part: [i + 1, parts.length]"
+        },
+        {
+          "path": "src/cli/audit.ts",
+          "lines": [
+            34,
+            34
+          ],
+          "quote": "if (audit.parts > 1) lines.push("
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-12: a large specification is read in parts, related documents together, and the report says so"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:08.985Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-13": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-29T21:27:41.197Z",
+      "model": null,
+      "digest": "sha256:2ef9dc60e18679b0c032f29a36a8d14a48bd5de88518e3bf070b5d863b67190f",
+      "sources": [
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            545,
+            545
+          ],
+          "quote": "\"unchanged: nothing needed correcting\""
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-13: a second audit with nothing proposed writes nothing and says so"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-29T21:27:41.197Z",
+        "client": "claude-code 2.1.358",
+        "note": "The owner asked for a headless audit that fixes what it finds, startable from the workspace, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-29T21:51:09.149Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "AUDIT-14": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T00:39:41.400Z",
+      "model": null,
+      "digest": "sha256:e7aa338e4f2b787f154751dcddc726902be116523e00145dd318c7c6b3232404",
+      "sources": [
+        {
+          "path": "src/model/audit.ts",
+          "lines": [
+            144,
+            144
+          ],
+          "quote": "and so do rules that each state a detail of one capability: the one that stays then states the capability."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "AUDIT-14: details of one capability become one rule that states it, and the report names what it no longer says"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-30T00:39:41.400Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2026-12-30T00:39:43.173Z"
+      },
+      "replaces": {
+        "id": "AUDIT-14",
+        "text": null,
+        "sources": [
+          {
+            "path": "src/model/audit.ts",
+            "lines": [
+              145,
+              145
+            ],
+            "quote": "so do rules without a level that each"
+          }
+        ],
+        "tests": [],
+        "time": "2026-12-30T00:39:41.400Z"
+      }
+    }
+  }
+}
