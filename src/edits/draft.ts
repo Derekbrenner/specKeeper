@@ -1,5 +1,7 @@
-import { findSection, parseDocument } from "../documents/index.ts";
+import { findSection, parseDocument, parseLocalId } from "../documents/index.ts";
 import type { Diagnostic, SpecDocument, SpecItem } from "../documents/index.ts";
+import { findSubSection } from "../documents/document.ts";
+import type { SubSection } from "../documents/document.ts";
 import type { EditFailureReason } from "./result.ts";
 
 /** Thrown inside the engine and turned into an `EditFailure` at its boundary. Never escapes. */
@@ -90,6 +92,14 @@ function lineBlank(bytes: Uint8Array, at: number): boolean {
     if (!isBlankByte(bytes[i])) return false;
   }
   return true;
+}
+
+/** The start of the line after the one starting at `at`; the end of the file when it is the last. */
+function nextLineStart(bytes: Uint8Array, at: number): number {
+  let i = at;
+  while (i < bytes.length && bytes[i] !== LF && bytes[i] !== CR) i += 1;
+  if (i < bytes.length && bytes[i] === CR && bytes[i + 1] === LF) return i + 2;
+  return Math.min(i + 1, bytes.length);
 }
 
 interface Line {
@@ -186,18 +196,165 @@ export function appendItem(draft: Draft, role: ItemRole, item: NewItem): void {
   const doc = draft.doc;
   const previous = itemsIn(doc, role).at(-1);
   if (previous) {
-    const gap = previous.bulletGap === "" ? " " : previous.bulletGap;
-    const head = previous.indent + nextBullet(previous.bullet) + gap;
-    insertLines(draft, previous.span.end, [
-      { content: concat(head, item.body), eol: previous.lineEnding === "" ? null : previous.lineEnding },
-    ]);
+    insertAfter(draft, previous, item);
     return;
   }
-  const style = item.own ?? siblingStyle(doc, role);
-  const line: Line = { content: concat(style.indent + style.bullet + style.gap, item.body), eol: null };
+  const line = firstLine(doc, role, item);
   const section = findSection(doc, role);
   if (section) insertLines(draft, section.contentEnd, [line]);
-  else createSection(draft, role, line);
+  else createSection(draft, role, [line]);
+}
+
+/** Places an item directly after `previous`, copying its indentation, list marker, gap and line ending. */
+function insertAfter(draft: Draft, previous: SpecItem, item: NewItem): void {
+  const gap = previous.bulletGap === "" ? " " : previous.bulletGap;
+  const head = previous.indent + nextBullet(previous.bullet) + gap;
+  insertLines(draft, previous.span.end, [
+    { content: concat(head, item.body), eol: previous.lineEnding === "" ? null : previous.lineEnding },
+  ]);
+}
+
+/** The line of an item that has no item above it to copy from. */
+function firstLine(doc: SpecDocument, role: ItemRole, item: NewItem): Line {
+  const last = itemsIn(doc, role).at(-1);
+  const style = item.own ?? (last ? ownStyle(last) : siblingStyle(doc, role));
+  return { content: concat(style.indent + style.bullet + style.gap, item.body), eol: null };
+}
+
+const BLANK: Line = { content: "", eol: null };
+
+/** Where a rule goes under Requirements. */
+export interface RulePlace {
+  /** The sub-section to put the rule at the end of. One that does not exist is created at the end of Requirements. */
+  readonly subsection?: string | undefined;
+  /** Prose for the sub-section, written only when it is created. */
+  readonly description?: string | undefined;
+  /**
+   * For a rule that takes the place of one that stood before the first
+   * sub-section: with no rule of its prefix left, it goes after the last rule
+   * that is in no sub-section instead of the end of Requirements.
+   */
+  readonly top?: boolean | undefined;
+}
+
+/**
+ * Places a new rule under Requirements (DOC-15).
+ *
+ * - With a sub-section named: after that sub-section's last rule; when it has
+ *   none, after its prose, one blank line apart. A sub-section the document
+ *   does not have is created at the end of Requirements: a blank line, the
+ *   `###` heading, a blank line, the description if one is given and a blank
+ *   line, then the rule.
+ * - Without: directly after the last rule under Requirements with the same
+ *   prefix, in whatever sub-section that is.
+ * - Otherwise at the end of Requirements, as `appendItem` does.
+ *
+ * Only whole lines are inserted: no heading and no prose byte is replaced.
+ */
+export function placeRule(draft: Draft, id: string, item: NewItem, place: RulePlace = {}): void {
+  const doc = draft.doc;
+  if (place.subsection !== undefined) {
+    const sub = findSubSection(doc, place.subsection);
+    const last = sub?.items.at(-1);
+    if (last) insertAfter(draft, last, item);
+    else if (sub) insertFirst(draft, sub, firstLine(doc, "requirements", item));
+    else createSubSection(draft, place.subsection, place.description, firstLine(doc, "requirements", item));
+    return;
+  }
+  const prefix = parseLocalId(id).prefix;
+  const mate = doc.rules.findLast((r) => r.id !== null && parseLocalId(r.id).prefix === prefix);
+  if (mate) {
+    insertAfter(draft, mate, item);
+    return;
+  }
+  const subsections = findSection(doc, "requirements")?.subsections ?? [];
+  if (place.top === true && subsections.length > 0) {
+    const above = doc.rules.findLast((r) => r.subsection === null);
+    if (above) insertAfter(draft, above, item);
+    else insertAbove(draft, findSection(doc, "requirements")!.headingSpan.end, subsections[0]!, firstLine(doc, "requirements", item));
+    return;
+  }
+  // The end of Requirements is the end of its last sub-section when it has any.
+  const lastSub = subsections.at(-1);
+  if (lastSub && lastSub.items.length === 0) insertFirst(draft, lastSub, firstLine(doc, "requirements", item));
+  else appendItem(draft, "requirements", item);
+}
+
+/**
+ * A rule above the first sub-section when no rule stands there: after the last
+ * nonblank line above the heading, directly under `## Requirements` when there
+ * is none, as in a section without items, and a blank line before the heading.
+ */
+function insertAbove(draft: Draft, from: number, first: SubSection, line: Line): void {
+  const bytes = draft.bytes;
+  let last = first.span.start;
+  while (last > from && (isBlankByte(bytes[last - 1]) || bytes[last - 1] === LF || bytes[last - 1] === CR)) last -= 1;
+  const at = last > from ? nextLineStart(bytes, last) : from;
+  insertLines(draft, at, lineBlank(bytes, at) ? [line] : [line, BLANK]);
+}
+
+/** The first rule of a sub-section: under its heading and prose, one blank line apart, and one before what follows. */
+function insertFirst(draft: Draft, sub: SubSection, line: Line): void {
+  const bytes = draft.bytes;
+  let at = sub.contentEnd;
+  const lines: Line[] = [];
+  // A blank line that is already there is used, not added to.
+  if (at < bytes.length && at < sub.span.end && lineBlank(bytes, at)) at = nextLineStart(bytes, at);
+  else lines.push(BLANK);
+  lines.push(line);
+  if (at < bytes.length && !lineBlank(bytes, at)) lines.push(BLANK);
+  insertLines(draft, at, lines);
+}
+
+/** A new sub-section with one rule in it, at the end of Requirements; the section is created when the document has none. */
+function createSubSection(draft: Draft, name: string, description: string | undefined, item: Line): void {
+  const doc = draft.doc;
+  const bytes = draft.bytes;
+  const section = findSection(doc, "requirements");
+  const at = section?.contentEnd ?? bytes.length;
+  const prose = description === undefined ? "" : sectionBody(description, eolBefore(bytes, at) ?? doc.lineEnding);
+  const lines: Line[] = [BLANK, { content: `### ${name.trim()}`, eol: null }, BLANK];
+  if (prose !== "") lines.push({ content: prose, eol: null }, BLANK);
+  lines.push(item);
+  if (!section) {
+    createSection(draft, "requirements", lines);
+    return;
+  }
+  if (at < bytes.length && !lineBlank(bytes, at)) lines.push(BLANK);
+  insertLines(draft, at, lines);
+}
+
+/**
+ * Writes the prose of the sub-section of Requirements called `name`,
+ * replacing what stands between its heading and its first rule, or its end
+ * when it has no rule. An empty `body` takes the prose out. Returns whether
+ * any byte changed. The heading, the rules and every byte outside that
+ * stretch are copied as they are. The sub-section must exist.
+ */
+export function writeSubSectionProse(draft: Draft, name: string, body: string): boolean {
+  const doc = draft.doc;
+  const bytes = draft.bytes;
+  const sub = findSubSection(doc, name);
+  if (!sub) throw new EditError("invalid-operation", `no sub-section "${name}" under Requirements in ${doc.id ?? draft.path}; one is created by adding a rule to it`);
+  const from = sub.headingSpan.end;
+  const eol = eolBefore(bytes, from) ?? doc.lineEnding;
+  const text = sectionBody(body, eol);
+  if (text === sectionBody(sub.prose, eol)) return false;
+  const first = sub.items[0];
+  let to: number;
+  let written: string;
+  if (first) {
+    to = first.span.start;
+    written = text === "" ? eol : `${eol}${text}${eol}${eol}`;
+  } else {
+    to = sub.contentEnd;
+    written = text === "" ? "" : `${eol}${text}${eol}`;
+    if (to < bytes.length && !lineBlank(bytes, to)) written += eol;
+  }
+  // A heading on the file's last line has no line ending yet.
+  if (!atLineStart(bytes, from) && written !== "") written = eol + written.replace(/(?:\r\n?|\n)$/, "");
+  draft.splice(from, to - from, written);
+  return true;
 }
 
 function siblingStyle(doc: SpecDocument, role: ItemRole): ItemStyle {
@@ -211,7 +368,7 @@ function siblingStyle(doc: SpecDocument, role: ItemRole): ItemStyle {
 }
 
 /**
- * Creates a missing section as `## Name` with one item under it, a blank line
+ * Creates a missing section as `## Name` with the given lines under it, a blank line
  * before the heading and one after the section when text follows.
  *
  * - History goes at the end of the document.
@@ -220,7 +377,7 @@ function siblingStyle(doc: SpecDocument, role: ItemRole): ItemStyle {
  * - Examples goes after Requirements; without Requirements, before History,
  *   else at the end of the document.
  */
-function createSection(draft: Draft, role: ItemRole, item: Line): void {
+function createSection(draft: Draft, role: ItemRole, items: readonly Line[]): void {
   const doc = draft.doc;
   const bytes = draft.bytes;
   const after = (r: "intent" | "requirements"): number | null => findSection(doc, r)?.contentEnd ?? null;
@@ -230,11 +387,10 @@ function createSection(draft: Draft, role: ItemRole, item: Line): void {
   else if (role === "examples") at = after("requirements") ?? before("history");
   at ??= bytes.length;
 
-  const blank: Line = { content: "", eol: null };
   const lines: Line[] = [];
-  if (!atLineStart(bytes, at) || !previousLineBlank(bytes, at)) lines.push(blank);
-  lines.push({ content: `## ${SECTION_NAMES[role]}`, eol: null }, item);
-  if (at < bytes.length && !lineBlank(bytes, at)) lines.push(blank);
+  if (!atLineStart(bytes, at) || !previousLineBlank(bytes, at)) lines.push(BLANK);
+  lines.push({ content: `## ${SECTION_NAMES[role]}`, eol: null }, ...items);
+  if (at < bytes.length && !lineBlank(bytes, at)) lines.push(BLANK);
   insertLines(draft, at, lines);
 }
 

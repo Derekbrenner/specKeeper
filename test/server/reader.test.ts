@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -39,6 +40,29 @@ test("fixture project: one confirmed and two observed, per document and in total
   // Reserved for sync: null means not known yet, not empty.
   assert.equal(summary.uncoveredPaths, null);
   assert.equal(summary.lastSyncedCommit, null);
+});
+
+test("UI-19: the overview and each document carry the size by part, with counts, characters and estimated tokens, and the documents add up to the project", async () => {
+  const other = "---\nschema: 1\nid: combat.shields\nkind: behavior\nstatus: draft\ntitle: Shields\n---\n\n## Intent\nShields come first.\n\n## Requirements\n- [SHIELD-01] Shields absorb damage before health.\n";
+  const { get } = testApp(project({ "specs/combat/weapons.md": fixture("document/expected-confirmed.md"), "specs/combat/shields.md": other }));
+  const summary = ProjectSummarySchema.parse((await get(API.project)).body);
+  const [shields, weapons] = summary.groups[0]!.documents;
+  assert.deepEqual(shields!.size.rules, { count: 1, characters: "Shields absorb damage before health.".length, estimatedTokens: 9 });
+  assert.deepEqual(shields!.size.prose, { count: 1, characters: "Shields come first.".length, estimatedTokens: 5 });
+  assert.equal(shields!.size.total.characters, other.length);
+  assert.equal(weapons!.size.rules.count, 3);
+  assert.equal(weapons!.size.examples.count, 3);
+  const { size } = summary.totals;
+  for (const part of ["rules", "examples", "prose", "decisions"] as const) {
+    assert.equal(size[part].count, shields!.size[part].count + weapons!.size[part].count);
+    assert.equal(size[part].characters, shields!.size[part].characters + weapons!.size[part].characters);
+    assert.equal(size[part].estimatedTokens, Math.round(size[part].characters / 4));
+  }
+  assert.equal(size.total.characters, shields!.size.total.characters + weapons!.size.total.characters);
+  assert.equal(size.rules.characters + size.examples.characters + size.prose.characters + size.decisions.characters + size.rest.characters, size.total.characters);
+  // The document's own page has the same figures as its line in the overview.
+  const { document: doc } = DocumentResponseSchema.parse((await get(document("combat.shields"))).body);
+  assert.deepEqual(doc.size, shields!.size);
 });
 
 test("a document carries rules with labels, addresses, examples and source lines; no evidence file, no evidence", async () => {
@@ -216,4 +240,45 @@ test("a project with no specs answers with an empty summary", async () => {
   const summary = ProjectSummarySchema.parse((await get(API.project)).body);
   assert.equal(summary.totals.documents, 0);
   assert.equal(summary.attention.notes.length, 1);
+});
+
+test("UI-18: a document lists its sub-sections in file order, each with its prose as rich text and the rules under it, a rule names its sub-section, and the contents list them under the document", async () => {
+  const bombs = readFileSync(join(PROJECT_ROOT, "test", "data", "subsections", "bombs.md"), "utf8");
+  // Fuses comes to refer to a rule elsewhere, and a last sub-section has prose and no rule yet.
+  const body = bombs
+    .replace("A fuse decides when a bomb goes off.", "A fuse decides when a bomb goes off, as BOMB-01 says.")
+    .replace("\n## Examples", "\n### Chain reactions\n\nNothing is decided about chains yet.\n\n### Bare\n\n## Examples");
+  const { get } = testApp(project({ "specs/combat/bombs.md": body }));
+  const { document: doc } = DocumentResponseSchema.parse((await get(document("combat.bombs"))).body);
+  const shapes = ["SHAPE-01", "SHAPE-02", "SHAPE-03", "SHAPE-04", "SHAPE-05"];
+
+  // The rules stay one list in file order, and each names the heading it stands under.
+  assert.deepEqual(doc.rules.map((r) => [r.key, r.subsection]), [["BOMB-01", null], ...shapes.map((id) => [id, "Blast shapes"]), ["FUSE-01", "Fuses"]]);
+  // The sub-sections in file order, with the rules under each; BOMB-01 is in none, so it stands above the first heading.
+  assert.deepEqual(doc.subsections.map((s) => [s.name, s.rules, s.ruleKeys]), [
+    ["Blast shapes", 5, shapes],
+    ["Fuses", 1, ["FUSE-01"]],
+    ["Chain reactions", 0, []],
+    ["Bare", 0, []],
+  ]);
+  assert.ok(doc.subsections.every((s, i, all) => i === 0 || s.line > all[i - 1]!.line), "in file order");
+  assert.ok(doc.rules[0]!.line < doc.subsections[0]!.line && doc.subsections[0]!.line < doc.rules[1]!.line);
+
+  // The prose is rich text: the two sentences of Blast shapes as one paragraph, a reference in Fuses, and null where there is none.
+  const paragraph = (s: (typeof doc.subsections)[number]): RichInline[] => (s.rich![0] as Extract<RichBlock, { t: "p" }>).c;
+  const [blast, fuses, chains, bare] = doc.subsections;
+  assert.deepEqual(blast!.rich, [{ t: "p", c: [{ t: "text", v: "Every shape starts at the bomb's tile and stops at the first wall. No shape reaches\nfurther than the bomb's range." }] }]);
+  assert.deepEqual(paragraph(fuses!).filter((n) => n.t === "ref").map((n) => (n.t === "ref" ? [n.kind, n.ruleKey] : null)), [["rule", "BOMB-01"]]);
+  assert.deepEqual(doc.rules[0]!.mentionedBy.map((m) => m.text), ["combat.bombs · Fuses"]);
+  assert.equal((paragraph(chains!)[0] as { v: string }).v, "Nothing is decided about chains yet.");
+  assert.equal(bare!.rich, null);
+
+  // The project's contents carry the same headings under the document, without the prose.
+  const summary = ProjectSummarySchema.parse((await get(API.project)).body);
+  assert.deepEqual(summary.groups[0]!.documents[0]!.subsections, doc.subsections.map(({ name, line, rules }) => ({ name, line, rules })));
+
+  // A document without sub-sections has none, and its rules name none.
+  const flat = testApp(project({ "specs/combat/weapons.md": fixture("document/expected-confirmed.md") }));
+  const { document: weapons } = DocumentResponseSchema.parse((await flat.get(document("combat.weapons"))).body);
+  assert.deepEqual([weapons.subsections, weapons.rules.map((r) => r.subsection)], [[], [null, null, null]]);
 });

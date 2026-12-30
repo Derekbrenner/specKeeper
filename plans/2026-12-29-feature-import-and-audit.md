@@ -1,7 +1,10 @@
 # Import by feature, and an audit that puts the spec in order
 
-Status: approved
+Status: done
+Finished: 2026-12-29
 Written: 2026-12-29
+
+Went differently: slice 4 was built last, after slice 5, and an import's read coverage is kept in the run record (src/runs/schema.ts, src/runs/run.ts), which the slice's file list did not name.
 
 ## Goal
 

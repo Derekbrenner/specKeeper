@@ -553,6 +553,200 @@
         "time": "2026-12-29T06:22:50.829Z",
         "client": "claude-code 2.1.358"
       }
+    },
+    "DOC-14": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:21.679Z",
+      "model": null,
+      "digest": "sha256:3fa247284c93e2cdde6603a9e69c481a131f25e662e963f62458d353fbc6fe0e",
+      "sources": [
+        {
+          "path": "src/documents/document.ts",
+          "lines": [
+            350,
+            364
+          ],
+          "quote": "const item = readItem(src, bodyStart, node, li, role, sub?.name ?? null);"
+        },
+        {
+          "path": "src/documents/book.ts",
+          "lines": [
+            98,
+            98
+          ],
+          "quote": "const headings = section.subsections.map((s) => bytes.indexOf(\"#\", s.headingSpan.start));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/documents.test.ts",
+          "name": "DOC-14: rules under a level 3 heading belong to that sub-section, with its prose, and rules above the first heading to none"
+        },
+        {
+          "path": "test/documents.test.ts",
+          "name": "DOC-14: sub-sections without prose or without rules, CRLF, and the headings that open none"
+        },
+        {
+          "path": "test/documents.test.ts",
+          "name": "DOC-14: the combined view puts a sub-section heading one level under Requirements, with its prose and rules in place"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:21.679Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for sub-sections with prose inside a document's Requirements, like plans allow, and for size readouts to compare import runs."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T03:50:14.337Z",
+        "client": "claude-code 2.1.358",
+        "note": "Section.subsections (name, headingSpan, proseSpan, prose, contentEnd, items) and SpecItem.subsection; only level 3 headings under Requirements open one. Addresses are unchanged."
+      }
+    },
+    "DOC-15": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:21.679Z",
+      "model": null,
+      "digest": "sha256:231b9de6e9eda1ece12cb0ea00d64c21a0a49075c67b471a916487b113e2dbfb",
+      "sources": [
+        {
+          "path": "src/edits/draft.ts",
+          "lines": [
+            254,
+            281
+          ],
+          "quote": "const mate = doc.rules.findLast((r) => r.id !== null && parseLocalId(r.id).prefix === prefix);"
+        },
+        {
+          "path": "src/edits/apply.ts",
+          "lines": [
+            184,
+            185
+          ],
+          "quote": "subsections: subs.map((s) => ({ name: s.name, heading: raw(s.headingSpan), prose: raw(s.proseSpan) })),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/edits.test.ts",
+          "name": "DOC-15: a rule added with no place named goes right after the last rule with its prefix, inside its sub-section"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "DOC-15: a rule added with a sub-section named goes to the end of that sub-section, which is created with its description when it is missing"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "DOC-15: rewording a rule in a sub-section changes its own text and nothing else"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "DOC-15: moving a rule out of a sub-section, to History or to another document, takes its own lines and nothing else"
+        },
+        {
+          "path": "test/edits.test.ts",
+          "name": "DOC-15: removing every rule of a sub-section leaves its heading and prose standing, and a rule can be added to it again"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:21.679Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for sub-sections with prose inside a document's Requirements, like plans allow, and for size readouts to compare import runs."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T03:50:21.979Z",
+        "client": "claude-code 2.1.358",
+        "note": "placeRule decides where an added rule goes; every operation is checked against a snapshot that holds each sub-section's heading and prose bytes. The prefix rule applies to documents without sub-sections too, which differs from APP-02's wording when prefixes interleave."
+      }
+    },
+    "SIZE-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:21.679Z",
+      "model": null,
+      "digest": "sha256:0f0d686d772195f33584ca6129ec700585fca9359a1876eccd103727ef03d8da",
+      "sources": [
+        {
+          "path": "src/documents/sizes.ts",
+          "lines": [
+            88,
+            88
+          ],
+          "quote": "export function documentSize(doc: SpecDocument): SpecSize {"
+        },
+        {
+          "path": "src/documents/sizes.ts",
+          "lines": [
+            144,
+            145
+          ],
+          "quote": "const sized = documents.map((doc) => ({ path: doc.path, id: doc.id, size: documentSize(doc) }));"
+        },
+        {
+          "path": "src/review/model.ts",
+          "lines": [
+            119,
+            119
+          ],
+          "quote": "sizes: projectSize(set.documents),"
+        },
+        {
+          "path": "src/cli/status.ts",
+          "lines": [
+            56,
+            56
+          ],
+          "quote": "section(`Size by document (tokens are estimates: characters divided by ${sizes.charactersPerToken}):`, ["
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sizes.test.ts",
+          "name": "SIZE-01: a document's size is its rule text, examples, prose and the rest, in characters and estimated tokens, and the parts add up to the file"
+        },
+        {
+          "path": "test/sizes.test.ts",
+          "name": "SIZE-01: the description of a sub-section is prose, its heading is not, and its rules are rules"
+        },
+        {
+          "path": "test/sizes.test.ts",
+          "name": "SIZE-01: the entries of a decisions document are counted as decisions, not as prose, and its Intent stays prose"
+        },
+        {
+          "path": "test/sizes.test.ts",
+          "name": "SIZE-01: the project's size is the documents added up, with tokens estimated from the sum; a file that is not UTF-8 is all rest"
+        },
+        {
+          "path": "test/sizes.test.ts",
+          "name": "SIZE-01: status prints a size line per document and a total, says that tokens are estimates, and carries the same figures under --json"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:21.679Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for sub-sections with prose inside a document's Requirements, like plans allow, and for size readouts to compare import runs."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T03:53:19.658Z",
+        "client": "claude-code 2.1.358",
+        "note": "Sizes are part of the review model, so status --json and the workspace's review stay identical. History counts as rest."
+      }
     }
   }
 }

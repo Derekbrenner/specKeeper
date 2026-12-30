@@ -17,6 +17,9 @@ links:
 rule_tags:
   UI-15: { feature: audit }
   UI-16: { feature: audit }
+  UI-17: { feature: import }
+  UI-18: { feature: subsections }
+  UI-19: { feature: sizes }
 ---
 
 ## Intent
@@ -40,6 +43,9 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-14] When a project has more than one folder of source, offer to have Opus map it into features to document, saying beside the button that only names and README headings are sent. Opening the page asks no model. Show each feature with its folders and its reason, and what was left out, and let the developer untick any feature or folder before starting. Choosing folders by hand stays possible.
 - [UI-15] Offer an audit button on the overview of every project that has rules, which starts `speckeeper audit` in the background after showing what would be sent and the estimated cost, and needs no further answer.
 - [UI-16] The page of an audit run shows documents and rules before and after, every correction with the old and new wording, its reason, the suggestions and open questions, and a button that undoes the audit while that is still possible.
+- [UI-17] The import page of a project that has rules offers adding to the specification, chosen at first, and overwriting it; choosing to overwrite shows the warning with the counts, and the run starts only after the developer confirms the removal in a step of its own.
+- [UI-18] The reader shows a document's rules under their sub-section headings, in file order, with each sub-section's prose above its rules, and lists the sub-sections in the document's contents.
+- [UI-19] The reader shows the size of each document and of the whole project, broken down into rules, examples, prose, decisions and the rest, each as a count, characters and estimated tokens, with totals.
 
 ## Examples
 
@@ -59,6 +65,9 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-14] Pressing the button in a project of 41 folders lists nine features ticked, each with its folders and a reason, and says what was left out. Unticking one leaves eight to document. Nothing is documented until the developer goes on.
 - [UI-15] Pressing Audit the spec and approving the estimate starts the run; the developer closes the tab, comes back later and finds the specification corrected.
 - [UI-16] The run shows 381 rules before and 226 after. Pressing undo puts the files back, and the button is gone.
+- [UI-17] On godot's import page the developer picks Start over, reads that 6 documents and 56 rules will be removed, and has to press Remove and import before anything happens. Closing the dialog starts nothing.
+- [UI-18] Opening combat.bombs shows BOMB-01, then the heading Blast shapes with its two sentences and SHAPE-01 to SHAPE-05 beneath it, and the sidebar lists Blast shapes under the document.
+- [UI-19] The overview of a project says 213 rules, about 5,600 tokens of rule text, 5,000 of examples, 1,900 of prose and 1,900 of decisions, about 14,400 in all, and each document's page shows its own line.
 
 ## Rationale
 Trust comes from seeing the work. A developer who can watch a run, open the lines behind a rule and approve with one key will review more than one who has to read diffs in a terminal. The workspace reads the same files as the CLI so that neither can drift from the other.

@@ -5,6 +5,7 @@ import type { IconName } from "../components/Icons.tsx";
 import { CountTrio } from "../components/Label.tsx";
 import { formatRoute, targetRoute } from "../router.ts";
 import type { Route } from "../router.ts";
+import { subSectionAnchor } from "./subsections.ts";
 
 function Item({ href, active, icon, children, badge }: { href: string; active: boolean; icon: IconName; children: ReactNode; badge?: ReactNode }): ReactNode {
   return (
@@ -74,6 +75,29 @@ export function Sidebar({ summary, route }: { summary: ProjectSummary; route: Ro
                       <CountTrio counts={doc.counts} compact />
                     </span>
                   </a>
+                  {/* The contents of the document that is open: its sub-sections of Requirements, in file order (UI-18). */}
+                  {active && doc.subsections.length > 0 ? (
+                    <ul aria-label={`Sub-sections of ${doc.title}`} className="mb-1 ml-2.5 mt-0.5 space-y-px border-l border-line pl-2">
+                      {doc.subsections.map((sub) => (
+                        <li key={sub.line}>
+                          <a
+                            href={formatRoute(targetRoute(combined, doc.key, null))}
+                            className="flex items-baseline gap-2 rounded px-2 py-1 text-[13px] text-muted no-underline hover:bg-sunken hover:text-ink"
+                            onClick={(event) => {
+                              // The document is on the page already: go to the heading there instead of to its top.
+                              const heading = document.getElementById(subSectionAnchor(doc.key, sub.line));
+                              if (!heading) return;
+                              event.preventDefault();
+                              heading.scrollIntoView({ block: "start" });
+                            }}
+                          >
+                            <span className="min-w-0 flex-1 truncate">{sub.name}</span>
+                            <span className="text-[11px] text-faint">{sub.rules}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </li>
               );
             })}

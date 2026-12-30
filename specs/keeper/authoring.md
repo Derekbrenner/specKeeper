@@ -32,6 +32,8 @@ rule_tags:
   DECIDE-01: { feature: authoring }
   DECIDE-02: { feature: authoring }
   ADVICE-01: { feature: authoring }
+  BATCH-05: { feature: subsections }
+  PROSE-04: { feature: subsections }
 ---
 
 ## Intent
@@ -56,6 +58,8 @@ An agent, or the developer, can write a whole specification and keep rearranging
 - [DECIDE-01] {observed} A project's decisions and open questions live in one document of kind decision, created on first use, under the sections Decisions and Open questions. A decision states the choice today, why, what depends on it and where to change it. An open question states what is to be decided and what happens today. Either can name the rules it concerns.
 - [DECIDE-02] {observed} `record_decisions` finds entries by title, whatever the case: an existing title updates that entry and keeps the fields left out, a new title adds one, and an entry can be taken out. When one entry is refused, or names a rule that is not in force, nothing is written.
 - [ADVICE-01] {observed} The agent tool `check_spec` returns the errors and notes `speckeeper check` reports and, apart from them, advice on what the playbook expects and is missing, such as a rule without an example or a project with no recorded decision. Advice never makes the check fail.
+- [BATCH-05] `add_requirements` and `speckeeper add` can name the sub-section a rule goes into, and create it with a description when the document has none of that name.
+- [PROSE-04] `write_document` can set or change the description of a named sub-section without touching its rules, and reading a document through the agent tools returns each rule's sub-section and each sub-section's description.
 
 ## Examples
 - [GUIDE-01] `speckeeper guide` prints the playbook and nothing else, and an agent that calls `document_project` gets the same text. `speckeeper guide --json` carries it in a field.
@@ -76,6 +80,8 @@ An agent, or the developer, can write a whole specification and keep rearranging
 - [DECIDE-01] The first `record_decisions` in a project whose product document is app.product creates app.decisions, and `list_decisions` returns its entries. A decision given only its choice is refused with the missing parts named.
 - [DECIDE-02] Recording "storage" with only a new reason changes the reason of the entry Storage and keeps its choice.
 - [ADVICE-01] A project with cited rules and no decisions document passes the check with one piece of advice: no decision is recorded.
+- [BATCH-05] Adding SHAPE-06 with sub-section "Blast shapes" puts it at the end of that sub-section. Naming "Chain reactions", which does not exist, adds the heading, the given sentence and the rule at the end of Requirements.
+- [PROSE-04] Changing the description of "Blast shapes" rewrites the two sentences under that heading and leaves SHAPE-01 to SHAPE-05 as they were. `get_document` lists the sub-section with its description and the IDs of its rules.
 
 ## Rationale
 

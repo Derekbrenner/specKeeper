@@ -17,6 +17,7 @@
  * "not built yet", never "empty") until the step that fills them.
  */
 import { z } from "zod";
+import { ProjectSizeSchema, SpecSizeSchema } from "../../documents/sizes.ts";
 import { OutboundPreviewSchema, RULE_CHANGES, RUN_TRIGGERS, RunDetailSchema, RunIdSchema, RunOutcomeSchema, RunSummarySchema } from "../../runs/schema.ts";
 
 export const MODEL_VERSION = 1;
@@ -459,6 +460,8 @@ export const RuleSchema = z.object({
   marker: z.string().nullable(),
   /** `history` for archived rules under History. */
   section: z.enum(["requirements", "history"]),
+  /** The sub-section of Requirements the rule stands in, by its heading (UI-18). Null above the first heading and under History. */
+  subsection: z.string().nullable(),
   /** For `{superseded ID}`: the rule that took this one's place. */
   supersededBy: z.object({ id: z.string(), ruleKey: z.string().nullable() }).nullable(),
   /** Archived rules this rule replaced. */
@@ -510,12 +513,32 @@ export const SectionSchema = z.object({
 });
 export type Section = z.infer<typeof SectionSchema>;
 
+/** A sub-section of Requirements as a document's contents list it: its `###` heading and how many rules stand under it (UI-18). */
+export const SubSectionSummarySchema = z.object({
+  /** The heading's text. Two sub-sections may share one; `line` tells them apart. */
+  name: z.string(),
+  line: z.int().min(1),
+  rules: z.int().min(0),
+});
+export type SubSectionSummary = z.infer<typeof SubSectionSummarySchema>;
+
+/** A sub-section with what the reader shows under its heading: its prose, then its rules. */
+export const SubSectionSchema = SubSectionSummarySchema.extend({
+  /** The prose between the heading and the first rule; null when there is none. */
+  rich: RichSchema.nullable(),
+  /** `Rule.key` of the rules under the heading, in file order. A rule of `Document.rules` in no sub-section stands above the first heading. */
+  ruleKeys: z.array(z.string()),
+});
+export type SubSection = z.infer<typeof SubSectionSchema>;
+
 export const DocumentSummarySchema = z.object({
   /** Unique in the project: the document ID when exactly one file has it, else `file:<path>`. */
   key: z.string(),
   id: z.string().nullable(),
   path: z.string(),
   folder: z.string(),
+  /** The sub-sections of Requirements, in file order (UI-18). Empty for a document without any. */
+  subsections: z.array(SubSectionSummarySchema),
   title: z.string(),
   kind: z.string().nullable(),
   status: z.string().nullable(),
@@ -529,6 +552,8 @@ export const DocumentSummarySchema = z.object({
   counts: LabelCountsSchema,
   /** Its rules in force by implementation status tag; a tag with no rule is absent. Empty when status could not be worked out. */
   statusCounts: countsByTag,
+  /** How large the file is, part by part; tokens are estimates (SIZE-01). All zero for a file that could not be read. */
+  size: SpecSizeSchema,
   errors: z.int().min(0),
   notes: z.int().min(0),
 });
@@ -548,6 +573,8 @@ export const DocumentSchema = DocumentSummarySchema.extend({
   intent: SectionSchema.nullable(),
   /** Rules under Requirements, in file order. */
   rules: z.array(RuleSchema),
+  /** The sub-sections of Requirements in file order, each with its prose and the rules under it (UI-18). */
+  subsections: z.array(SubSectionSchema),
   /** Archived rules under History, in file order. */
   history: z.array(RuleSchema),
   loose: z.array(LooseItemSchema),
@@ -603,6 +630,8 @@ export const ProjectSummarySchema = z.object({
     rules: LabelCountsSchema,
     /** Rules in force by implementation status tag. */
     status: countsByTag,
+    /** The sizes of the documents added up; tokens are estimates (SIZE-01). */
+    size: SpecSizeSchema,
     errors: z.int().min(0),
     notes: z.int().min(0),
   }),
@@ -806,6 +835,7 @@ export const ReviewSchema = z.strictObject({
   uncoveredPaths: z.array(z.string()).nullable(),
   lastSyncedCommit: z.string().nullable(),
   problems: z.array(z.strictObject({ path: z.string(), line: z.int().min(1), message: z.string() })),
+  sizes: ProjectSizeSchema,
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
@@ -1272,6 +1302,19 @@ export const RunResponseSchema = z.object({
    * other command.
    */
   sync: z.object({ kind: z.enum(["baseline", "gap", "range"]), uncommitted: z.array(z.string()), wouldWrite: z.string().nullable() }).nullable(),
+  /**
+   * For a run whose audit changed files (an `audit`, or an import that ended with one), whether it can be undone now
+   * (UI-16). `possible` is false when a file has changed since: `changed` names each. Null for every other run, for an
+   * audit that was undone, and once a later audit has taken the place of its copy.
+   */
+  auditUndo: z.object({ possible: z.boolean(), changed: z.array(z.string()) }).nullable(),
+  /**
+   * For a `document` run that sent something, how much of the chosen source it read, and every file it did not read
+   * with the reason (NEW-16): what `speckeeper document` prints at its end. No record keeps it, so like
+   * `sync.wouldWrite` it is held in memory for runs started from this server until the server stops, and is null
+   * for a run that is at work, for one started in a terminal, and for every other command.
+   */
+  coverage: z.object({ files: z.int().min(0), read: z.int().min(0), unread: z.array(z.object({ path: z.string(), reason: z.string() })) }).nullable(),
 });
 export type RunResponse = z.infer<typeof RunResponseSchema>;
 
@@ -1314,6 +1357,30 @@ export const StartRunRequestSchema = z.discriminatedUnion("command", [
     allowDirty: z.boolean().optional(),
     /** Required to write in a folder without Git, where a write cannot be undone (APP-04). The page asks first. */
     acceptNoUndo: z.boolean().optional(),
+    /**
+     * The feature map the developer went on with, as `speckeeper document --pick` passes it (UI-14, NEW-12): each
+     * feature becomes one document, the implementation document, the product document and the decisions follow,
+     * and files of `paths` that are in no feature are left out. Without it one document is planned per folder.
+     */
+    features: z
+      .array(z.object({ name: z.string().min(1).max(200), scope: z.string().max(1000), paths: z.array(z.string().min(1).max(1000)).min(1).max(5000) }))
+      .min(1)
+      .max(500)
+      .optional(),
+    /** What the project is, in the words of the model that mapped it; goes with `features`. */
+    about: z.string().max(4000).optional(),
+    /** False leaves out the audit an import of mapped features ends with (`--no-audit`). Only with `features`. */
+    audit: z.boolean().optional(),
+  }),
+  /** `speckeeper audit [--dry-run] [--model <name>] [--allow-dirty]` (UI-15). */
+  z.object({
+    command: z.literal("audit"),
+    dryRun: z.boolean().optional(),
+    model: z.string().min(1).max(100).optional(),
+    /** Also write to spec files a person has changed and not committed. */
+    allowDirty: z.boolean().optional(),
+    /** Required to write in a folder without Git (APP-04). The audit keeps its own copy for undo all the same. */
+    acceptNoUndo: z.boolean().optional(),
   }),
   /** `speckeeper sync [--from <commit> | --baseline] [--dry-run] [--model <name>] [--allow-dirty]`. */
   z.object({
@@ -1332,15 +1399,32 @@ export type StartRunRequest = z.infer<typeof StartRunRequestSchema>;
 
 /**
  * The run as started: running with `preview.approval` pending when something
- * would be sent, or already ended when nothing could be. `run` is null only
- * for a `sync` that found HEAD already synced: there was nothing to do, so no
- * run was recorded, and `nothing` says so.
+ * would be sent, or already ended when nothing could be. `run` is null for a
+ * `sync` that found HEAD already synced and for an `audit` of a specification
+ * without rules: there was nothing to do, so no run was recorded, and
+ * `nothing` says so.
  */
 export const StartRunResponseSchema = z.object({ ok: z.literal(true), run: RunSummarySchema.nullable(), preview: OutboundPreviewSchema.nullable(), nothing: z.string().nullable() });
 export type StartRunResponse = z.infer<typeof StartRunResponseSchema>;
 
 export const ApproveRunRequestSchema = z.object({ id: RunIdSchema, approve: z.boolean() });
 export const ApproveRunResponseSchema = z.object({ ok: z.literal(true), run: RunSummarySchema });
+
+/** `POST API.undoAudit`: `speckeeper audit --undo` for the audit of run `id` (UI-16). Refused when that is not the audit a copy is kept of. */
+export const UndoAuditRequestSchema = z.object({
+  id: RunIdSchema,
+  /** Required in a folder without Git, as for every write there (APP-04). */
+  acceptNoUndo: z.boolean().optional(),
+});
+export const UndoAuditResponseSchema = z.object({
+  ok: z.literal(true),
+  /** The recorded run of the undo. */
+  runId: RunIdSchema,
+  filesRestored: z.array(z.string()),
+  /** Created by the audit and deleted now. */
+  filesDeleted: z.array(z.string()),
+});
+export type UndoAuditResponse = z.infer<typeof UndoAuditResponseSchema>;
 
 // ---------------------------------------------------------------------------
 // The plan of `document`, before any run (NEW-02, UI-08)
@@ -1392,6 +1476,13 @@ export const PickFoldersResponseSchema = z.object({
   leftOut: z.string(),
   /** By `PlannedDocument.key`. */
   picks: z.array(z.object({ key: z.string(), reason: z.string() })),
+  /**
+   * The features, in the model's order (UI-14). `keys` are the planned folders of each, by `PlannedDocument.key`; a
+   * folder is in one feature at most. `paths` are the globs of those folders, as `StartRunRequest.features` takes them.
+   */
+  features: z.array(z.object({ name: z.string(), scope: z.string(), reason: z.string(), keys: z.array(z.string()), paths: z.array(z.string()) })),
+  /** The folders in no feature, by `PlannedDocument.key`; `reason` is null when only `leftOut` says why. */
+  omitted: z.array(z.object({ key: z.string(), reason: z.string().nullable() })),
 });
 export type PickFoldersResponse = z.infer<typeof PickFoldersResponseSchema>;
 

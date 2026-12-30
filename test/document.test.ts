@@ -1158,7 +1158,7 @@ test("NEW-20: the writing request asks for product decisions and leaves engineer
   assert.match(system[0]!, /A detail that only illustrates a rule goes into its example/);
   // What was wanted comes before the rules, and the answer has no low limit that the model would write up to.
   const { WritingResponseSchema } = await import("../src/model/schema.ts");
-  assert.deepEqual(Object.keys(WritingResponseSchema.shape), ["intent", "asked_for", "rules"]);
+  assert.deepEqual(Object.keys(WritingResponseSchema.shape), ["intent", "asked_for", "rules", "groups"]);
   assert.match(writes[1]!, /not a list to convert/);
   // Each wish is weighed, and only a core one gets a rule.
   assert.match(writes[1]!, /write one rule for each core wish and none for an extra one/);
@@ -1204,6 +1204,102 @@ test("NEW-21: a rule carries the citations and tests of the findings it names; o
   ];
   assert.deepEqual(report.documents[0]!.rejected.map((r) => [r.rule, r.reason]), said);
   assert.deepEqual((await recordOf(dir, report)).write.evidenceRejected.map((r) => [r.rule, r.reason]), said);
+});
+
+test("NEW-27: a feature with distinct parts is written under sub-sections with a description each, and one with a few rules as a flat list", async () => {
+  const dir = shop();
+  await run(dir, "init", "--no-connect");
+  // Ten findings in the cart's one file, each with a quote of its own.
+  const quotes = ["export function total", "prices: number[]", "number {", "return", "Math.round(", "prices.reduce(", "(a, b)", "a + b", ", 0)", "=> a"];
+  const found = quotes.map((quote, i) => ruleOf("X", `The cart does thing ${"ABCDEFGHIJK"[i]}.`, "src/cart/cart.ts", quote));
+  const [FILLING, SUM] = ["Filling the cart", "The total"];
+  const rules = [
+    written("OWNER", "A cart belongs to one visitor.", [1]),
+    written("ADD", "A line can be added to the cart.", [2], { group: FILLING }),
+    written("SUM", "The cart shows what its lines cost together.", [3], { group: SUM }),
+    written("DROP", "A line can be taken out again.", [4], { group: FILLING }),
+    written("MAX", "A cart cannot grow without end.", [5], { group: "Limits" }),
+    written("ROUND", "The total is a whole number.", [6], { group: "the  total" }),
+    written("MIN", "An empty cart is still a cart.", [7], { group: "Limits" }),
+    written("SAVE", "A cart is kept between visits.", [8], { group: "Keeping" }),
+    written("CLEAR", "A cart can be emptied in one go.", [9], { group: FILLING }),
+    written("TAX", "The total includes tax.", [10], { group: SUM, confirm_hint: null }),
+  ];
+  const groups = [
+    { name: FILLING, description: "How lines get into the cart and out of it." },
+    { name: "Nobody", description: "No rule names this one." },
+    { name: SUM, description: "What the cart costs. The total follows the lines at once." },
+    { name: "Limits", description: "A cart holds up to 50 lines." },
+    { name: "Keeping", description: "What stays of a cart." },
+  ];
+  const pays = ruleOf("PAY", "Something is paid for.", "src/checkout/pay.ts", "\"paid\"", "behavior", [2, 2]);
+  const nothing = ruleOf("ZERO", "Nothing is paid when nothing is due.", "src/checkout/pay.ts", "amount > 0 ?", "behavior", [2, 2]);
+  const checkout = {
+    intent: "Paying.", asked_for: [],
+    rules: [written("PAY", "A cart is paid for.", [2], { group: "Paying" }), written("ZERO", "Nothing is paid when nothing is due.", [3], { group: "Paying" }), written("EMPTY", "An empty cart cannot be paid for.", [1], { group: "Refusing" })],
+    groups: [{ name: "Paying", description: "How a cart is paid for." }, { name: "Refusing", description: "When paying is refused." }],
+  };
+  const features = [CART, CHECKOUT];
+  const answers = { Cart: { intent: "Holding what a visitor wants.", asked_for: [], rules, groups }, Checkout: checkout };
+  const { report, writes } = await mapped(dir, [foundIn(found), foundIn([EMPTY, pays, nothing])], { features }, answers);
+
+  // Rules that name no group that holds come first, then each sub-section with its description above its rules.
+  const requirements = (path: string): string => /## Requirements\n([^]*?)\n## Examples/.exec(readText(dir, path))![1]!;
+  assert.equal(requirements("specs/app/cart.md"), [
+    "- [OWNER-01] {observed} A cart belongs to one visitor.",
+    "- [MAX-01] {observed} A cart cannot grow without end.",
+    "- [MIN-01] {observed} An empty cart is still a cart.",
+    "- [SAVE-01] {observed} A cart is kept between visits.",
+    "",
+    "### Filling the cart",
+    "",
+    "How lines get into the cart and out of it.",
+    "",
+    "- [ADD-01] {observed} A line can be added to the cart.",
+    "- [DROP-01] {observed} A line can be taken out again.",
+    "- [CLEAR-01] {observed} A cart can be emptied in one go.",
+    "",
+    "### The total",
+    "",
+    "What the cart costs. The total follows the lines at once.",
+    "",
+    "- [SUM-01] {observed} The cart shows what its lines cost together.",
+    "- [ROUND-01] {observed} The total is a whole number.",
+    "- [TAX-01] {observed} The total includes tax.",
+    "",
+  ].join("\n"));
+  const cart = parseDocument(utf8(readText(dir, "specs/app/cart.md")), "specs/app/cart.md");
+  assert.deepEqual(cart.rules.map((r) => [r.id, r.subsection]).filter(([, sub]) => sub !== null), [["ADD-01", FILLING], ["DROP-01", FILLING], ["CLEAR-01", FILLING], ["SUM-01", SUM], ["ROUND-01", SUM], ["TAX-01", SUM]]);
+  assert.equal(Object.keys(evidence(dir, "app.cart").rules).length, 10, "every rule keeps its citations, grouped or not");
+  // A feature of three rules is a flat list, whatever groups came with them.
+  assert.equal(requirements("specs/app/checkout.md"), "- [PAY-01] {observed} A cart is paid for.\n- [ZERO-01] {observed} Nothing is paid when nothing is due.\n- [EMPTY-01] {observed} An empty cart cannot be paid for.\n");
+  // What was not written as a sub-section is reported with the reason, and costs no rule.
+  const said = (id: string): string[][] => report.documents.find((d) => d.id === id)!.rejected.map((r) => [r.rule, r.reason]);
+  assert.deepEqual(said("app.cart"), [
+    ['app.cart, sub-section "Limits"', "its description states 50, which no finding of its rules has; its rules are written without it"],
+    ['app.cart, sub-section "Keeping"', "only 1 rule names it, and a sub-section is for what several rules have in common; its rules are written without it"],
+  ]);
+  assert.deepEqual(said("app.checkout"), [["app.checkout, sub-sections", "the document comes to 3 rules, and fewer than 8 are written as a flat list"]]);
+  assert.deepEqual([report.documents[0]!.added.length, report.documents[1]!.added.length], [10, 3]);
+  assert.equal((await run(dir, "check")).code, 0);
+  assert.match(writes[0]!, /- groups: do this last/);
+  assert.doesNotMatch(writes[0]!, /sub-sections already/);
+
+  // The same again changes no byte, and the request names the sub-sections there are.
+  commitAll(dir);
+  const before = kept(dir);
+  const again = await mapped(dir, [foundIn(found), foundIn([EMPTY, pays, nothing])], { features }, answers);
+  assert.deepEqual(kept(dir), before);
+  assert.match(again.writes[0]!, /divided into these sub-sections already: "Filling the cart", "The total"\./);
+  assert.doesNotMatch(again.writes[1]!, /sub-sections already/);
+
+  // A new rule that names a sub-section that is there goes to its end; heading and description stay as they are.
+  const more = [...found, ruleOf("X", "The cart does thing K.", "src/cart/cart.ts", "a, b")];
+  const one = { intent: "x", asked_for: [], rules: [written("GIFT", "A gift costs nothing.", [11], { group: "the total" })], groups: [{ name: "The total", description: "Another description, which is not used." }] };
+  const third = await mapped(dir, [foundIn(more), foundIn([EMPTY, pays, nothing])], { features }, { ...answers, Cart: one });
+  assert.deepEqual(third.report.documents[0]!.rejected, []);
+  assert.ok(requirements("specs/app/cart.md").endsWith("- [GIFT-01] {observed} A gift costs nothing.\n"));
+  assert.equal(requirements("specs/app/cart.md").replace("- [GIFT-01] {observed} A gift costs nothing.\n", ""), /## Requirements\n([^]*?)\n## Examples/.exec(before["specs/app/cart.md"]!)![1]!);
 });
 
 test("NEW-14: exact values from all features are written after the last one, by topic, and without any there is no implementation document", async () => {

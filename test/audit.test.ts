@@ -355,6 +355,49 @@ test("AUDIT-05: the product document's list of documents follows when documents 
   assert.ok(held.audit!.notes.some((n) => n.startsWith("app.product still names the document app.assets")));
 });
 
+test("NEW-27, DOC-15: the audit is told of sub-sections, and its corrections leave every heading and description as it was", async () => {
+  const docs: Doc[] = [
+    ...DOCS.map((d) => (d.id === "app.doors" ? { ...d, rules: [
+      { id: "HINGE-01", text: "A door hangs on hinges.", src: [["src/doors/open.js", 1]] as const },
+      // Alone with its prefix, so that only the name of its sub-section can bring it back there.
+      ...d.rules.map((r) => (r.id === "DOOR-01" ? { ...r, id: "LATCH-01" } : r)),
+      { id: "DOOR-03", text: "A door opens only above a speed of 0.5 too.", src: [["src/doors/open.js", 1]] as const },
+      { id: "SHUT-01", text: "A door shuts again.", src: [["src/doors/open.js", 1]] as const },
+    ] } : d)),
+    { id: "app.more", title: "More", paths: ["x/**"], rules: [{ id: "DOOR-07", text: "A door is opened with a speed.", src: [["src/doors/open.js", 1]] as const }, { id: "MORE-01", text: "There is more.", src: [["src/doors/open.js", 1]] as const }] },
+  ];
+  const { dir, project } = await imported(docs);
+  // The doors document divided by hand: one rule above the first heading, three under Opening, one under Closing.
+  const [OPENING, CLOSING] = ["### Opening\n\nDoors open by themselves. What sets one off is *said* here.\n\n", "### Closing\n\nHow a door shuts again.\n\n"];
+  put(dir, { [file("app.doors")]: readText(dir, file("app.doors")).replace("- [LATCH-01]", `\n${OPENING}- [LATCH-01]`).replace("- [SHUT-01] {", `\n${CLOSING}- [SHUT-01] {`).replace("- [LATCH-01] Case", "- [LATCH-01] A second case.\n- [LATCH-01] Case") });
+  commitAll(dir);
+  const requirements = (): string => /## Requirements\n([^]*?)\n## Examples/.exec(readText(dir, file("app.doors")))![1]!;
+  assert.equal(requirements(), `- [HINGE-01] {observed} A door hangs on hinges.\n\n${OPENING}- [LATCH-01] {observed} A door opens at any speed.\n- [DOOR-02] {observed} A door opens only above a speed of 0.5.\n- [DOOR-03] {observed} A door opens only above a speed of 0.5 too.\n\n${CLOSING}- [SHUT-01] {observed} A door shuts again.\n`);
+
+  const report = await audit(project, [
+    // Fewer examples than before: the rule is cut and written anew, and goes back into its own sub-section.
+    { kind: "correct", rule: "app.doors#LATCH-01", contradicts: "app.doors#DOOR-02", text: "A door opens when the speed is above 0.5.", examples: ["At a speed of 0.5 the door stays shut."], shown_by: { path: "src/doors/open.js", lines: [1, 1] } },
+    // Reworded where it stands.
+    { kind: "merge", rules: ["app.doors#DOOR-02", "app.doors#DOOR-03"], survivor: "app.doors#DOOR-02", to: null, text: "A door opens only above a speed of 0.5, whoever pushes.", examples: ["At 0.5 it stays shut."], lost: [] },
+    // The only rule of its sub-section goes.
+    { kind: "remove", rule: "app.doors#SHUT-01", category: "not-behavior" },
+    // One comes in with a prefix that is there, and one with a prefix that is not.
+    { kind: "move", rule: "app.more#DOOR-07", to: "app.doors" },
+    { kind: "move", rule: "app.more#MORE-01", to: "app.doors" },
+  ]);
+  assert.deepEqual([report.ok, report.audit!.dropped], [true, []]);
+  // Headings and descriptions byte for byte. DOOR-07 lands after the last DOOR rule, LATCH-01 at the end of its own sub-section, and MORE-01 at the end of Requirements, which is the last sub-section.
+  assert.equal(requirements(), `- [HINGE-01] {observed} A door hangs on hinges.\n\n${OPENING}- [DOOR-02] {observed} A door opens only above a speed of 0.5, whoever pushes.\n- [DOOR-07] {observed} A door is opened with a speed.\n- [LATCH-01] {observed} A door opens when the speed is above 0.5.\n\n${CLOSING}- [MORE-01] {observed} There is more.\n`);
+  const set = await loadSpecSet(project);
+  assert.deepEqual(set.diagnostics.filter((d) => d.severity === "error"), []);
+  assert.deepEqual(activeRules(set.byId.get("app.doors")![0]!).map((r) => [r.id, r.subsection]), [["HINGE-01", null], ["DOOR-02", "Opening"], ["DOOR-07", "Opening"], ["LATCH-01", "Opening"], ["MORE-01", "Closing"]]);
+
+  // The model is told that there are sub-sections, that they are not its to change and where a rule that comes in lands.
+  const { system } = auditRequest.render({ documents: [], outline: [], questions: [], part: [1, 1], items: [] }, "m");
+  assert.match(system, /The rules of a document may stand under sub-section headings, each with a sentence or two above its rules/);
+  assert.match(system, /no correction touches one: a rule that stays in its document stays in its sub-section, a rule that comes into a document goes after the last rule there with the same prefix and otherwise to the end of its rules, and a sub-section that loses its rules keeps its heading and description/);
+});
+
 test("AUDIT-06: removed rules are listed with their reason, and a later import does not bring them back", async () => {
   const { dir, project } = await imported();
   const report = await audit(project, NO_PNG);

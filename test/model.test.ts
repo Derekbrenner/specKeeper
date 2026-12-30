@@ -30,8 +30,11 @@ import {
   verifyDocumentResponse,
   verifyReading,
   verifySyncResponse,
+  writingRequest,
 } from "../src/model/index.ts";
 import type { CheckedFinding, DocumentInput, DocumentResponse, Model, ModelFailure, SyncInput, SyncResponse } from "../src/model/index.ts";
+import { MIN_RULES_FOR_SUBSECTIONS, WritingResponseSchema } from "../src/model/schema.ts";
+import { groupRules } from "../src/model/verify.ts";
 import type { Project } from "../src/project/index.ts";
 import { REDACTED, createRedactor } from "../src/redact/index.ts";
 import { getRun, listRuns, requestCancel, withRun } from "../src/runs/index.ts";
@@ -563,4 +566,104 @@ test("GIT-04: the drift response verifies only once the patch is committed", asy
   const mixed = await check(true, findings(NEW, { ...NEW, doc: "other" }, UNCHANGED, CHANGED, { ...CHANGED, rule: "LASER-09" }, { ...CHANGED, rule: "HIT-01", evidence: [] }));
   assert.deepEqual(mixed.findings.map((f) => f.kind), ["behavior_new", "behavior_unchanged"]);
   assert.deepEqual(mixed.rejected.map((r) => r.code), ["unknown-rule", "duplicate-finding", "unknown-rule", "no-evidence"]);
+});
+
+// ---------------------------------------------------------------------------
+// Sub-sections (NEW-27)
+
+/** Rules as `composeRules` gives them: number n rests on finding n, and `groups[n]` is the group it names. */
+const grouped = (groups: (string | null)[], findings: CheckedFinding[] = groups.map((_, i) => checked(`Finding ${i + 1}.`, [["a.ts", i + 1, "x"]]))) => ({
+  findings,
+  rules: composeRules({ intent: "x", asked_for: [], rules: groups.map((group, i) => ({ prefix: `R${i + 1}`, text: `Rule ${"ABCDEFGHIJ"[i]}.`, example: "x", confirm_hint: null, findings: [i + 1], ...(group === null ? {} : { group }) })) }, findings, "app.x").rules,
+});
+const placedAs = (rules: readonly { text: string; subsection?: string; description?: string }[]) => rules.map((r) => [r.text, r.subsection ?? null, r.description ?? null]);
+const PLACING = { name: "Placing bombs", description: "How a bomb gets onto the field." };
+const SHAPES = { name: "Blast shapes", description: "What a blast reaches. Each bomb has a shape of its own." };
+
+test("NEW-27: groups that rules name become sub-sections after the rules that name none, and a feature with few rules stays flat", () => {
+  const { rules, findings } = grouped(["Blast shapes", null, "Placing bombs", "placing  BOMBS", "Blast shapes", null, "Blast shapes", "Placing bombs"]);
+  assert.equal(rules.length, MIN_RULES_FOR_SUBSECTIONS, "the fewest rules that are divided");
+  const unnamed = { name: "The stair bomb", description: "Nobody names it." };
+  const placed = groupRules(rules, [PLACING, unnamed, SHAPES, { ...PLACING, description: "A second one of the name." }], findings, "app.x");
+  // Rules of no group first, then each group in the order the groups were given, with its description on its first rule.
+  assert.deepEqual(placedAs(placed.rules), [
+    ["Rule B.", null, null], ["Rule F.", null, null],
+    ["Rule C.", "Placing bombs", PLACING.description], ["Rule D.", "Placing bombs", null], ["Rule H.", "Placing bombs", null],
+    ["Rule A.", "Blast shapes", SHAPES.description], ["Rule E.", "Blast shapes", null], ["Rule G.", "Blast shapes", null],
+  ]);
+  assert.deepEqual(placed.rejected, [], "a group no rule names is dropped without a word");
+
+  // One rule fewer and the document is a flat list in the model's order, and the report says why.
+  const few = groupRules(rules.slice(0, -1), [PLACING, SHAPES], findings, "app.x");
+  assert.deepEqual(placedAs(few.rules), rules.slice(0, -1).map((r) => [r.text, null, null]));
+  assert.deepEqual(few.rejected.map((r) => [r.rule, r.code, r.reason]), [["app.x, sub-sections", "group", `the document comes to 7 rules, and fewer than ${MIN_RULES_FOR_SUBSECTIONS} are written as a flat list`]]);
+  // The rules the document has already count, and so do its sub-sections: a rule may join one, which keeps its own description.
+  const more = groupRules(rules.slice(0, 3), [PLACING, SHAPES], findings, "app.x", { rules: 9, subsections: ["Blast Shapes"] });
+  assert.deepEqual(placedAs(more.rules), [["Rule A.", "Blast Shapes", null], ["Rule B.", null, null], ["Rule C.", null, null]]);
+  assert.match(more.rejected[0]!.reason, /^only 1 rule names it/);
+  // An answer without groups, as every recorded one is, is a flat list, and so are three rules whatever they name.
+  assert.deepEqual(placedAs(groupRules(grouped([null, null, null]).rules, [], [], "app.x").rules).map((r) => r[1]), [null, null, null]);
+  assert.equal(WritingResponseSchema.safeParse({ intent: "x", asked_for: [], rules: [{ prefix: "A", text: "T.", example: "E.", confirm_hint: null, findings: [1] }] }).success, true);
+  assert.equal(WritingResponseSchema.safeParse({ intent: "x", asked_for: [], rules: [{ prefix: "A", text: "T.", example: "E.", confirm_hint: null, findings: [1], group: "Placing bombs" }], groups: [PLACING] }).success, true);
+  assert.equal(WritingResponseSchema.safeParse({ intent: "x", asked_for: [], rules: [], groups: [{ name: "Placing bombs" }] }).success, false);
+});
+
+test("NEW-27: a description is one or two sentences, with no number its rules' findings lack and no requirement of its own", () => {
+  const names = ["A", "A", "A", "A", "B", "B", "B", "B"];
+  const findings = names.map((_, i) => checked(i === 4 ? "A blast reaches 3 tiles." : "Something is found.", [["a.ts", i + 1, i === 5 ? "const FUSE = 2.5;" : "x"]]));
+  const { rules } = grouped(names, findings);
+  const A = { name: "A", description: "What the first part is about." };
+  /** Why group B is not written with this description, or null when it is. */
+  const refused = (description: string, name = "B"): string | null => {
+    const placed = groupRules(rules.map((r) => (r.group === "B" ? { ...r, group: name } : r)), [A, { name, description }], findings, "app.x");
+    const under = placed.rules.filter((r) => r.subsection === name.trim());
+    assert.equal(placed.rules.length, 8, "no rule is lost with a group");
+    assert.equal(under.length, placed.rejected.length === 0 ? 4 : 0);
+    // Without B, A would be the only sub-section, so the document is flat.
+    if (placed.rejected.length > 0) assert.deepEqual([placed.rejected.length, placed.rules.some((r) => r.subsection !== undefined), /only sub-section/.test(placed.rejected[1]!.reason)], [2, false, true]);
+    return placed.rejected[0]?.reason ?? null;
+  };
+  for (const good of [
+    "What a blast reaches.",
+    "What a blast reaches. Each bomb has a shape of its own!",
+    "What a blast reaches, e.g. walls and crates, etc. and what stops it",
+    "A blast reaches 3 tiles after a fuse of 2.5 seconds.",
+    "Version 2.5 of the shapes (see the rules).",
+  ]) assert.equal(refused(good), null, good);
+  for (const [bad, why] of [
+    ["What a blast reaches. Each bomb has a shape. Some have two.", /3 sentences long/],
+    ["A blast reaches 4 tiles.", /states 4, which no finding of its rules has/],
+    ["A blast reaches seven tiles.", /states 7, which no finding of its rules has/],
+    ["A blast must stop at a wall.", /says "must", which states a requirement/],
+    ["A blast never passes a wall.", /says "never"/],
+    ["A bomb reaches at most a wall.", /says "at most"/],
+    ["- What a blast reaches.", /does not begin with a word/],
+    ["# What a blast reaches.", /does not begin with a word/],
+    [`What a blast reaches${", and more".repeat(40)}.`, /characters long/],
+  ] as const) assert.match(refused(bad) ?? "written", why, bad);
+  // The number of a finding that only the other group's rules name does not count.
+  assert.match(groupRules(rules, [{ name: "A", description: "Blasts of 3 tiles." }, { name: "B", description: "Shapes." }], findings, "app.x").rejected[0]!.reason, /states 3/);
+  // A name is plain words, so that the heading reads back as it was written.
+  assert.equal(refused("What a blast reaches.", "Blast shapes (all of them)"), null);
+  for (const name of ["Blast *shapes*", "`shapes`", "Shapes #", "[Shapes](x)", "S".repeat(61)]) assert.match(refused("What a blast reaches.", name) ?? "written", /its name is not a heading/, name);
+  // A group a rule names that was never given is reported, and the rule stays.
+  const stray = groupRules(rules.map((r, i) => (i === 0 ? { ...r, group: "Nowhere" } : r)), [A, { name: "B", description: "Shapes." }], findings, "app.x");
+  assert.deepEqual([stray.rejected.map((r) => r.rule), stray.rules[0]!.text, stray.rules[0]!.subsection], [['app.x, sub-section "Nowhere"'], "Rule A.", undefined]);
+});
+
+test("NEW-27: the writing request for a feature asks for groups in words, names the sub-sections there are, and the implementation document is asked for none", () => {
+  const feature = { name: "Bombs", scope: "" };
+  const input = { features: [feature], findings: [], own: [], others: [] };
+  const asked = writingRequest.render({ ...input, feature }, "m").prompt;
+  assert.match(asked, /- groups: do this last, and change no rule for it\./);
+  assert.match(asked, /When there are fewer than eight rules, or they are all about one thing, give no groups/);
+  assert.match(asked, /one or two sentences on what its rules have in common/);
+  assert.match(asked, /It states no requirement of its own/);
+  assert.match(asked, /A program checks the groups/);
+  assert.doesNotMatch(asked, /divided into these sub-sections already/);
+  assert.match(writingRequest.render({ ...input, feature, subsections: ["Blast shapes", "The stair bomb"] }, "m").prompt, /divided into these sub-sections already: "Blast shapes", "The stair bomb"\. Give a rule that belongs in one of them its name as group/);
+  assert.doesNotMatch(writingRequest.render({ ...input, feature: null }, "m").prompt, /groups/);
+  const schema = JSON.stringify(responseJsonSchema(WritingResponseSchema));
+  assert.match(schema, /"groups"/);
+  assert.deepEqual((responseJsonSchema(WritingResponseSchema) as { required: string[] }).required, ["intent", "asked_for", "rules"]);
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ProjectSizeSchema } from "../documents/sizes.ts";
 import { DisputeSchema, ORIGINS, SourceReferenceSchema, TestReferenceSchema } from "../evidence/index.ts";
 import { REVIEW_MODES } from "../project/index.ts";
 
@@ -111,6 +112,8 @@ export const ReviewModelSchema = z.strictObject({
   lastSyncedCommit: z.string().nullable(),
   /** Errors that may keep rules out of the lists above. `check` explains them. */
   problems: z.array(z.strictObject({ path: z.string(), line: z.int().min(1), message: z.string() })),
+  /** How large the specification is, per document and in all; its tokens are estimates (SIZE-01). */
+  sizes: ProjectSizeSchema,
 });
 
 export type ReviewRule = z.infer<typeof ReviewRuleSchema>;

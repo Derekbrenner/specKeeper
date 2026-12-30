@@ -61,6 +61,18 @@ export const TagsInputSchema = z
   .refine((v) => Object.keys(v).length <= 50, { error: "give at most 50 tags" });
 export type TagsInput = z.input<typeof TagsInputSchema>;
 
+/** The name of a sub-section of Requirements: the text of its `###` heading, on one line. */
+export const SubSectionNameSchema = z
+  .string({ error: "must be a string" })
+  .trim()
+  .min(1, { error: "must not be blank" })
+  .max(120, { error: "must be at most 120 characters" })
+  .refine((s) => !/[\r\n\u2028\u2029]/.test(s), { error: "must be a single line" })
+  .refine((s) => !s.startsWith("#"), { error: "must be the heading's text, without #" });
+
+/** The prose of a sub-section: Markdown without headings and without list items at the left margin, which would be read as rules. */
+export const SubSectionProseSchema = z.string({ error: "must be a string" }).max(10_000, { error: "must be at most 10000 characters" });
+
 const newRuleFields = {
   /** The new rule's ID. Give this or `prefix`. */
   id: NewRuleIdSchema.optional(),
@@ -71,20 +83,41 @@ const newRuleFields = {
   ...exampleFields,
   /** The rule's own tags. Those the document gives it already are not repeated. */
   tags: TagsInputSchema.optional(),
+  /**
+   * The sub-section of Requirements the rule goes to the end of (DOC-15). One
+   * the document does not have is created at the end of Requirements. Left
+   * out, the rule goes after the last rule with its prefix, else to the end.
+   */
+  subsection: SubSectionNameSchema.optional(),
+  /** Prose for the sub-section. Used only when the sub-section is created; one that exists keeps its own. */
+  description: SubSectionProseSchema.optional(),
 };
+const describedSubSection = (v: { subsection?: string | undefined; description?: string | undefined }): boolean =>
+  v.description === undefined || v.subsection !== undefined;
+const describedSubSectionError = { error: "a description belongs to a sub-section; name one", path: ["description"] };
 const idOrPrefix = (v: { id?: string | undefined; prefix?: string | undefined }): boolean =>
   (v.id === undefined) !== (v.prefix === undefined);
 const idOrPrefixError = { error: "give exactly one of id and prefix", path: ["id"] };
 
 /** A rule to add, without the `op` field. `createDocument` takes a list of these. */
-export const NewRuleSchema = z.strictObject(newRuleFields).refine(idOrPrefix, idOrPrefixError).refine(oneExampleField, oneExampleFieldError);
+export const NewRuleSchema = z
+  .strictObject(newRuleFields)
+  .refine(idOrPrefix, idOrPrefixError)
+  .refine(oneExampleField, oneExampleFieldError)
+  .refine(describedSubSection, describedSubSectionError);
 export type NewRule = z.infer<typeof NewRuleSchema>;
 
-/** Add a confirmed or observed rule, with its examples, at the end of Requirements and Examples. */
+/**
+ * Add a confirmed or observed rule with its examples. The rule goes to the
+ * end of the sub-section named; with none named, after the last rule with its
+ * prefix, else to the end of Requirements (DOC-15). The examples go to the end
+ * of Examples.
+ */
 export const AddOperationSchema = z
   .strictObject({ op: z.literal("add"), ...newRuleFields })
   .refine(idOrPrefix, idOrPrefixError)
-  .refine(oneExampleField, oneExampleFieldError);
+  .refine(oneExampleField, oneExampleFieldError)
+  .refine(describedSubSection, describedSubSectionError);
 
 /** Rewrite a rule's text, its examples' text, or both, in place under the same ID. */
 export const RewriteOperationSchema = z
@@ -220,6 +253,18 @@ export const SetSectionOperationSchema = z.strictObject({
   body: z.string({ error: "must be a string" }).max(100_000, { error: "must be at most 100000 characters" }).nullable(),
 });
 
+/**
+ * Write the prose of a sub-section of Requirements that exists, replacing what
+ * it holds; empty prose takes it out. The heading, the sub-section's rules and
+ * every byte outside the prose stay as they are. A sub-section is created by
+ * an `add` that names it, never here.
+ */
+export const SetSubSectionOperationSchema = z.strictObject({
+  op: z.literal("set-subsection"),
+  name: SubSectionNameSchema,
+  prose: SubSectionProseSchema,
+});
+
 const metaLine = z
   .string({ error: "must be a string" })
   .min(1, { error: "must not be empty" })
@@ -249,6 +294,7 @@ export const EditOperationSchema = z.discriminatedUnion("op", [
   TagOperationSchema,
   CutOperationSchema,
   SetSectionOperationSchema,
+  SetSubSectionOperationSchema,
   SetMetaOperationSchema,
 ]);
 
@@ -263,6 +309,7 @@ export type DropStaleTagsOperation = z.infer<typeof DropStaleTagsOperationSchema
 export type TagOperation = z.infer<typeof TagOperationSchema>;
 export type CutOperation = z.infer<typeof CutOperationSchema>;
 export type SetSectionOperation = z.infer<typeof SetSectionOperationSchema>;
+export type SetSubSectionOperation = z.infer<typeof SetSubSectionOperationSchema>;
 export type SetMetaOperation = z.infer<typeof SetMetaOperationSchema>;
 export type EditOperation = z.infer<typeof EditOperationSchema>;
 

@@ -33,6 +33,12 @@ rule_tags:
   NEW-19: { feature: [import, audit] }
   NEW-20: { feature: import }
   NEW-21: { feature: import }
+  NEW-22: { feature: import }
+  NEW-23: { feature: import }
+  NEW-24: { feature: import }
+  NEW-25: { feature: import }
+  NEW-26: { feature: import }
+  NEW-27: { feature: subsections }
 ---
 
 ## Intent
@@ -73,8 +79,14 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-17] An import of mapped features leaves the project with one product document, which says what the product is for, what it does not do, how the specification is organized and when a rebuild is complete, and with a record of the few choices that shape it, giving a reason only where the project states one.
 - [NEW-18] An import leaves out code the project did not write, licenses, asset metadata and test fixtures, and says so, unless the developer names them.
 - [NEW-19] An import of mapped features finishes with an audit of the specification, included in the preview and estimate the developer approves, unless the developer leaves it out.
-- [NEW-20] A mapped feature gets as many rules as it has requirements, with no number asked for. A rule states a product decision: what the person who wanted the product would tell the builder without being asked, however specific, with the numbers a person using it plans around. Before any rule is written, what that person might have asked for is listed and each wish is weighed as core or extra, and only a core wish gets a rule. A design detail the builder was free to settle, such as what a screen shows of a state the rules define, how things look, which key triggers a capability or how an automatic part goes about its job, is captured in no document, and neither is an engineering decision, such as a timeout, a retry, a tuning value, an input check or the handling of an error.
+- [NEW-20] A mapped feature gets as many rules as it has requirements, with no number asked for. A rule states a product decision: what the person who wanted the product would tell the builder without being asked, however specific, with the numbers a person using it plans around. Before any rule is written, what that person might have asked for is listed and each wish is weighed as core or extra, and only a core wish gets a rule. A limit the user runs into, a guarantee about safety, privacy or permission, and a promise about the user's work are always core. A design detail the builder was free to settle, such as what a screen shows of a state the rules define, how things look, which key triggers a capability or how an automatic part goes about its job, is captured in no document, and neither is an engineering decision, such as a timeout, a retry, a tuning value, an input check or the handling of an error.
 - [NEW-21] A rule written from findings carries the checked code and test citations of the findings it names, one that names no finding is dropped and reported, and one that states a number none of its findings has is dropped as well.
+- [NEW-22] When the project already has a specification, an import offers two ways to go on: add to it, which keeps every rule there and writes only what is missing, or overwrite it, which removes the whole specification first; adding is what happens unless the developer chooses otherwise.
+- [NEW-23] An overwriting import removes every document, rule, decision and record of a rejected rule the project has, confirmed rules and hand-written documents included, and then imports as into a project that never had a specification.
+- [NEW-24] Before an overwriting import removes or sends anything it warns with the number of documents and rules that will be removed and how many of those rules a person confirmed, and waits for a yes of its own, apart from the approval of the cost; on the command line `--overwrite` together with `--yes` is that yes.
+- [NEW-25] An overwriting import keeps a copy of everything it removed on the developer's machine, and one command puts the specification back as it was, whether the import finished or failed; putting back is refused as a whole when a spec file holds anything a person changed since the import.
+- [NEW-26] An import that adds to a specification ends by saying how many rules it added, how many its closing audit merged, reworded, moved or removed, and how many it left as they were.
+- [NEW-27] An import of a mapped feature groups its rules into sub-sections where the feature has distinct parts, and gives each sub-section a description of one or two sentences on what its rules have in common. A feature with only a few rules gets no sub-sections, and a description states no requirement of its own.
 
 ## Examples
 
@@ -113,6 +125,12 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-19] The preview of an import lists the audit as its last step with its share of the estimate. With `--no-audit` the import ends after the last document.
 - [NEW-20] Among 120 findings about placing copies of a building, that a copy can be moved, pinned and is still there after a restart are requirements and become rules. That a character can jump one block high but not two is a rule too. Which keys it walks with, the clock on the screen, how an opponent picks its target, the longest tag allowed, the time between two retries and the message for a refused connection are in no document.
 - [NEW-21] A rule about saving copies names three findings and cites the code of those three. A rule that says 45 seconds where no finding does is not written, and the report says why.
+- [NEW-22] godot has 56 observed rules: `speckeeper document --pick` adds to them, and `speckeeper document --pick --overwrite` starts over. In a project without a specification neither choice is shown.
+- [NEW-23] After overwriting godot none of its six old documents is left, and a rule that was rejected last month may be written again.
+- [NEW-24] In godot the warning says 6 documents and 56 rules will be removed, none of them confirmed. Answering no leaves every file as it was and sends nothing. In speckeeper it says 184 of the rules are confirmed.
+- [NEW-25] godot is not a Git repository: the import fails after the third document, `speckeeper document --undo` restores the six old documents and their 56 rules byte for byte, and a second undo says there is nothing to undo.
+- [NEW-26] Importing godot again over its 56 rules reports 9 added, 14 corrected by the audit and 42 left as they were.
+- [NEW-27] A bombs feature of 14 rules is written as Placing bombs, Blast shapes and The stair bomb, each with one sentence above its rules. An opponents feature of 3 rules is written as a flat list.
 
 ## Rationale
 The first run decides whether the tool gets a second one. It has to produce something worth reading without asking for review. Mechanical evidence checks remove the worst model failure, a confident rule about code that does not exist.

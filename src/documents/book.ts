@@ -86,21 +86,37 @@ function tagOf(doc: SpecDocument, item: SpecItem): string {
   return `${address} (${item.label ?? "confirmed"})`;
 }
 
-/** A section's body as written, with each item's `[ID] {marker}` replaced by the qualified ID and the label. No other byte changes. */
+/**
+ * A section's body as written, with each item's `[ID] {marker}` replaced by the qualified ID and the label,
+ * and each sub-section heading of Requirements one level deeper, as the headings of prose sections are.
+ * No other byte changes.
+ */
 function body(doc: SpecDocument, section: Section): string {
   const bytes = Buffer.from(doc.bytes.buffer, doc.bytes.byteOffset, doc.bytes.byteLength);
   const end = Math.max(section.contentEnd, section.bodySpan.start);
+  // A sub-section heading is `###` in the file and sits under the section's own `###` here (DOC-14).
+  const headings = section.subsections.map((s) => bytes.indexOf("#", s.headingSpan.start));
+  const copy = (from: number, to: number): string => {
+    let text = "";
+    let at = from;
+    for (const hash of headings) {
+      if (hash < at || hash >= to) continue;
+      text += bytes.subarray(at, hash).toString("utf8") + "#";
+      at = hash;
+    }
+    return text + bytes.subarray(at, Math.max(at, to)).toString("utf8");
+  };
   let out = "";
   let at = section.bodySpan.start;
   for (const item of section.items) {
     if (item.tagSpan === null || item.id === null || item.tagSpan.start < at) continue;
-    out += bytes.subarray(at, item.tagSpan.start).toString("utf8") + tagOf(doc, item);
+    out += copy(at, item.tagSpan.start) + tagOf(doc, item);
     at = item.textSpan.start;
     if (item.text !== "") out += " ";
   }
-  out += bytes.subarray(at, Math.max(at, end)).toString("utf8");
+  out += copy(at, Math.max(at, end));
   const text = out.replace(/\r\n?/g, "\n").replace(/^\n+/, "").replace(/\s+$/, "");
-  return section.items.length > 0 ? text : demote(text);
+  return section.items.length > 0 || section.subsections.length > 0 ? text : demote(text);
 }
 
 function counts(doc: SpecDocument): BookEntry["rules"] {

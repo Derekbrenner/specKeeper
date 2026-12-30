@@ -1,11 +1,21 @@
+import { useState } from "react";
 import type { ReactNode } from "react";
-import type { Diagnostic, ProjectSummary, RuleLabel, RuleRef } from "../../../server/shared/model.ts";
+import { API } from "../../../server/shared/api.ts";
+import { StartRunResponseSchema } from "../../../server/shared/model.ts";
+import type { Diagnostic, ProjectSummary, RuleLabel, RuleRef, StartRunRequest } from "../../../server/shared/model.ts";
+import { postJson, scoped } from "../api.ts";
 import { Icon } from "../components/Icons.tsx";
 import { CountTrio } from "../components/Label.tsx";
 import { StatusCounts } from "../components/Status.tsx";
 import { DiagnosticLine, RefCard } from "../components/RuleCard.tsx";
+import { QUIET, failure } from "../components/ui.ts";
+import { navigate } from "../hooks.ts";
 import { LABELS } from "../labels.ts";
-import { ALL_REQUIREMENTS, BOARD, INBOX, REQUIREMENTS, START, formatRoute, targetRoute } from "../router.ts";
+import { ALL_REQUIREMENTS, BOARD, INBOX, REQUIREMENTS, START, formatRoute, runRoute, targetRoute } from "../router.ts";
+import { asked } from "../runs/format.ts";
+import { useLiveRuns } from "../runs/live.ts";
+import { SizeTable } from "./Size.tsx";
+import { sizeLine } from "./sizes.ts";
 import { orderStatuses, statusStyle } from "../status.ts";
 
 const TILES: readonly { label: RuleLabel; lead: string; body: string }[] = [
@@ -92,6 +102,50 @@ export function AttentionLists({ summary, limit }: { summary: ProjectSummary; li
   );
 }
 
+type Auditing = { at: "idle" } | { at: "sending" } | { at: "nothing"; message: string } | { at: "failed"; message: string; noGit: boolean };
+
+/**
+ * Starts `speckeeper audit` (UI-15). Pressing sends nothing: the run prepares
+ * its request and waits on its own page with everything it would send and the
+ * estimated cost. Once that is approved it runs in the background, in the
+ * server, and asks nothing further; the page can be closed.
+ */
+export function AuditButton(): ReactNode {
+  const { running } = useLiveRuns();
+  const atWork = running[0];
+  const [state, setState] = useState<Auditing>({ at: "idle" });
+  const start = (acceptNoUndo: boolean): void => {
+    const request: StartRunRequest = { command: "audit", ...(acceptNoUndo ? { acceptNoUndo: true } : {}) };
+    setState({ at: "sending" });
+    postJson(scoped(API.startRun), request, StartRunResponseSchema).then(
+      (started) => (started.run !== null ? navigate(runRoute(started.run.id)) : setState({ at: "nothing", message: started.nothing ?? "there is nothing to audit" })),
+      (e: unknown) => setState({ at: "failed", message: failure(e), noGit: /not in a Git repository/.test(failure(e)) }),
+    );
+  };
+  return (
+    <section className="mt-6 rounded-lg border border-line bg-surface px-4 py-3.5" aria-label="Audit the spec" data-audit-start="">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-72">
+          <h3 className="text-[13px] font-semibold uppercase tracking-wider text-muted">Audit</h3>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            A model reads the whole specification at once and corrects overlap, misplaced rules, rules about nothing in the product and contradictions it can settle. Rules a person confirmed are never changed. You see what would be sent and
+            the estimated cost first; once you approve, it runs in the background and asks nothing further, and it can be undone from its page.
+          </p>
+        </div>
+        <button type="button" className={QUIET} disabled={state.at === "sending" || atWork !== undefined} onClick={() => start(false)} data-audit-button="">{state.at === "sending" ? "Preparing…" : "Audit the spec…"}</button>
+      </div>
+      {atWork ? <p className="mt-2 text-xs text-muted">A run is at work here, <a className="ref" href={formatRoute(runRoute(atWork.id))}><span className="font-mono">{asked(atWork)}</span></a>, so an audit cannot start until it ends.</p> : null}
+      {state.at === "nothing" ? <p role="status" className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">No audit was started: {state.message}.</p> : null}
+      {state.at === "failed" ? (
+        <div role="alert" className="mt-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
+          <p className="text-error"><span className="font-semibold">The audit was not started.</span> {state.message}</p>
+          {state.noGit ? <button type="button" className={`${QUIET} mt-2`} onClick={() => start(true)} data-audit-no-git="">Audit all the same: I accept that Git cannot undo it</button> : null}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 export function Overview({ summary, onFilter }: { summary: ProjectSummary; onFilter: (label: RuleLabel) => void }): ReactNode {
   const { totals, project, groups, attention } = summary;
   const attentionCount =
@@ -167,6 +221,16 @@ export function Overview({ summary, onFilter }: { summary: ProjectSummary; onFil
           </div>
         </section>
       ) : null}
+
+      {totals.documents > 0 ? (
+        <section className="mt-6 rounded-lg border border-line bg-surface px-4 py-3.5" aria-label="Size of the specification" data-size-totals="">
+          <h3 className="text-[13px] font-semibold uppercase tracking-wider text-muted">Size</h3>
+          <p className="mt-1 text-xs leading-relaxed text-muted">{sizeLine(totals.size)}. Tokens are estimated from characters: good for comparing two imports, not a measurement.</p>
+          <SizeTable size={totals.size} />
+        </section>
+      ) : null}
+
+      {totals.rules.confirmed + totals.rules.observed + totals.rules.disputed > 0 ? <AuditButton /> : null}
 
       <section className="mt-9">
         <h3 className="mb-3 flex items-baseline gap-3 border-b border-line pb-1.5 text-[13px] font-semibold uppercase tracking-wider text-muted">

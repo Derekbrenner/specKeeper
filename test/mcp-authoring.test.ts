@@ -447,3 +447,103 @@ test("SKILL-02: an agent and the command line get the planning and building skil
   assert.notEqual((await print("deploy")).code, 0);
   assert.deepEqual(readdirSync(dir).sort(), [".git", "a.js"]);
 });
+
+test("BATCH-05, PROSE-04: add_requirements and speckeeper add put a rule into a named sub-section or create it with its description, write_document changes a description and leaves the rules, and get_document lists the sub-sections", async () => {
+  const fixture = (name: string): string => readFileSync(join(PROJECT_ROOT, "test/data/subsections", name), "utf8");
+  const dir = repository({ ".speckeeper/project.toml": 'schema = 1\nid = "game"\n', ".gitignore": ".speckeeper/local/\n", "specs/combat/bombs.md": fixture("bombs.md") });
+  const path = "specs/combat/bombs.md";
+  const client = await connect(dir);
+  const SHAPES = "Every shape starts at the bomb's tile and stops at the first wall. No shape reaches\nfurther than the bomb's range.";
+
+  // Reading: each rule names its sub-section, and each sub-section comes with its description and the IDs of its rules.
+  const before = (await ok(client, "get_document", { id: "combat.bombs" })).document;
+  assert.deepEqual(before.subsections, [
+    { name: "Blast shapes", description: SHAPES, rules: ["SHAPE-01", "SHAPE-02", "SHAPE-03", "SHAPE-04", "SHAPE-05"] },
+    { name: "Fuses", description: "A fuse decides when a bomb goes off. <!-- kept: no blank line around this prose -->", rules: ["FUSE-01"] },
+  ]);
+  assert.deepEqual(before.requirements.map((r: Obj) => [r.address, r.subsection]), [
+    ["combat.bombs#BOMB-01", undefined],
+    ...["SHAPE-01", "SHAPE-02", "SHAPE-03", "SHAPE-04", "SHAPE-05"].map((id) => [`combat.bombs#${id}`, "Blast shapes"]),
+    ["combat.bombs#FUSE-01", "Fuses"],
+  ]);
+
+  // A sub-section the document does not have: the heading, the given sentence and the rule at the end of Requirements.
+  const created = await ok(client, "add_requirements", {
+    document: "combat.bombs",
+    basis: "request",
+    requirements: [{ prefix: "CHAIN", subsection: "Chain reactions", description: "A blast that reaches another bomb sets it off.", text: "A bomb hit by a blast explodes on the next tick.", examples: ["Two bombs side by side explode one tick apart."] }],
+  });
+  assert.deepEqual(created.results, [{ index: 0, ok: true, address: "combat.bombs#CHAIN-01" }]);
+  assert.equal(readText(dir, path), fixture("added-created.md"));
+
+  // One that exists, whatever the case: the rule goes to its end, and the description given is not used.
+  const named = await ok(client, "add_requirements", {
+    document: "combat.bombs",
+    basis: "request",
+    requirements: [
+      { id: "SHAPE-06", subsection: "blast shapes", description: "Not used: the sub-section exists.", text: "A plus blast skips the bomb's own tile.", examples: ["A crate under a plus bomb survives."] },
+      { prefix: "FUSE", description: "A description without a sub-section.", text: "A long fuse doubles the delay.", examples: ["A long-fuse bomb placed at 0:10 explodes at 0:16."] },
+    ],
+  });
+  assert.deepEqual([named.written, named.results[0].address, named.results[1].ok], [1, "combat.bombs#SHAPE-06", false]);
+  assert.match(named.results[1].problems[0], /description: a description belongs to a sub-section/);
+  const withShape = fixture("added-created.md")
+    .replace("along the four diagonals.\n", "along the four diagonals.\n- [SHAPE-06] A plus blast skips the bomb's own tile.\n")
+    .replace("explode one tick apart.\n", "explode one tick apart.\n- [SHAPE-06] A crate under a plus bomb survives.\n");
+  assert.equal(readText(dir, path), withShape);
+
+  // The command line does the same: into a sub-section that exists, and into a new one with its description.
+  let out = "";
+  const io = { cwd: dir, stdout: (t: string) => (out += t), stderr: (t: string) => (out += t) };
+  assert.equal(await main(["add", "combat.bombs", "--prefix", "FUSE", "--text", "A short fuse cannot be relit.", "--example", "Lighting a short fuse twice changes nothing.", "--subsection", "Fuses", "--description", "Not used either.", "--json"], io), 0, out);
+  const added = JSON.parse(out);
+  assert.deepEqual([added.command, added.ok, added.address, added.label, added.status, added.message], ["add", true, "combat.bombs#FUSE-02", "confirmed", "unimplemented", null]);
+  out = "";
+  assert.equal(await main(["add", "combat.bombs", "--prefix", "TIMER", "--text", "A remote bomb waits for its trigger.", "--example", "A remote bomb placed at 0:10 is still there at 0:30.", "--subsection", "Timers", "--description", "Bombs without a fuse."], io), 0, out);
+  assert.match(out, /Added combat\.bombs#TIMER-01 as a confirmed rule, not implemented yet\./);
+  const byHand = withShape
+    .replace("halves the delay.\n", "halves the delay.\n- [FUSE-02] A short fuse cannot be relit.\n")
+    .replace("explodes on the next tick.\n", "explodes on the next tick.\n\n### Timers\n\nBombs without a fuse.\n\n- [TIMER-01] A remote bomb waits for its trigger.\n")
+    .replace("- [SHAPE-06] A crate under a plus bomb survives.\n", "- [SHAPE-06] A crate under a plus bomb survives.\n- [FUSE-02] Lighting a short fuse twice changes nothing.\n- [TIMER-01] A remote bomb placed at 0:10 is still there at 0:30.\n");
+  assert.equal(readText(dir, path), byHand);
+  out = "";
+  assert.notEqual(await main(["add", "combat.bombs", "--text", "Another rule.", "--example", "An example.", "--description", "For nothing."], io), 0);
+  assert.match(out, /--description describes a sub-section that is created; name it with --subsection/);
+  out = "";
+  assert.equal(await main(["add", "combat.bombs", "--text", "A short fuse cannot be relit.", "--example", "Again.", "--subsection", "Fuses"], io), 1);
+  assert.match(out, /Not added: combat\.bombs already has this rule, in the same words, as combat\.bombs#FUSE-02/);
+  assert.equal(readText(dir, path), byHand);
+
+  // write_document rewrites the two sentences under the heading and leaves every rule, and every other byte, as it was.
+  const described = await ok(client, "write_document", { id: "combat.bombs", subsections: [{ name: "Blast shapes", description: "A shape starts at the bomb's tile. It stops at the first wall." }] });
+  assert.deepEqual([described.created, described.changed], [false, ["Blast shapes"]]);
+  const rewritten = byHand.replace(SHAPES, "A shape starts at the bomb's tile. It stops at the first wall.");
+  assert.equal(readText(dir, path), rewritten);
+  // An empty description takes the prose out; the heading and the rule stay.
+  await ok(client, "write_document", { id: "combat.bombs", subsections: [{ name: "timers", description: "" }] });
+  const emptied = rewritten.replace("### Timers\n\nBombs without a fuse.\n\n", "### Timers\n\n");
+  assert.equal(readText(dir, path), emptied);
+
+  // Refused, with nothing written: a sub-section the document does not have, one named twice, and prose that would read as a rule.
+  const unknown = await client.call("write_document", { id: "combat.bombs", intent: "Other words.", subsections: [{ name: "Walls", description: "What stops a blast." }] });
+  assert.equal(unknown.isError, true);
+  assert.match(unknown.text, /no sub-section "Walls" under Requirements/);
+  const twice = await client.call("write_document", { id: "combat.bombs", subsections: [{ name: "Fuses", description: "One." }, { name: "fuses", description: "Two." }] });
+  assert.match(twice.text, /the sub-section "fuses" is given twice/);
+  const asRule = await client.call("write_document", { id: "combat.bombs", subsections: [{ name: "Fuses", description: "- [FUSE-09] A rule in disguise." }] });
+  assert.equal(asRule.isError, true);
+  const fresh = await client.call("write_document", { id: "combat.walls", title: "Walls", subsections: [{ name: "Kinds", description: "What walls there are." }] });
+  assert.match(fresh.text, /no document has the ID combat\.walls, so it has no sub-section to describe/);
+  assert.equal(readText(dir, path), emptied);
+  assert.equal(existsSync(join(dir, "specs/combat/walls.md")), false);
+
+  // And reading it again shows what was written.
+  const after = (await ok(client, "get_document", { id: "combat.bombs" })).document;
+  assert.deepEqual(after.subsections, [
+    { name: "Blast shapes", description: "A shape starts at the bomb's tile. It stops at the first wall.", rules: ["SHAPE-01", "SHAPE-02", "SHAPE-03", "SHAPE-04", "SHAPE-05", "SHAPE-06"] },
+    { name: "Fuses", description: "A fuse decides when a bomb goes off. <!-- kept: no blank line around this prose -->", rules: ["FUSE-01", "FUSE-02"] },
+    { name: "Chain reactions", description: "A blast that reaches another bomb sets it off.", rules: ["CHAIN-01"] },
+    { name: "Timers", description: "", rules: ["TIMER-01"] },
+  ]);
+  assert.equal(after.requirements.find((r: Obj) => r.address === "combat.bombs#TIMER-01").subsection, "Timers");
+});

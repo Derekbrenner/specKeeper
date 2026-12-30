@@ -23,6 +23,9 @@ export {
   SetMarkerOperationSchema,
   SetMetaOperationSchema,
   SetSectionOperationSchema,
+  SetSubSectionOperationSchema,
+  SubSectionNameSchema,
+  SubSectionProseSchema,
   isRuleSection,
   SupersedeOperationSchema,
   TagOperationSchema,
@@ -44,6 +47,7 @@ export type {
   SetMarkerOperation,
   SetMetaOperation,
   SetSectionOperation,
+  SetSubSectionOperation,
   SupersedeOperation,
   TagOperation,
   TagsInput,
@@ -51,7 +55,7 @@ export type {
 
 export type { EditEffect, EditFailure, EditFailureReason, EditResult, EditSuccess } from "./result.ts";
 
-export { applyOperation, applyOperations, parseOperation } from "./apply.ts";
+export { applyOperation, applyOperations, parseOperation, setSubSectionProse } from "./apply.ts";
 export type { EditOptions } from "./apply.ts";
 
 export { NewDocumentSchema, createDocument } from "./create.ts";

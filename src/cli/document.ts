@@ -122,12 +122,21 @@ export function formatDocumentReport(report: DocumentReport): string {
   if (report.closing !== null) lines.push(...closingReport(report, report.closing));
   list("Test references dropped", report.documents.flatMap((d) => d.droppedTests.map((t) => `${t.rule}: ${t.test.name}: ${t.reason}`)));
   list("Not analyzed", report.notAnalyzed.map((n) => `${n.what}: ${n.reason}`));
+  lines.push(...coverageLines(report.coverage));
   list("Errors", report.errors.map((e) => `${e.subject === null ? "" : `${e.subject}: `}${e.message}`));
   if (report.worthConfirming.length > 0) {
     lines.push(`Worth confirming (${report.worthConfirming.length}):`, ...report.worthConfirming.flatMap((r) => [`  ${r.address} (${r.path}:${r.line}) ${r.text}`, `    Why: ${r.reason}`]));
   }
   lines.push(`Model: ${report.model} (${report.provider}), ${cost(report)}`, `Run: ${report.runId}`);
   return printable(formatWriteSummary(report.write) + lines.join("\n") + "\n");
+}
+
+/** How much of the chosen source was read, and every file that was not, with the reason (NEW-16). None is left out of the list. */
+export function coverageLines(coverage: DocumentReport["coverage"]): string[] {
+  if (coverage === null) return [];
+  const { files, read, unread } = coverage;
+  if (unread.length === 0) return [`Read: all ${plural(files, "file")} chosen`];
+  return [`Read: ${read} of ${plural(files, "file")} chosen. Not read (${unread.length}):`, ...unread.map((u) => `  ${u.path}: ${u.reason}`)];
 }
 
 /** A path as typed, relative to where it was typed, as one relative to the project root. */

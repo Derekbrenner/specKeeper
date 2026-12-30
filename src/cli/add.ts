@@ -32,6 +32,8 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
       paths: { type: "string", multiple: true, default: [] },
       note: { type: "string" },
       tag: { type: "string", multiple: true, default: [] },
+      subsection: { type: "string" },
+      description: { type: "string" },
     },
     allowPositionals: true,
     strict: true,
@@ -42,6 +44,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   if (values.text === undefined) throw new UsageError("give the requirement with --text");
   if (values.example.length === 0) throw new UsageError("give at least one --example");
   if (values.id !== undefined && values.prefix !== undefined) throw new UsageError("give --id or --prefix, not both");
+  if (values.description !== undefined && values.subsection === undefined) throw new UsageError("--description describes a sub-section that is created; name it with --subsection");
   // A person's own addition goes into a file with uncommitted changes too, as `confirm` does.
   const { allowDirty: _, ...options } = writeOptions(io, values);
   const report = await addRequirement(
@@ -52,6 +55,8 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
       examples: values.example,
       ...(values.id === undefined ? {} : { id: values.id }),
       ...(values.prefix === undefined ? {} : { prefix: values.prefix }),
+      ...(values.subsection === undefined ? {} : { subsection: values.subsection }),
+      ...(values.description === undefined ? {} : { description: values.description }),
       ...(values.title === undefined ? {} : { title: values.title }),
       ...(values.paths.length === 0 ? {} : { paths: values.paths }),
       ...(values.note === undefined ? {} : { note: values.note }),
@@ -65,7 +70,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
 
 export const addCommand: Command = {
   name: "add",
-  usage: "speckeeper add <document> --text <requirement> --example <text>... [--prefix <TAG> | --id <ID>] [--title <text>] [--paths <glob>]... [--tag <key>=<value>]... [--note <text>] [--dry-run] [--yes] [--json]",
+  usage: "speckeeper add <document> --text <requirement> --example <text>... [--prefix <TAG> | --id <ID>] [--subsection <heading> [--description <text>]] [--title <text>] [--paths <glob>]... [--tag <key>=<value>]... [--note <text>] [--dry-run] [--yes] [--json]",
   summary: "add a requirement as a confirmed rule, creating the document when there is none",
   run,
 };

@@ -1,7 +1,10 @@
-import { allocateLocalId, examplesFor, isBarePrefix, isLocalId, staleTagIds, usedLocalIds } from "../documents/index.ts";
+import { allocateLocalId, examplesFor, isBarePrefix, isLocalId, parseLocalId, staleTagIds, usedLocalIds } from "../documents/index.ts";
 import type { Diagnostic, SpecDocument, SpecItem } from "../documents/index.ts";
-import { Draft, EditError, appendItem, ownStyle, sectionBody, writeSection } from "./draft.ts";
-import { EditOperationSchema, describeIssues, examplesOf } from "./operations.ts";
+import type { SubSection } from "../documents/document.ts";
+import { findSubSection, subSectionKey } from "../documents/document.ts";
+import { Draft, EditError, appendItem, ownStyle, placeRule, sectionBody, writeSection, writeSubSectionProse } from "./draft.ts";
+import type { RulePlace } from "./draft.ts";
+import { EditOperationSchema, SubSectionNameSchema, SubSectionProseSchema, describeIssues, examplesOf } from "./operations.ts";
 import type {
   ActiveLabel,
   AddOperation,
@@ -14,6 +17,7 @@ import type {
   SetMarkerOperation,
   SetMetaOperation,
   SetSectionOperation,
+  SetSubSectionOperation,
   SupersedeOperation,
   TagOperation,
 } from "./operations.ts";
@@ -86,6 +90,53 @@ export function applyOperations(bytes: Uint8Array, operations: readonly EditOper
   return { ok: true, bytes: changed ? draft.bytes : bytes, changed, document: draft.doc, effects };
 }
 
+/**
+ * Writes the prose of a named sub-section of Requirements and nothing else:
+ * its heading, its rules, every other sub-section and every byte outside the
+ * stretch between its heading and its first rule stay as they are. An empty
+ * `prose` takes the prose out. The sub-section must exist; one is created by
+ * an `add` that names it. Refusals are as for `applyOperations`, and the
+ * effect is reported as a written section under the sub-section's name.
+ */
+export function setSubSectionProse(bytes: Uint8Array, name: string, prose: string, options: EditOptions = {}): EditResult {
+  const input = SubSectionNameSchema.safeParse(name);
+  const body = SubSectionProseSchema.safeParse(prose);
+  if (!input.success) return { ok: false, error: failure("invalid-operation", `invalid sub-section name: ${describeIssues(input.error)}`, null) };
+  if (!body.success) return { ok: false, error: failure("invalid-operation", `invalid sub-section prose: ${describeIssues(body.error)}`, null) };
+  const draft = new Draft(bytes, options.path ?? DEFAULT_PATH, options.reservedIds);
+  if (!draft.doc.writable) {
+    const blocking = draft.doc.diagnostics.filter((d) => d.blocksWrites);
+    const why = blocking.map((d) => `line ${d.line}: ${d.message}`).join("; ");
+    return { ok: false, error: failure("not-writable", `the document cannot be written to: ${why}`, null, null, blocking) };
+  }
+  const before = draft.doc;
+  const expected = snapshot(before);
+  try {
+    const effect = setSubSection(draft, { op: "set-subsection", name: input.data, prose: body.data }, expected);
+    verify(before, draft.doc, expected, null);
+    return { ok: true, bytes: effect.changed ? draft.bytes : bytes, changed: effect.changed, document: draft.doc, effects: [effect] };
+  } catch (error) {
+    if (!(error instanceof EditError)) throw error;
+    return { ok: false, error: failure(error.reason, error.message, null, error.id, error.diagnostics) };
+  }
+}
+
+/** The `set-subsection` operation: the prose is written and must read back as given; `verify` then checks that nothing else moved. */
+function setSubSection(draft: Draft, op: SetSubSectionOperation, expected: Snapshot): EditEffect & { op: "section" } {
+  const before = draft.doc;
+  const sub = findSubSection(before, op.name);
+  const at = sub ? before.sections.flatMap((s) => s.subsections).indexOf(sub) : -1;
+  const changed = writeSubSectionProse(draft, op.name, op.prose);
+  const written = snapshot(draft.doc).subsections[at];
+  const eol = draft.doc.lineEnding;
+  const reads = draft.doc.sections.flatMap((s) => s.subsections)[at];
+  if (!written || !reads || subSectionKey(reads.name) !== subSectionKey(op.name) || sectionBody(reads.prose, eol) !== sectionBody(op.prose, eol)) {
+    throw new EditError("invalid-operation", `the prose of "${op.name}" does not read back as the text given: it may hold no heading and no list item at the left margin; nothing was changed`);
+  }
+  expected.subsections[at]!.prose = written.prose;
+  return { op: "section", heading: reads.name, changed };
+}
+
 function failure(
   reason: EditFailure["reason"],
   message: string,
@@ -107,8 +158,19 @@ interface Entry {
   marker: string | null;
   text: string;
 }
+/** A rule under Requirements, with the position of the sub-section it stands in; null for none. */
+interface RuleEntry extends Entry {
+  sub: number | null;
+}
+/** A sub-section's heading line and prose, exactly as the file has them (DOC-15). */
+interface SubEntry {
+  name: string;
+  heading: string;
+  prose: string;
+}
 interface Snapshot {
-  requirements: Entry[];
+  requirements: RuleEntry[];
+  subsections: SubEntry[];
   examples: Entry[];
   history: Entry[];
   frontMatter: TagSnapshot;
@@ -121,7 +183,23 @@ function entry(item: SpecItem): Entry {
 }
 
 function snapshot(doc: SpecDocument): Snapshot {
-  return { requirements: doc.rules.map(entry), examples: doc.examples.map(entry), history: doc.history.map(entry), frontMatter: tagSnapshot(doc) };
+  const subs = doc.sections.flatMap((s) => s.subsections);
+  const bytes = Buffer.from(doc.bytes.buffer, doc.bytes.byteOffset, doc.bytes.byteLength);
+  // Without the last line's terminator: a heading or prose on the file's last line gains one when a line is put after it.
+  const raw = (span: { start: number; end: number }): string => bytes.subarray(span.start, span.end).toString("utf8").replace(/(?:\r\n?|\n)$/, "");
+  return {
+    requirements: doc.rules.map((r) => ({ ...entry(r), sub: subIndex(subs, r) })),
+    // Every sub-section heading and its prose, byte for byte: an operation on rules must hand them back as they were.
+    subsections: subs.map((s) => ({ name: s.name, heading: raw(s.headingSpan), prose: raw(s.proseSpan) })),
+    examples: doc.examples.map(entry),
+    history: doc.history.map(entry),
+    frontMatter: tagSnapshot(doc),
+  };
+}
+
+function subIndex(subs: readonly SubSection[], rule: SpecItem): number | null {
+  const at = subs.findIndex((s) => s.items.includes(rule));
+  return at < 0 ? null : at;
 }
 
 /** Line numbers move with every edit, so they are left out when comparing errors. */
@@ -186,6 +264,8 @@ function run(draft: Draft, op: EditOperation, expected: Snapshot): EditEffect {
       return cut(draft, op, expected);
     case "set-section":
       return setSection(draft, op);
+    case "set-subsection":
+      return setSubSection(draft, op, expected);
     case "set-meta":
       return setMeta(draft, op, expected);
   }
@@ -229,13 +309,51 @@ function addRule(
   label: "confirmed" | "observed",
   text: string,
   examples: readonly string[],
+  place: RulePlace = {},
 ): void {
-  appendItem(draft, "requirements", { body: `[${id}] ${label === "observed" ? "{observed} " : ""}${text}`, own: null });
-  expected.requirements.push({ id, marker: label === "observed" ? "observed" : null, text });
+  const at = expectedPlace(draft.doc, id, place);
+  placeRule(draft, id, { body: `[${id}] ${label === "observed" ? "{observed} " : ""}${text}`, own: null }, place);
+  if (at.created) {
+    // A sub-section that was created reads back under the name and with the prose given, and is the last one.
+    const eol = draft.doc.lineEnding;
+    const made = draft.doc.sections.flatMap((s) => s.subsections).at(-1);
+    if (!made || made.name !== place.subsection!.trim() || sectionBody(made.prose, eol) !== sectionBody(place.description ?? "", eol)) {
+      throw new EditError(
+        "invalid-operation",
+        `the sub-section "${place.subsection}" does not read back as the heading and description given: a name must be plain text on one line, and a description may hold no heading and no list item at the left margin; nothing was changed`,
+        id,
+      );
+    }
+    expected.subsections.push(snapshot(draft.doc).subsections.at(-1)!);
+  }
+  expected.requirements.splice(at.index, 0, { id, marker: label === "observed" ? "observed" : null, text, sub: at.sub });
   for (const example of examples) {
     appendItem(draft, "examples", { body: `[${id}] ${example}`, own: null });
     expected.examples.push({ id, marker: null, text: example });
   }
+}
+
+/**
+ * Where DOC-15 puts a new rule, as a position among the rules and the
+ * sub-section it then stands in. Worked out from the parsed document, apart
+ * from the bytes `placeRule` writes, so that `verify` checks one against the other.
+ */
+function expectedPlace(doc: SpecDocument, id: string, place: RulePlace): { index: number; sub: number | null; created: boolean } {
+  const subs = doc.sections.flatMap((s) => s.subsections);
+  const rules = doc.rules;
+  const endOf = (sub: SubSection): number => rules.filter((r) => r.span.start < sub.span.end).length;
+  if (place.subsection !== undefined) {
+    const sub = findSubSection(doc, place.subsection);
+    if (sub) return { index: endOf(sub), sub: subs.indexOf(sub), created: false };
+    return { index: rules.length, sub: subs.length, created: true };
+  }
+  const prefix = parseLocalId(id).prefix;
+  const mate = rules.findLastIndex((r) => r.id !== null && parseLocalId(r.id).prefix === prefix);
+  if (mate >= 0) return { index: mate + 1, sub: subIndex(subs, rules[mate]!), created: false };
+  if (place.top === true && subs.length > 0) {
+    return { index: rules.filter((r) => r.span.start < subs[0]!.span.start).length, sub: null, created: false };
+  }
+  return { index: rules.length, sub: subs.length > 0 ? subs.length - 1 : null, created: false };
 }
 
 function add(draft: Draft, op: AddOperation, expected: Snapshot): EditEffect {
@@ -250,7 +368,7 @@ function add(draft: Draft, op: AddOperation, expected: Snapshot): EditEffect {
   }
   // Tags left behind by a rule someone deleted say nothing about the new one.
   follow(draft, expected, id, null);
-  addRule(draft, expected, id, op.label, op.text, examplesOf(op) ?? []);
+  addRule(draft, expected, id, op.label, op.text, examplesOf(op) ?? [], { subsection: op.subsection, description: op.description });
   if (op.tags !== undefined) retag(draft, expected, id, { set: op.tags });
   return { op: "add", id, label: op.label, changed: true };
 }
@@ -430,7 +548,11 @@ function supersede(draft: Draft, op: SupersedeOperation, expected: Snapshot): Ed
   const prefix = /^(.+)-\d+$/.exec(op.id)![1]!;
   const newId = allocateLocalId(draft.doc, prefix, draft.reserved);
   moveToHistory(draft, rule, `superseded ${newId}`, expected);
-  addRule(draft, expected, newId, "confirmed", op.text, examplesOf(op) ?? []);
+  // The replacement goes where an added rule goes (DOC-15); with no rule of its
+  // prefix left, it stays in the sub-section the old one stood in.
+  const home: RulePlace = rule.subsection === null ? { top: true } : { subsection: rule.subsection };
+  const mates = draft.doc.rules.some((r) => r.id !== null && parseLocalId(r.id).prefix === prefix);
+  addRule(draft, expected, newId, "confirmed", op.text, examplesOf(op) ?? [], mates ? {} : home);
   // The replacement carries on under the tags the old rule had.
   follow(draft, expected, op.id, newId);
   return { op: "supersede", id: op.id, newId, changed: true };

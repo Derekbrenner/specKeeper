@@ -1,7 +1,7 @@
 /**
  * Starting a command from the workspace (UI-08): the plan of `document` before
- * anything runs, the run itself, and the answer to its question whether what
- * it previewed may be sent.
+ * anything runs, the map of the project into features (UI-14), the run itself,
+ * and the answer to its question whether what it previewed may be sent.
  *
  * The run is `documentCode`, the function `speckeeper document` calls, in this
  * process. It is not awaited by the request that starts it: the request
@@ -10,6 +10,11 @@
  * a run like any other: its record is watched and pushed to the page
  * (`run` events), `API.cancelRun` stops it, and `API.approveRun` answers the
  * `approve` hook it waits in. Nothing is sent before that answer is yes.
+ *
+ * A `document` request that carries a feature map is the import that
+ * `speckeeper document --pick` runs: the map goes to `documentCode` as it is,
+ * with the closing audit unless it was left out. `audit` is started the same
+ * way, with `auditSpec` (UI-15), and `API.undoAudit` takes one back (UI-16).
  *
  * `sync` is started the same way, with `syncCommits`. A sync that finds HEAD
  * already synced records no run; the answer then carries no run and says so.
@@ -21,7 +26,7 @@ import type { FastifyInstance } from "fastify";
 import { loadSpecSet } from "../documents/index.ts";
 import { fileStates, headCommit, openRepository } from "../git/index.ts";
 import { openModel } from "../model/index.ts";
-import { documentCode, importSession, normalizeRoot, pickFolders, planDocuments, surveyFiles, syncCommits } from "../pipeline/index.ts";
+import { auditSpec, documentCode, importSession, normalizeRoot, pickFolders, planDocuments, surveyFiles, syncCommits, undoAudit, undoableAudit } from "../pipeline/index.ts";
 import type { SessionApprovalRequest, SessionReport, SyncApprovalRequest, SyncOptions, SyncReport } from "../pipeline/index.ts";
 import { ConfigError, DEFAULT_EXCLUDE, relativePathProblem } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
@@ -45,6 +50,8 @@ import {
   SessionImportResponseSchema,
   StartRunRequestSchema,
   StartRunResponseSchema,
+  UndoAuditRequestSchema,
+  UndoAuditResponseSchema,
 } from "./shared/model.ts";
 import type { PlanResponse, SessionImportResponse, SessionResult, StartRunRequest } from "./shared/model.ts";
 import { z } from "zod";
@@ -181,12 +188,12 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
     }
   });
 
-  // The page says that names are sent, and to whom, beside the button that asks for this: pressing it is the approval.
+  // The page says that names and the README's headings are sent, and to whom, beside the button that asks for this: pressing it is the approval.
   mutation(app, scoped(API.pickFolders), { body: z.object({}), response: PickFoldersResponseSchema }, async (_body, request) => {
     const opened = await host.of(request);
     const p = await project(opened);
     const job: Job = { projectId: opened.entry.id, runId: null, stop: new AbortController(), answer: null, done: Promise.resolve() };
-    const work = pickFolders(p, { signal: job.stop.signal, env: options.env }, { started: (id) => (job.runId = id), approve: async () => true });
+    const work = pickFolders(p, { readme: true, signal: job.stop.signal, env: options.env }, { started: (id) => (job.runId = id), approve: async () => true });
     jobs.add(job);
     job.done = work.then(
       () => {},
@@ -197,7 +204,15 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
     });
     const report = await work.catch(fail);
     if (report.outcome !== "picked") throw new HttpError(409, "failed", report.reason ?? "no folders were chosen");
-    return { ok: true as const, runId: report.runId, about: report.about, leftOut: report.leftOut, picks: report.picks.map((x) => ({ ...x })) };
+    return {
+      ok: true as const,
+      runId: report.runId,
+      about: report.about,
+      leftOut: report.leftOut,
+      picks: report.picks.map((x) => ({ ...x })),
+      features: report.features.map((f) => ({ name: f.name, scope: f.scope, reason: f.reason, keys: [...f.keys], paths: [...f.paths] })),
+      omitted: report.omitted.map((x) => ({ ...x })),
+    };
   });
 
   // --- Setting up a tracked folder that has no project.toml --------------------------
@@ -221,16 +236,32 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
   const launch = (opened: OpenProject, p: Project, body: Extract<StartRunRequest, { command: "document" }>): Promise<string> =>
     new Promise<string>((resolve, reject) => {
       const job: Job = { projectId: opened.entry.id, runId: null, stop: new AbortController(), answer: null, done: Promise.resolve() };
+      const mapped = body.features !== undefined;
       // As `speckeeper document` records them, so that the run reads as the command it is.
       const flags = [
         ...(body.dryRun ? ["--dry-run"] : []),
         ...(body.allowDirty ? ["--allow-dirty"] : []),
+        ...(mapped && body.audit === false ? ["--no-audit"] : []),
         ...(body.model === undefined ? [] : [`--model=${body.model}`]),
         ...(body.maxRules === undefined ? [] : [`--max-rules=${body.maxRules}`]),
       ];
-      const work = documentCode(
+      // With a map this is the import `speckeeper document --pick` runs (UI-14): a document per feature from what is
+      // found in its files, the implementation document, the product document, the decisions and the audit.
+      const work = Promise.resolve().then(() => documentCode(
         p,
-        { paths: body.paths, dryRun: body.dryRun, allowDirty: body.allowDirty, model: body.model, maxRules: body.maxRules, args: [...body.paths, ...flags], trigger: "manual", signal: job.stop.signal, env: options.env },
+        {
+          paths: body.paths,
+          ...(mapped ? { features: body.features, about: body.about, audit: body.audit !== false } : {}),
+          dryRun: body.dryRun,
+          allowDirty: body.allowDirty,
+          model: body.model,
+          maxRules: body.maxRules,
+          // A mapped run says so, because its paths alone would give other documents.
+          args: [...(mapped ? ["--pick"] : []), ...body.paths, ...flags],
+          trigger: "manual",
+          signal: job.stop.signal,
+          env: options.env,
+        },
         {
           progress: (event) => {
             if (event.type === "started") job.runId = event.runId;
@@ -248,10 +279,12 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
           // Without Git a write cannot be undone (APP-04). The page asked before it started, and said so with `acceptNoUndo`.
           confirmWrite: async () => body.acceptNoUndo === true,
         },
-      );
+      ));
       jobs.add(job);
       job.done = work.then(
-        (report) => resolve(report.runId),
+        (report) => {
+          resolve(report.runId);
+        },
         (e: unknown) => {
           // After the run exists, its record says what went wrong.
           if (job.runId !== null) resolve(job.runId);
@@ -262,6 +295,77 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
         opened.workspace.refresh();
       });
     });
+
+  /**
+   * Starts `speckeeper audit` (UI-15) and resolves when its run waits for
+   * approval or is over, with the run's ID; with null when the specification
+   * has no rule, so that there is nothing to audit and no run. Once approved
+   * it asks nothing further: whether a write without Git is accepted was said
+   * with the request.
+   */
+  const launchAudit = (opened: OpenProject, p: Project, body: Extract<StartRunRequest, { command: "audit" }>): Promise<string | null> =>
+    new Promise<string | null>((resolve, reject) => {
+      const job: Job = { projectId: opened.entry.id, runId: null, stop: new AbortController(), answer: null, done: Promise.resolve() };
+      // As `speckeeper audit` records them.
+      const flags = [...(body.dryRun ? ["--dry-run"] : []), ...(body.allowDirty ? ["--allow-dirty"] : []), ...(body.model === undefined ? [] : [`--model=${body.model}`])];
+      const work = Promise.resolve().then(() =>
+        auditSpec(
+          p,
+          { dryRun: body.dryRun, allowDirty: body.allowDirty, model: body.model, args: flags, trigger: "manual", signal: job.stop.signal, env: options.env },
+          {
+            progress: (event) => {
+              if (event.type === "started") job.runId = event.runId;
+            },
+            approve: (asked) =>
+              new Promise<boolean>((answer) => {
+                job.answer = (approve) => {
+                  job.answer = null;
+                  answer(approve);
+                };
+                asked.signal.addEventListener("abort", () => (job.answer = null), { once: true });
+                resolve(asked.runId);
+              }),
+            confirmWrite: async () => body.acceptNoUndo === true,
+          },
+        ),
+      );
+      jobs.add(job);
+      job.done = work.then(
+        (report) => resolve(report.runId),
+        (e: unknown) => {
+          if (job.runId !== null) resolve(job.runId);
+          else reject(e);
+        },
+      ).finally(() => {
+        jobs.delete(job);
+        opened.workspace.refresh();
+      });
+    });
+
+  /** A folder without Git: what a run writes there cannot be undone with Git, which the person has to have accepted (APP-04). */
+  const refuseWithoutGit = async (p: Project, body: { readonly dryRun?: boolean | undefined; readonly acceptNoUndo?: boolean | undefined }, also = ""): Promise<void> => {
+    if (!body.dryRun && !body.acceptNoUndo && (await openRepository(p.projectRoot)) === null) {
+      throw new HttpError(409, "failed", `this folder is not in a Git repository, so what the run writes cannot be undone with Git${also}; say that this is accepted, or start a dry run`);
+    }
+  };
+
+  const startAudit = async (opened: OpenProject, body: Extract<StartRunRequest, { command: "audit" }>): Promise<{ ok: true; run: ReturnType<typeof runSummary> | null; preview: RunDetail["preview"]; nothing: string | null }> => {
+    const p = await project(opened);
+    await refuseWithoutGit(p, body, " (the audit keeps a copy of its own, which its undo button uses)");
+    let id: string | null;
+    try {
+      id = await launchAudit(opened, p, body);
+    } catch (e) {
+      if (e instanceof LockHeldError || e instanceof ConfigError) return fail(e);
+      const message = e instanceof Error ? e.message : String(e);
+      // An earlier audit that was killed while writing has to be undone first; anything else is a wrong option, such as a model name that is not one.
+      const interrupted = /was interrupted while it was writing/.test(message);
+      throw new HttpError(interrupted ? 409 : 400, interrupted ? "failed" : "invalid-request", message);
+    }
+    if (id === null) return { ok: true as const, run: null, preview: null, nothing: "the specification has no rules to audit; nothing was sent" };
+    const run = await record(opened, id);
+    return { ok: true as const, run: runSummary(run), preview: run.preview, nothing: null };
+  };
 
   const dryDiffs = new Map<string, string>();
   const launchSync: RunStarter["launchSync"] = (opened, p, syncOptions, decide) => {
@@ -350,22 +454,25 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
   mutation(app, scoped(API.startRun), { body: StartRunRequestSchema, response: StartRunResponseSchema }, async (body, request) => {
     const opened = await host.of(request);
     if (body.command === "sync") return startSync(opened, body);
+    if (body.command === "audit") return startAudit(opened, body);
+    if (body.features === undefined && (body.about !== undefined || body.audit !== undefined)) throw new HttpError(400, "invalid-request", "about and audit go with a feature map; without features there is neither a product document nor a closing audit");
     for (const path of body.paths) {
       const root = normalizeRoot(path);
       const problem = root === "." ? null : relativePathProblem(root);
       if (problem !== null) throw new HttpError(400, "invalid-request", `${JSON.stringify(path.slice(0, 200))} ${problem}`);
     }
     const p = await project(opened);
-    if (!body.dryRun && !body.acceptNoUndo && (await openRepository(p.projectRoot)) === null) {
-      throw new HttpError(409, "failed", "this folder is not in a Git repository, so what the run writes cannot be undone with Git; say that this is accepted, or start a dry run");
-    }
+    await refuseWithoutGit(p, body);
     let id: string;
     try {
       id = await launch(opened, p, body);
     } catch (e) {
       if (e instanceof LockHeldError || e instanceof ConfigError) return fail(e);
-      // A wrong option, such as a model name that is not one.
-      throw new HttpError(400, "invalid-request", e instanceof Error ? e.message : String(e));
+      const message = e instanceof Error ? e.message : String(e);
+      // An earlier audit that was killed while writing has to be undone before an import that ends with one.
+      if (/was interrupted while it was writing/.test(message)) throw new HttpError(409, "failed", message);
+      // A wrong option, such as a model name that is not one, or a feature map that does not hold.
+      throw new HttpError(400, "invalid-request", message);
     }
     const run = await record(opened, id);
     return { ok: true as const, run: runSummary(run), preview: run.preview, nothing: null };
@@ -497,6 +604,24 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
     opened.workspace.refresh();
     if (report === null) throw new HttpError(409, "failed", "the import failed before it could say why; the run's record in Activity may say more");
     return { ok: true as const, result: sessionResult(report) };
+  });
+
+  // --- Undoing an audit (UI-16) ---------------------------------------------------------
+
+  mutation(app, scoped(API.undoAudit), { body: UndoAuditRequestSchema, response: UndoAuditResponseSchema }, async (body, request) => {
+    const opened = await host.of(request);
+    const p = await project(opened);
+    await record(opened, body.id);
+    try {
+      // The copy is of one audit only. The page of an older one must not take back a newer one.
+      const kept = undoableAudit(p);
+      if (kept === null || kept.runId !== body.id) throw new HttpError(409, "failed", kept === null ? "there is nothing to undo: this audit was undone already, or its copy was purged" : `the copy that is kept is of a later audit, ${kept.runId}; this one can no longer be undone here`);
+      const report = await undoAudit(p, { yes: body.acceptNoUndo === true, env: options.env }).catch(fail);
+      if (report.outcome !== "undone" || report.runId === null) throw new HttpError(409, "failed", report.reason ?? "nothing was put back");
+      return { ok: true as const, runId: report.runId, filesRestored: [...report.filesRestored], filesDeleted: [...report.filesDeleted] };
+    } finally {
+      opened.workspace.refresh();
+    }
   });
 
   mutation(app, scoped(API.approveRun), { body: ApproveRunRequestSchema, response: ApproveRunResponseSchema }, async (body, request) => {

@@ -37,6 +37,12 @@ export interface Marker {
 export interface SpecItem {
   readonly section: ItemSection;
   /**
+   * The name of the sub-section of Requirements the item stands under (DOC-14);
+   * null for a rule before the first level 3 heading and for every item under
+   * Examples or History, which are flat.
+   */
+  readonly subsection: string | null;
+  /**
    * `rule` for items under Requirements and for marked items under History.
    * `example` for items under Examples and for unmarked items under History.
    */
@@ -76,6 +82,37 @@ export interface SpecItem {
   readonly line: number;
 }
 
+/**
+ * A sub-section of Requirements (DOC-14): a level 3 heading, optional prose
+ * under it, and the rules that stand under it up to the next level 3 heading
+ * or the end of Requirements.
+ */
+export interface SubSection {
+  /** The heading text, e.g. `Blast shapes`. */
+  readonly name: string;
+  /** From the start of the heading line to the start of the next sub-section heading or the end of Requirements. */
+  readonly span: Span;
+  /** The heading's line, line ending included. */
+  readonly headingSpan: Span;
+  /**
+   * The whole lines of prose between the heading and the sub-section's first
+   * rule, or its end when it has no rule, without the blank lines around them.
+   * Empty, at `headingSpan.end`, when there is none.
+   */
+  readonly proseSpan: Span;
+  /** The prose as written, without its last line ending; `""` when there is none. */
+  readonly prose: string;
+  /**
+   * Byte offset just after the last nonblank line of the sub-section, its line
+   * ending included. Equals `headingSpan.end` when nothing follows the heading.
+   */
+  readonly contentEnd: number;
+  /** The rules under the heading, in file order. */
+  readonly items: readonly SpecItem[];
+  /** 1-based line of the heading. */
+  readonly line: number;
+}
+
 export interface Section {
   /** The heading text, e.g. `Requirements`. */
   readonly name: string;
@@ -95,6 +132,12 @@ export interface Section {
   readonly hasContent: boolean;
   /** Top-level list items, in file order. Empty for sections with role `intent` or `other`. */
   readonly items: readonly SpecItem[];
+  /**
+   * The sub-sections of Requirements, in file order (DOC-14). Empty for every
+   * other section: Examples and History are flat, and level 3 headings in prose
+   * sections are prose.
+   */
+  readonly subsections: readonly SubSection[];
   /** 1-based line of the heading. */
   readonly line: number;
 }
@@ -295,14 +338,39 @@ function readSections(src: SourceText, bodyStart: number): Section[] {
     while (last > o.headingEnd && /\s/.test(text[last - 1]!)) last -= 1;
     const contentEnd = last > o.headingEnd ? src.lineEnd(last).end : o.headingEnd;
     const items: SpecItem[] = [];
+    const subsections: SubSection[] = [];
     if (role === "requirements" || role === "examples" || role === "history") {
+      // A level 3 heading under Requirements opens a sub-section (DOC-14).
+      // Anywhere else, and at any other depth, a heading is passed over.
+      let sub: OpenSubSection | null = null;
+      const close = (to: number): void => {
+        if (sub) subsections.push(closeSubSection(src, sub, to));
+      };
       for (const node of o.nodes) {
+        if (role === "requirements" && node.type === "heading" && node.depth === 3 && node.position) {
+          const start = src.lineStart(abs(node.position.start.offset));
+          close(start);
+          sub = {
+            name: plainText(node).trim(),
+            start,
+            headingEnd: src.lineEnd(abs(node.position.end.offset)).end,
+            firstItem: null,
+            items: [],
+          };
+          continue;
+        }
         if (node.type !== "list") continue;
         for (const li of node.children) {
-          const item = readItem(src, bodyStart, node, li, role);
-          if (item) items.push(item);
+          const item = readItem(src, bodyStart, node, li, role, sub?.name ?? null);
+          if (!item) continue;
+          items.push(item);
+          if (sub) {
+            sub.firstItem ??= src.lineStart(abs(li.position!.start.offset));
+            sub.items.push(item);
+          }
         }
       }
+      close(end);
     }
     return {
       name,
@@ -313,9 +381,47 @@ function readSections(src: SourceText, bodyStart: number): Section[] {
       contentEnd: src.byte(contentEnd),
       hasContent: o.nodes.some((n) => !isComment(n)),
       items,
+      subsections,
       line: src.position(o.start).line,
     };
   });
+}
+
+interface OpenSubSection {
+  name: string;
+  /** UTF-16 index of the start of the heading line. */
+  start: number;
+  /** UTF-16 index just after the heading line's terminator. */
+  headingEnd: number;
+  /** UTF-16 index of the start of the line of the first rule; null while there is none. */
+  firstItem: number | null;
+  items: SpecItem[];
+}
+
+/** Works out a sub-section's spans once the index it ends at is known. */
+function closeSubSection(src: SourceText, sub: OpenSubSection, end: number): SubSection {
+  const text = src.text;
+  const nonblankEnd = (from: number, to: number): number => {
+    let last = to;
+    while (last > from && /\s/.test(text[last - 1]!)) last -= 1;
+    return last > from ? src.lineEnd(last).end : from;
+  };
+  // Prose: what stands between the heading and the first rule, or the end.
+  const proseLimit = sub.firstItem ?? end;
+  const proseEnd = nonblankEnd(sub.headingEnd, proseLimit);
+  let proseStart = sub.headingEnd;
+  while (proseStart < proseEnd && /\s/.test(text[proseStart]!)) proseStart += 1;
+  proseStart = proseEnd > sub.headingEnd ? src.lineStart(proseStart) : sub.headingEnd;
+  return {
+    name: sub.name,
+    span: src.span(sub.start, end),
+    headingSpan: src.span(sub.start, sub.headingEnd),
+    proseSpan: src.span(proseStart, proseEnd),
+    prose: text.slice(proseStart, proseEnd).replace(/(?:\r\n?|\n)$/, ""),
+    contentEnd: src.byte(nonblankEnd(sub.headingEnd, end)),
+    items: sub.items,
+    line: src.position(sub.start).line,
+  };
 }
 
 const BULLET = /^(?:[-+*]|\d{1,9}[.)])/;
@@ -328,6 +434,7 @@ function readItem(
   list: List,
   li: MdListItem,
   section: ItemSection,
+  subsection: string | null,
 ): SpecItem | null {
   if (!li.position) return null;
   const text = src.text;
@@ -369,6 +476,7 @@ function readItem(
   const role = section === "requirements" || (section === "history" && marker !== null) ? "rule" : "example";
   return {
     section,
+    subsection,
     role,
     span: src.span(lineStart, lastLine.end),
     indent: text.slice(lineStart, bulletStart),
@@ -524,6 +632,20 @@ function sectionName(section: ItemSection): string {
 
 export function findSection(doc: SpecDocument, role: Exclude<SectionRole, "other">): Section | null {
   return doc.sections.find((s) => s.role === role) ?? null;
+}
+
+/**
+ * The sub-section of Requirements with this name, compared without regard to
+ * case or to the amount of white space; the first one when several match.
+ */
+export function findSubSection(doc: SpecDocument, name: string): SubSection | null {
+  const key = subSectionKey(name);
+  return findSection(doc, "requirements")?.subsections.find((s) => subSectionKey(s.name) === key) ?? null;
+}
+
+/** What two sub-section names are compared by. */
+export function subSectionKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /** Rules under Requirements that are in force: confirmed, observed or disputed. */

@@ -67,7 +67,7 @@ export const API = {
   cancelRun: "/api/runs/cancel",
   /** GET: the survey and plan of `document` for the whole project: proposed documents and their files. Opens no file and asks no model. */
   plan: "/api/plan",
-  /** POST {}: has a model choose which folders of the plan to document, from their names alone (`speckeeper document --pick`). Answers when it has. */
+  /** POST {}: has a model map the folders of the plan into features, from their names and the README's headings alone (`speckeeper document --pick`). Answers when it has. */
   pickFolders: "/api/plan/pick",
   /** POST {}: `speckeeper init` in a tracked folder that has no project.toml yet. */
   setUp: "/api/set-up",
@@ -75,6 +75,8 @@ export const API = {
   startRun: "/api/runs/start",
   /** POST {id, approve}: answer a run that waits for approval of what it would send. */
   approveRun: "/api/runs/approve",
+  /** POST {id, acceptNoUndo?}: `speckeeper audit --undo`, for the audit of that run. Asks no model. */
+  undoAudit: "/api/runs/undo-audit",
   /** GET: where sync stands: the last synced commit, how far HEAD is ahead, what is uncovered, what waits. Reads only. */
   syncStatus: "/api/sync",
   /**

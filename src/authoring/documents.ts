@@ -6,7 +6,7 @@
  * Prose is every `##` section except Requirements, Examples and History,
  * which hold rules and change only through operations on rules.
  */
-import { activeRules, archivedRules, examplesFor, formatAddress, loadSpecSet, tagsFor } from "../documents/index.ts";
+import { activeRules, archivedRules, examplesFor, formatAddress, loadSpecSet, subSectionKey, tagsFor } from "../documents/index.ts";
 import type { DocumentKind, SpecDocument, SpecSet } from "../documents/index.ts";
 import { isRuleSection } from "../edits/index.ts";
 import type { EditOperation } from "../edits/index.ts";
@@ -43,6 +43,8 @@ export interface DocumentRule {
   readonly label: string;
   readonly text: string;
   readonly examples: readonly string[];
+  /** The sub-section of Requirements the rule stands in, by its heading; absent for a rule above the first one. */
+  readonly subsection?: string;
   /** The general rule this exact one restates with today's values, when it names one. */
   readonly refines?: readonly string[];
   /** Exact rules elsewhere that name this one as the rule they refine. */
@@ -53,6 +55,8 @@ export interface DocumentDetail extends DocumentOutline {
   /** The prose sections with their Markdown, in file order. */
   readonly prose: readonly { readonly heading: string; readonly body: string }[];
   readonly requirements: readonly DocumentRule[];
+  /** The sub-sections of Requirements in file order: the heading, the prose under it ("" for none) and the IDs of its rules in force. */
+  readonly subsections: readonly { readonly name: string; readonly description: string; readonly rules: readonly string[] }[];
 }
 
 /** Documents that can be addressed: a readable ID that no other file uses. */
@@ -101,6 +105,7 @@ export async function getDocument(project: Project, id: string): Promise<Documen
   if (!doc) return null;
   const refined = refinements(set);
   const decode = (from: number, to: number): string => Buffer.from(doc.bytes.subarray(from, to)).toString("utf8").replace(/\r\n?/g, "\n").replace(/^\n+/, "").replace(/\s+$/, "");
+  const inForce = new Set(activeRules(doc));
   return {
     ...outline(set, doc),
     prose: doc.sections.filter((s) => !isRuleSection(s.name)).map((s) => ({ heading: s.name, body: decode(s.headingSpan.end, s.span.end) })),
@@ -109,8 +114,13 @@ export async function getDocument(project: Project, id: string): Promise<Documen
       const address = formatAddress(doc.id!, rule.id);
       const refines = tagsFor(doc, rule.id)[REFINES] ?? [];
       const by = refined.get(address) ?? [];
-      return [{ address, label: rule.label ?? "confirmed", text: rule.text, examples: examplesFor(doc, rule).map((e) => e.text), ...(refines.length > 0 ? { refines } : {}), ...(by.length > 0 ? { refined_by: by } : {}) }];
+      return [{ address, label: rule.label ?? "confirmed", text: rule.text, examples: examplesFor(doc, rule).map((e) => e.text), ...(rule.subsection === null ? {} : { subsection: rule.subsection }), ...(refines.length > 0 ? { refines } : {}), ...(by.length > 0 ? { refined_by: by } : {}) }];
     }),
+    subsections: doc.sections.flatMap((s) => s.subsections).map((sub) => ({
+      name: sub.name,
+      description: sub.prose.replace(/\r\n?/g, "\n").trim(),
+      rules: sub.items.flatMap((item) => (item.id !== null && inForce.has(item) ? [item.id] : [])),
+    })),
   };
 }
 
@@ -158,6 +168,12 @@ export async function writeDocument(project: Project, input: WriteDocumentInput,
   const sections = [...(data.intent === undefined ? [] : [{ heading: "Intent", body: data.intent as string | null }]), ...(data.sections ?? [])];
   const twice = sections.map((s) => s.heading).find((h, i, all) => all.indexOf(h) !== i);
   if (twice !== undefined) return report(await nothing(), { path, message: `the section "${twice}" is given twice` });
+  const described = data.subsections ?? [];
+  const again = described.map((s) => subSectionKey(s.name)).findIndex((k, i, all) => all.indexOf(k) !== i);
+  if (again >= 0) return report(await nothing(), { path, message: `the sub-section "${described[again]!.name}" is given twice` });
+  if (!existing && described.length > 0) {
+    return report(await nothing(), { path, message: `no document has the ID ${data.id}, so it has no sub-section to describe; a sub-section is created by add_requirements, with the first rule that names it` });
+  }
   if (kind === "decision") {
     const kept = sections.find((s) => s.heading === DECISIONS_HEADING || s.heading === QUESTIONS_HEADING);
     if (kept) return report(await nothing(), { path, message: `"${kept.heading}" in the decisions document has a fixed shape; record entries with record_decisions instead of writing the section` });
@@ -169,12 +185,14 @@ export async function writeDocument(project: Project, input: WriteDocumentInput,
   if (existing && (data.title !== undefined || data.paths !== undefined || data.links !== undefined)) {
     meta.push({ op: "set-meta", ...(data.title === undefined ? {} : { title: data.title }), ...(data.paths === undefined ? {} : { paths: data.paths }), ...(data.links === undefined ? {} : { links: data.links }) });
   }
-  const steps = [...meta, ...sections.map((s): EditOperation => ({ op: "set-section", heading: s.heading, body: s.body }))].map((operation) => ({ operation }));
+  // A sub-section's description is written between its heading and its first rule; the rules are not touched (PROSE-04).
+  const descriptions = described.map((s): EditOperation => ({ op: "set-subsection", name: s.name, prose: s.description }));
+  const steps = [...meta, ...sections.map((s): EditOperation => ({ op: "set-section", heading: s.heading, body: s.body })), ...descriptions].map((operation) => ({ operation }));
   const create = existing ? {} : { create: { id: data.id, kind: kind as DocumentKind, title: data.title!, paths: data.paths ?? [], links: data.links ?? [] } };
   const write = await applyAsRun(
     project,
     { documents: [{ path, ...create, steps }] },
-    { ...runOptions(options), command: acting.tool, args: [data.id, ...sections.map((s) => `--section=${s.heading}`)] },
+    { ...runOptions(options), command: acting.tool, args: [data.id, ...sections.map((s) => `--section=${s.heading}`), ...described.map((s) => `--subsection=${s.name}`)] },
   );
   const skipped = write.filesSkipped.find((f) => f.path === path);
   const message = skipped ? `${path}: ${skipped.message}` : write.outcome === "declined" ? "the change was not confirmed: this folder is not in a Git repository, so it needs --yes" : null;

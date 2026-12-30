@@ -13,6 +13,11 @@
  * `document` run ends, `Ended` leads on to the Inbox and to the change; when
  * a `sync` ends, `SyncEnded` says what it did and, where it could not look,
  * what was not analyzed and the way on. Not analyzed is never drawn as clean.
+ * An import of mapped features shows its steps with their share of the
+ * estimate before it is approved, and at its end how much of the chosen
+ * source was read (NEW-16). The page of an audit, and of an import that ended
+ * with one, shows the specification before and after, every correction, and
+ * the button that undoes it (UI-16, runs/Audit.tsx).
  *
  * Above the list is where sync stands, with the button that starts one and
  * automatic sync's controls (sync/SyncPanel.tsx, UI-09).
@@ -32,6 +37,7 @@ import { DANGER, DANGER_SOLID, PRIMARY, QUIET } from "../components/ui.ts";
 import { useCopy, useDebounced, useResource, navigate } from "../hooks.ts";
 import { ACTIVITY, INBOX, START, formatRoute, runRoute, targetRoute } from "../router.ts";
 import type { ActivityRoute } from "../router.ts";
+import { AuditPanel, Closing, Coverage, ImportSteps } from "../runs/Audit.tsx";
 import { DiffView } from "../runs/Diff.tsx";
 import { OUTCOMES, asked, changeText, commitRangeOf, costOf, countsOf, durationOf, money, tokensOf } from "../runs/format.ts";
 import { useLiveRuns, useNow } from "../runs/live.ts";
@@ -382,17 +388,28 @@ function Approval({ run }: { run: RunDetail }): ReactNode {
   };
   const dry = run.args.includes("--dry-run");
   const sync = run.command === "sync";
+  const audit = run.command === "audit";
+  // An import of mapped features: reading is the first of several steps, and all of them are in the estimate.
+  const steps = preview.steps ?? [];
+  const importing = steps.length > 0;
+  const sourceFiles = new Set(preview.items.filter((i) => i.kind === "file").map((i) => i.path)).size;
   const range = commitRangeOf(run.commitRange);
   return (
     <section aria-label="Approve what is sent" data-approval-panel="" className="mt-5 rounded-lg border-2 border-accent bg-surface px-4 py-4 sm:px-5">
-      <h2 className="text-lg font-semibold tracking-tight">{sync ? `Send the changes${range !== null ? ` of ${range}` : ""} to the model?` : `Send ${plural(preview.items.length, "file")} to the model?`}</h2>
+      <h2 className="text-lg font-semibold tracking-tight">
+        {sync ? `Send the changes${range !== null ? ` of ${range}` : ""} to the model?` : audit ? "Send the specification to the model?" : importing ? `Send ${plural(sourceFiles, "file")} to the model, to import ${plural(documents, "feature")}?` : `Send ${plural(preview.items.length, "file")} to the model?`}
+      </h2>
       <p className="mt-1 text-sm leading-relaxed text-muted">
         {sync
           ? `Nothing has left this computer. To compare these commits with ${plural(documents, "document")}, this sync would send the changed lines, the changed files whole, the rules of ${documents === 1 ? "that document" : "those documents"} and the commit messages. Read the list; it is everything.`
-          : `Nothing has left this computer. These are the files this run would send, whole, to write ${plural(documents, "document")}. Read the list; it is everything.`}
+          : audit
+            ? "Nothing has left this computer. To audit the specification, this run would send every document with its rules, and the lines of code those rules cite. Read the list; it is everything. Once you approve, it runs by itself and asks nothing further: you can close this page and come back."
+            : importing
+              ? `Nothing has left this computer. These are the files this import would send to read ${plural(documents, "feature")}, one document each. What is found in them is then sent again to write the documents${steps.some((s) => s.name === "overview") ? ", the product document and the decisions" : ""}${steps.some((s) => s.name === "audit") ? ", and at the end the whole specification is sent for its audit" : ""}. The estimate covers all of these steps; once you approve, none of them asks again.`
+              : `Nothing has left this computer. These are the files this run would send, whole, to write ${plural(documents, "document")}. Read the list; it is everything.`}
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-4">
-        <div><dt className="text-xs text-muted">{sync ? "Pieces" : "Files"}</dt><dd className="font-semibold tabular-nums">{preview.items.length.toLocaleString()} <span className="font-normal text-muted">({size(bytes)})</span></dd></div>
+        <div><dt className="text-xs text-muted">{sync || audit || importing ? "Pieces" : "Files"}</dt><dd className="font-semibold tabular-nums">{preview.items.length.toLocaleString()} <span className="font-normal text-muted">({size(bytes)})</span></dd></div>
         <div><dt className="text-xs text-muted">Estimated size</dt><dd className="font-semibold tabular-nums">{preview.estimatedTokens === null ? "unknown" : `about ${preview.estimatedTokens.toLocaleString()} tokens`}</dd></div>
         <div><dt className="text-xs text-muted">Estimated cost</dt><dd className="font-semibold tabular-nums">{preview.estimatedCostUsd === null ? "unknown" : `about ${money(preview.estimatedCostUsd)}`}</dd></div>
         {run.model !== null ? <div><dt className="text-xs text-muted">Model</dt><dd className="font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">{run.model}</dd></div> : null}
@@ -400,13 +417,14 @@ function Approval({ run }: { run: RunDetail }): ReactNode {
       <p className="mt-2.5 text-xs leading-relaxed text-muted">
         {preview.estimatedCostUsd !== null ? "The cost is an estimate at list price, made before sending; with a Claude subscription the work counts against your plan's usage instead of being billed. " : ""}
         {redactions === 0 ? "No secret was found in these files." : `${plural(redactions, "secret was", "secrets were")} found and will be replaced before sending; the table says in which files.`}{" "}
-        {dry ? "This is a dry run: whatever comes back, nothing is written." : sync ? "What comes back changes only the spec folder and .speckeeper/: an observed rule is rewritten to match the code, a rule a person decided on is marked disputed and left as it reads. Nothing is committed." : "What comes back is written only under the spec folder and .speckeeper/, and never committed."}
+        {dry ? "This is a dry run: whatever comes back, nothing is written." : audit ? "What comes back is checked and then corrects only the spec folder and .speckeeper/: rules a person confirmed are never changed. Nothing is committed, and this page then offers a button that undoes the audit." : sync ? "What comes back changes only the spec folder and .speckeeper/: an observed rule is rewritten to match the code, a rule a person decided on is marked disputed and left as it reads. Nothing is committed." : "What comes back is written only under the spec folder and .speckeeper/, and never committed."}
       </p>
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <button type="button" className={PRIMARY} disabled={state.sending !== null} onClick={() => answer(true)} data-approve=""><Icon name="send" />{state.sending === "approve" ? "Sending…" : "Approve and send"}</button>
         <button type="button" className={QUIET} disabled={state.sending !== null} onClick={() => answer(false)} data-decline="">{state.sending === "decline" ? "Declining…" : "Decline: send nothing"}</button>
       </div>
       {state.error !== null ? <p role="alert" className="mt-2.5 text-sm text-error [overflow-wrap:anywhere]">The answer was not taken. {state.error}</p> : null}
+      {importing ? <div className="mt-4"><h3 className="mb-1.5 text-sm font-semibold">The steps, and each one's share of the estimate</h3><ImportSteps preview={preview} /></div> : null}
       <div className="mt-4"><OutboundTable preview={preview} /></div>
     </section>
   );
@@ -424,7 +442,9 @@ function remedy(reasons: string): string {
 function Ended({ run, inboxItems }: { run: RunDetail; inboxItems: number }): ReactNode {
   if (run.command !== "document" || run.outcome === "running") return null;
   const again = <a className={`${QUIET} no-underline`} href={formatRoute(START)}>Document more code…</a>;
-  if (run.outcome === "not-analyzed" || run.notAnalyzed.length > 0) {
+  // A run that wrote its rules and could not read a file or two has succeeded: it leads on as one, and says what it left unread.
+  const partly = run.outcome === "succeeded" && run.notAnalyzed.length > 0 && run.counts.filesWritten > 0 && !run.args.includes("--dry-run");
+  if ((run.outcome === "not-analyzed" || run.notAnalyzed.length > 0) && !partly) {
     const reasons = [...new Set(run.notAnalyzed.map((n) => n.reason))];
     return (
       <section aria-label="Not analyzed" data-ended="not-analyzed" className="mt-5 rounded-lg border border-error bg-error-soft px-4 py-3.5 text-sm leading-relaxed">
@@ -471,6 +491,11 @@ function Ended({ run, inboxItems }: { run: RunDetail; inboxItems: number }): Rea
           : "None stands out as worth confirming first; read them in the spec and confirm the ones you rely on."}{" "}
         Nothing was committed: the files are yours to review and commit.
       </p>
+      {partly ? (
+        <p className="mt-2 rounded-md border border-dashed border-disputed bg-disputed-soft px-3 py-2 text-sm leading-relaxed" data-partly="">
+          <span className="font-semibold">Part of it was not analyzed.</span> {plural(run.notAnalyzed.length, "thing")} could not be looked at; {run.notAnalyzed.length === 1 ? "it is" : "they are"} listed under <a className="ref" href="#run-not-analyzed" onClick={jumpTo("run-not-analyzed")}>Not analyzed</a>. For {run.notAnalyzed.length === 1 ? "that" : "those"}, nothing is claimed either way.
+        </p>
+      ) : null}
       <div className="mt-3.5 flex flex-wrap gap-2">
         {inboxItems > 0 ? <a className={`${PRIMARY} no-underline`} href={formatRoute({ page: "inbox", run: run.id })} data-to-inbox=""><Icon name="inbox" />Review {plural(inboxItems, "rule")} in the Inbox</a> : null}
         <a className={`${inboxItems > 0 ? QUIET : PRIMARY} no-underline`} href={formatRoute({ page: "reader", view: "overview" })}><Icon name="book" />Read the spec</a>
@@ -698,6 +723,7 @@ function Outbound({ run }: { run: RunDetail }): ReactNode {
         Estimated before sending: {preview.estimatedTokens === null ? "tokens unknown" : `about ${preview.estimatedTokens.toLocaleString()} tokens`},{" "}
         {preview.estimatedCostUsd === null ? "cost unknown" : `about ${money(preview.estimatedCostUsd)}`}. Only paths and sizes are recorded here, never the content.
       </p>
+      {(preview.steps ?? []).length > 0 ? <div className="mt-2.5"><ImportSteps preview={preview} /></div> : null}
       {preview.items.length > 0 ? <div className="mt-2.5"><OutboundTable preview={preview} /></div> : null}
     </div>
   );
@@ -861,6 +887,24 @@ function RunPage({ id, revision }: { id: string; revision: string }): ReactNode 
           <span className="mt-0.5 block text-xs text-muted">{cost.explain}</span>
         </Fact>
       </dl>
+
+      {run.audit !== undefined ? (
+        <Section title={run.command === "audit" ? "What the audit found" : "The closing audit"} hint={run.audit.dryRun ? "dry run" : undefined}>
+          <AuditPanel runId={run.id} audit={run.audit} undo={data.auditUndo} />
+        </Section>
+      ) : null}
+
+      {run.closing !== undefined && !running ? (
+        <Section title="The last steps of the import">
+          <Closing closing={run.closing} />
+        </Section>
+      ) : null}
+
+      {data.coverage !== null && !running ? (
+        <Section title="How much was read" hint={`${data.coverage.read.toLocaleString()} of ${data.coverage.files.toLocaleString()} files`}>
+          <Coverage coverage={data.coverage} />
+        </Section>
+      ) : null}
 
       <div id="run-change" className="scroll-mt-16" />
       <Section title="What it changed" hint={nothing ? "nothing" : undefined}>

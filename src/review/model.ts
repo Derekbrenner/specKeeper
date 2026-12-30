@@ -1,4 +1,4 @@
-import { activeRules, allocateLocalId, examplesFor, formatAddress, isLocalId, parseLocalId } from "../documents/index.ts";
+import { activeRules, allocateLocalId, examplesFor, formatAddress, isLocalId, parseLocalId, projectSize } from "../documents/index.ts";
 import type { SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
 import { inspectEvidence, ruleProvenance, spentIds } from "../evidence/index.ts";
 import type { EvidenceFile, EvidenceMap, RuleEvidence } from "../evidence/index.ts";
@@ -116,6 +116,7 @@ export function buildReview(input: ReviewInput): ReviewModel {
       .filter((d) => d.severity === "error")
       .map(({ path, line, message }) => ({ path, line, message }))
       .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line)),
+    sizes: projectSize(set.documents),
   };
 }
 

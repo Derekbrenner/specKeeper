@@ -348,6 +348,60 @@
         "note": "Built features documented at the owner's request"
       }
     },
+    "BATCH-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:22.184Z",
+      "model": null,
+      "digest": "sha256:a7b247a2e6cfefed6e7ebb244e2dde785a75cd156a7f31369224c618c51a580c",
+      "sources": [
+        {
+          "path": "src/authoring/rules.ts",
+          "lines": [
+            148,
+            149
+          ],
+          "quote": "const place = r.subsection === undefined ? {} : { subsection: r.subsection, ...(r.description === undefined ? {} : { description: r.description }) };"
+        },
+        {
+          "path": "src/cli/add.ts",
+          "lines": [
+            58,
+            59
+          ],
+          "quote": "...(values.subsection === undefined ? {} : { subsection: values.subsection }),"
+        },
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            181,
+            181
+          ],
+          "quote": "...(subsection === undefined ? {} : { subsection }), ...(description === undefined ? {} : { description })"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "BATCH-05, PROSE-04: add_requirements and speckeeper add put a rule into a named sub-section or create it with its description, write_document changes a description and leaves the rules, and get_document lists the sub-sections"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:22.184Z",
+        "client": "claude-code 2.1.358",
+        "note": "Agents need to read and write sub-sections for the same nesting."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T04:05:05.148Z",
+        "client": "claude-code 2.1.358",
+        "note": "`speckeeper add --subsection` goes through addRequirement like every other add; the placing itself is the add operation of DOC-15."
+      }
+    },
     "DECIDE-01": {
       "origin": "document",
       "commit": "unknown",
@@ -732,6 +786,60 @@
         "time": "2026-12-29T06:46:09.379Z",
         "client": "claude-code 2.1.358",
         "note": "Built features documented at the owner's request"
+      }
+    },
+    "PROSE-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:22.184Z",
+      "model": null,
+      "digest": "sha256:5a46ebf0667825be755b0f1a75db2a376a64bd3fe845efbd5089c2d73221b13b",
+      "sources": [
+        {
+          "path": "src/authoring/documents.ts",
+          "lines": [
+            189,
+            189
+          ],
+          "quote": "const descriptions = described.map((s): EditOperation => ({ op: \"set-subsection\", name: s.name, prose: s.description }));"
+        },
+        {
+          "path": "src/authoring/documents.ts",
+          "lines": [
+            117,
+            123
+          ],
+          "quote": "rules: sub.items.flatMap((item) => (item.id !== null && inForce.has(item) ? [item.id] : [])),"
+        },
+        {
+          "path": "src/edits/apply.ts",
+          "lines": [
+            125,
+            138
+          ],
+          "quote": "const changed = writeSubSectionProse(draft, op.name, op.prose);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "BATCH-05, PROSE-04: add_requirements and speckeeper add put a rule into a named sub-section or create it with its description, write_document changes a description and leaves the rules, and get_document lists the sub-sections"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:22.184Z",
+        "client": "claude-code 2.1.358",
+        "note": "Agents need to read and write sub-sections for the same nesting."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T04:03:15.662Z",
+        "client": "claude-code 2.1.358",
+        "note": "write_document takes subsections [{name, description}] and writes each as a new edit operation, set-subsection; an empty description takes the prose out, an unknown name refuses the whole call."
       }
     }
   }

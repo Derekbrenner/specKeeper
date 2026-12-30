@@ -215,6 +215,37 @@ It must contain:
 - **Change it in:** The mapping request in src/model/pick.ts and the plan in src/pipeline/plan.ts.
 - **Rules:** keeper.document#NEW-11, keeper.document#NEW-12, keeper.document#NEW-13
 
+### Two ways to import over an existing specification
+
+- **Choice today:** Add to it (the default: keep every rule, write what is missing, let the closing audit improve observed rules) or overwrite it (remove everything, confirmed rules and rejection records included, after a warning and a separate yes).
+- **Why:** The developer wants a true clean slate for an old extraction such as godot's, and a non-destructive pass that checks whether anything was missed or can be improved. Decided by the user on 2026-12-29.
+- **Depends on it:** The import preview, its warning, the copy kept for undo, and what the import page offers.
+- **Change it in:** specs/document.md (the import rules) and specs/workspace.md (the import page).
+
+### Sub-sections instead of a details section
+
+- **Choice today:** Details that span several rules live as a short description under a level 3 sub-section heading inside Requirements. An import writes sub-sections with one or two sentences each and no separate details section.
+- **Why:** The user chose this on 2026-12-29 as the middle ground: nesting and context without the import writing a body of unverified prose that would grow the specification again.
+- **Depends on it:** The document format, the reader, where new rules are inserted, the import's writing request and the size readout's prose figure.
+- **Change it in:** keeper.format DOC-14 and DOC-15, keeper.document NEW-27.
+- **Rules:** keeper.format#DOC-14, keeper.format#DOC-15, keeper.document#NEW-27
+
+### Size readout
+
+- **Choice today:** Sizes are counted in characters per part (rule text, examples, prose, decisions, the rest) and tokens are characters divided by 4, always shown as estimates. History and the preamble count as the rest. The figures are part of the review model, so `status --json` and the workspace read the same ones.
+- **Why:** The figures are for comparing two imports, not for billing, so a constant is enough; the inbox's review has to equal what `status --json` prints.
+- **Depends on it:** The size lines of `speckeeper status`, the size table on the reader's overview and the size line on each document page.
+- **Change it in:** `CHARACTERS_PER_TOKEN` and `documentSize` in src/documents/sizes.ts.
+- **Rules:** keeper.format#SIZE-01, keeper.workspace#UI-19
+
+### When an import writes sub-sections
+
+- **Choice today:** A document that comes to fewer than 8 rules stays flat. A group becomes a sub-section only when at least 2 rules name it, it would not be the only sub-section, its name is plain words of at most 60 characters, and its description is one or two sentences of at most 400 characters with no number its rules' findings lack and none of a list of requiring words (must, never, always, at most, at least and the like). A group that fails is reported and its rules are written without a heading.
+- **Why:** A description is prose without citations, so code holds it to what its rules' findings say; the word list is the only check that it states no requirement of its own, and a requirement phrased otherwise passes.
+- **Depends on it:** What an import of a mapped feature writes under Requirements, and what its run reports as rejected.
+- **Change it in:** `MIN_RULES_FOR_SUBSECTIONS` in src/model/schema.ts and `groupRules` with its constants in src/model/verify.ts; the prompt text in `grouping()` in src/model/findings.ts.
+- **Rules:** keeper.document#NEW-27
+
 ## Open questions
 
 ### Uncommitted spec edits and a person's own commands
@@ -342,3 +373,20 @@ It must contain:
 - **Question:** Should upkeep stop until the person agrees again when the exclusions, redactions or model in project.toml change, as automatic sync does?
 - **Today:** It goes on with the settings the followed branch has. A teammate who removes an exclusion on main widens what is sent from this computer without anyone being asked.
 - **Rules:** keeper.upkeep#UPKEEP-09
+
+### Rejection records as cruft
+
+- **Question:** Can records of rejected rules, and of rules an audit removed, pile up and hold back later imports or development without anyone seeing them, and should they expire, be listed, or be cleared by something short of an overwrite?
+- **Today:** A rejected rule is never proposed again while the lines it cited are unchanged. An adding import keeps all of these records; only an overwriting import forgets them. Raised by the user on 2026-12-29 and set aside for now.
+
+### Where an add goes in a flat document
+
+- **Question:** Should a rule added without a place go after the last rule with its prefix in every document, as DOC-15 says, or only in documents that have sub-sections, so that APP-02's "after the last item in Requirements" still holds for flat ones?
+- **Today:** The prefix placement applies to every document: in a flat document with A-01 and B-01, adding A-02 lands after A-01. APP-02's sentence no longer describes that.
+- **Rules:** keeper.apply#APP-02, keeper.format#DOC-15
+
+### Sub-sections when the audit combines documents
+
+- **Question:** When the audit merges one document into another, should the absorbed document's sub-section headings and descriptions be carried over?
+- **Today:** They go with the deleted file; its rules land in the target after the last rule with their prefix, or at the end. The audit is told that sub-sections exist but is not shown which one a rule stands in.
+- **Rules:** keeper.document#NEW-27, keeper.format#DOC-15

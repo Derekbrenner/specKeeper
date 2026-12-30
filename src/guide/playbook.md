@@ -19,7 +19,7 @@ After direct edits call `adopt_edits`, before you report and before any tool cal
 
 Never edit anything under `.speckeeper/`: evidence written by hand or by a script is wrong or lost.
 
-In a document, `## Requirements` holds one line per rule, `- [SPEED-01] {observed} One sentence.`, and `## Examples` one line per example with the same ID, `- [SPEED-01] A concrete case.`. A new rule may carry a bare tag, `[SPEED]`, in both places. Leave `## History` alone. Every other `##` section is yours.
+In a document, `## Requirements` holds one line per rule, `- [SPEED-01] {observed} One sentence.`, and `## Examples` one line per example with the same ID, `- [SPEED-01] A concrete case.`. Group rules that share context under a `###` heading in Requirements, with a sentence on what they share. A new rule may carry a bare tag, `[SPEED]`, in both places. Leave `## History` alone. Every other `##` section is yours.
 
 ## Steps
 
@@ -113,4 +113,4 @@ Open question    Duplicate links
                  Rules: app.implementation#SAVE-02
 ```
 
-The first two rules would survive a rewrite. The third would not, so it is in the implementation document. The decision is one entry a newcomer can find and change. The question is left for a person.
+The first two rules would survive a rewrite. The third would not, so it is in the implementation document.

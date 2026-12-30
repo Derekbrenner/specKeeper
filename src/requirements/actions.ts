@@ -168,17 +168,17 @@ export async function addRequirement(project: Project, input: AddRequirementInpu
 
   const time = (options.now?.() ?? new Date()).toISOString();
   const commit = await headCommit(await openRepository(project.projectRoot));
-  const { note } = parsed.data;
+  const { note, subsection, description } = parsed.data;
   const entered: Entry = { via: acting.via, tool: acting.tool, time, ...(acting.client === undefined ? {} : { client: acting.client }), ...(note === undefined ? {} : { note }) };
   const evidence: EvidenceDraft = { origin: "hand", commit, time, model: null, sources: [], tests: [], entered };
   const prefix = parsed.data.prefix ?? defaultPrefix(id);
   const named = parsed.data.id !== undefined ? { id: parsed.data.id } : { prefix };
   const create = existing ? {} : { create: { id, kind: "behavior" as const, title: parsed.data.title ?? titleFor(id), paths: parsed.data.paths ?? [] } };
-  const args = [id, ...(parsed.data.id !== undefined ? ["--id", parsed.data.id] : ["--prefix", prefix]), "--text", text, ...examples.flatMap((e) => ["--example", e]), ...Object.entries(tags).flatMap(([key, values]) => values.flatMap((v) => ["--tag", `${key}=${v}`])), ...(note === undefined ? [] : ["--note", note])];
+  const args = [id, ...(parsed.data.id !== undefined ? ["--id", parsed.data.id] : ["--prefix", prefix]), "--text", text, ...examples.flatMap((e) => ["--example", e]), ...Object.entries(tags).flatMap(([key, values]) => values.flatMap((v) => ["--tag", `${key}=${v}`])), ...(subsection === undefined ? [] : ["--subsection", subsection]), ...(description === undefined ? [] : ["--description", description]), ...(note === undefined ? [] : ["--note", note])];
 
   const summary = await applyAsRun(
     project,
-    { documents: [{ path, ...create, steps: [{ operation: { op: "add", ...named, label: "confirmed", text, examples, ...(Object.keys(tags).length > 0 ? { tags } : {}) }, evidence }] }] },
+    { documents: [{ path, ...create, steps: [{ operation: { op: "add", ...named, label: "confirmed", text, examples, ...(Object.keys(tags).length > 0 ? { tags } : {}), ...(subsection === undefined ? {} : { subsection }), ...(description === undefined ? {} : { description }) }, evidence }] }] },
     {
       dryRun: options.dryRun,
       yes: options.yes,

@@ -245,6 +245,11 @@ export class Run {
     this.#save({ notAnalyzed: [...this.#record.notAnalyzed, ...items.map((i) => ({ what: this.#scrub.path(i.what), reason: this.#scrub.message(i.reason) }))] });
   }
 
+  /** What an import read of the source it was to document (NEW-16). Said once, just before the run ends. */
+  coverage(coverage: { readonly files: number; readonly read: number; readonly unread: readonly { readonly path: string; readonly reason: string }[] }): void {
+    this.#save({ coverage: { files: coverage.files, read: coverage.read, unread: coverage.unread.map((u) => ({ path: this.#scrub.path(u.path), reason: this.#scrub.message(u.reason) })) } });
+  }
+
   /** Something that went wrong. The run may go on, and ends as failed unless told otherwise. */
   error(message: string, subject: string | null = null): void {
     this.#save({ errors: [...this.#record.errors, { message: this.#scrub.message(message), subject: subject === null ? null : this.#scrub.path(subject) }] });

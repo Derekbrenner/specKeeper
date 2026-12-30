@@ -1,3 +1,4 @@
+import { formatSize } from "../documents/index.ts";
 import { documentCommandFor } from "../pipeline/index.ts";
 import { loadReview, strictFailures } from "../review/index.ts";
 import type { DisputedRule, ReviewModel, ReviewRule } from "../review/index.ts";
@@ -50,6 +51,13 @@ export function formatStatus(model: ReviewModel): string {
     ...model.documents.map((d) => `  ${d.id ?? d.path}: ${counts(d.rules)}`),
     `  Total in ${plural(totals.documents, "document")}: ${counts(totals.rules)}`,
   ]);
+  if (model.sizes.documents.length > 0) {
+    const { sizes } = model;
+    section(`Size by document (tokens are estimates: characters divided by ${sizes.charactersPerToken}):`, [
+      ...sizes.documents.map((d) => `  ${d.id ?? d.path}: ${formatSize(d.size)}`),
+      `  Total in ${plural(sizes.documents.length, "document")}: ${formatSize(sizes.total)}`,
+    ]);
+  }
   section(`Edited by hand and still marked observed (${model.handEdited.length}):`, model.handEdited.flatMap((r) => [brief(r), `    Confirm it with: speckeeper confirm ${r.address}`]));
   if (model.uncoveredPaths !== null && model.uncoveredPaths.length > 0) {
     section(`Paths no document covers (${model.uncoveredPaths.length}):`, [...model.uncoveredPaths.map((p) => `  ${p}`), `  Document them with: ${documentCommandFor(model.uncoveredPaths)}`]);

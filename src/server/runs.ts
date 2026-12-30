@@ -14,6 +14,8 @@
  */
 import type { FastifyInstance } from "fastify";
 import { parseAddress } from "../documents/index.ts";
+import type { SpecLocation } from "../documents/index.ts";
+import { undoableAudit } from "../pipeline/index.ts";
 import { RUN_ID_PATTERN, RUN_OUTCOMES, RUN_TRIGGERS, getRun, listRuns, requestCancel, runSummary } from "../runs/index.ts";
 import type { RunDetail, RunOutcome, RunTrigger } from "../runs/index.ts";
 import { HttpError, mutation, read, scoped } from "./app.ts";
@@ -36,6 +38,17 @@ export function syncKind(run: RunDetail, wouldWrite: string | null): RunResponse
   const gap = run.outcome === "not-analyzed" && run.notAnalyzed.some((n) => n.reason === "the last synced commit is not an ancestor of HEAD");
   const baseline = run.commitRange !== null && run.commitRange.from === null;
   return { kind: gap ? "gap" : baseline ? "baseline" : "range", uncommitted: [...uncommitted].sort(), wouldWrite: wouldWrite === null ? null : firstLines(wouldWrite, MAX_DIFF_BYTES) };
+}
+
+/**
+ * Whether the audit of this run can be undone now (UI-16): the copy that is
+ * kept is of its files, and none of them has changed since. Null for a run
+ * that is at work, that made no audit, or whose copy is gone.
+ */
+export function auditUndo(location: SpecLocation, run: RunDetail): RunResponse["auditUndo"] {
+  if (run.outcome === "running" || run.audit === undefined || !run.audit.undo) return null;
+  const kept = undoableAudit(location);
+  return kept === null || kept.runId !== run.id ? null : { possible: kept.changed.length === 0, changed: [...kept.changed] };
 }
 
 /** The most of a run's diffs that is sent to the page. `speckeeper runs <id>` prints all of it. */
@@ -125,6 +138,8 @@ export function registerRuns(app: FastifyInstance, host: ProjectHost, starter: P
       inboxItems: snapshot.review ? inboxItems(snapshot.review, snapshot).filter((i) => i.runId === run.id).length : 0,
       awaitsApprovalHere: run.outcome === "running" && run.preview?.approval === "pending" && starter.waiting(run.id),
       sync: syncKind(run, starter.wouldWrite(run.id)),
+      auditUndo: auditUndo(location, run),
+      coverage: run.outcome !== "running" ? (run.coverage ?? null) : null,
     };
   });
 

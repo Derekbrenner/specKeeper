@@ -277,6 +277,8 @@ export const RunRecordSchema = z.object({
   touched: z.array(TouchedRuleSchema),
   /** What could not be looked at, even in a run that otherwise succeeded (GIT-08). */
   notAnalyzed: z.array(z.object({ what: z.string(), reason: z.string() })),
+  /** How much of the chosen source an import read, and every file it did not, with the reason (NEW-16). Absent for every other run, and when nothing was sent. */
+  coverage: z.object({ files: z.int().min(0), read: z.int().min(0), unread: z.array(z.object({ path: z.string(), reason: z.string() })) }).optional(),
   errors: z.array(z.object({ message: z.string(), subject: z.string().nullable() })),
   /** The exact diff written so far, evidence files included. */
   diff: z.string(),

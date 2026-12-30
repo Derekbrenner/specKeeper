@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { DOCUMENT_ID_PATTERN, TagKeySchema } from "../documents/index.ts";
-import { ItemTextSchema, NewRuleIdSchema, PrefixSchema, TagsInputSchema } from "../edits/index.ts";
+import { ItemTextSchema, NewRuleIdSchema, PrefixSchema, SubSectionNameSchema, SubSectionProseSchema, TagsInputSchema } from "../edits/index.ts";
 import { LineRangeSchema } from "../evidence/index.ts";
 import { RelativePathSchema } from "../project/index.ts";
 
@@ -48,10 +48,15 @@ export const AddRequirementSchema = z
     paths: z.array(oneLine(MAX_PATH_CHARS).pipe(RelativePathSchema)).max(MAX_REFERENCES).optional(),
     /** Tags for the rule, by dimension, beside those the document gives all its rules. */
     tags: TagsInputSchema.optional(),
+    /** The sub-section of Requirements the rule goes to the end of. One the document does not have is created at the end of Requirements (BATCH-05). */
+    subsection: SubSectionNameSchema.optional(),
+    /** The sub-section's description, used only when this rule creates it. */
+    description: SubSectionProseSchema.optional(),
     /** Why it was added, for whoever audits it later. Kept in the evidence, not in the document. */
     note: NoteSchema.optional(),
   })
-  .refine((v) => v.id === undefined || v.prefix === undefined, { error: "give id or prefix, not both", path: ["id"] });
+  .refine((v) => v.id === undefined || v.prefix === undefined, { error: "give id or prefix, not both", path: ["id"] })
+  .refine((v) => v.description === undefined || v.subsection !== undefined, { error: "a description belongs to a sub-section; name one with subsection", path: ["description"] });
 export type AddRequirementInput = z.input<typeof AddRequirementSchema>;
 
 export const CodeReferenceSchema = z.strictObject({

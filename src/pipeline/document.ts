@@ -50,6 +50,10 @@ import {
   writingRequest,
 } from "../model/index.ts";
 import type { CheckedFinding, ComposedRule, DocumentResponse, DroppedTest, FeatureLine, KnownRule, Model, ModelAnswer, OutboundItem, OverviewDocument, OverviewResponse, OverviewRule, PreparedRequest, ReadingResponse, SourceMap, VerifiedRule, WritingInput, WritingResponse } from "../model/index.ts";
+// Not from the index: the grouping of rules into sub-sections (NEW-27) is exported by these two files only.
+import type { WrittenGroup } from "../model/schema.ts";
+import { groupRules } from "../model/verify.ts";
+import type { Placement } from "../model/verify.ts";
 import { DEFAULT_EXCLUDE, matchesAnyGlob } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
 import { loadReview } from "../review/index.ts";
@@ -241,9 +245,53 @@ export interface DocumentReport {
   /** Everything the run wrote, or in a dry run would, with its diff (REV-04). */
   readonly write: WriteSummary;
   readonly notAnalyzed: readonly { readonly what: string; readonly reason: string }[];
+  /** How much of the chosen source was read (NEW-16). Null when nothing was sent, so that there is nothing to say about reading. */
+  readonly coverage: SourceCoverage | null;
   readonly errors: readonly { readonly message: string; readonly subject: string | null }[];
   /** At most ten, in the order `status` lists them, for the documents of this run (NEW-06). Empty for a dry run. */
   readonly worthConfirming: readonly ConfirmCandidate[];
+}
+
+/**
+ * What a run read of the source it was to document (NEW-16). `files` are
+ * those of the planned documents: what was chosen, after the exclusions and
+ * without what the plan sets aside. A file counts as read when every request
+ * that carried it, or a part of it, was answered.
+ */
+export interface SourceCoverage {
+  readonly files: number;
+  readonly read: number;
+  /** Every chosen file that was not read, or not whole, with the reason, in path order. */
+  readonly unread: readonly { readonly path: string; readonly reason: string }[];
+}
+
+/** Said of a file that was read: it is no reason to count it as unread. */
+const ABOUT_A_READ_FILE = /^(?:read and left out: |not read for the product document: |for the product document only )/;
+
+/**
+ * Works out the coverage from what the run recorded. `chosen` gives each
+ * file's document by the plan's key, `answered` the files of every request
+ * that got an answer.
+ */
+export function coverageOf(
+  chosen: ReadonlyMap<string, string>,
+  answered: ReadonlySet<string>,
+  notAnalyzed: readonly { readonly what: string; readonly reason: string }[],
+  documents: readonly Pick<DocumentResult, "key" | "state" | "message">[],
+): SourceCoverage {
+  const said = new Map<string, string>();
+  for (const { what, reason } of notAnalyzed) if (chosen.has(what) && !said.has(what) && !ABOUT_A_READ_FILE.test(reason)) said.set(what, reason);
+  const unread: { path: string; reason: string }[] = [];
+  for (const [path, key] of [...chosen].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const reason = said.get(path);
+    if (reason !== undefined) unread.push({ path, reason });
+    else if (!answered.has(path)) {
+      const document = documents.find((d) => d.key === key);
+      const why = document?.state === "cancelled" ? "not sent, because the run was stopped first" : document?.message != null && document.state !== "written" && document.state !== "unchanged" ? document.message : "not sent before the run ended";
+      unread.push({ path, reason: why });
+    }
+  }
+  return { files: chosen.size, read: chosen.size - unread.length, unread };
 }
 
 export const OFFLINE_REASON = "--offline was given, so nothing was sent to a model and nothing was analyzed";
@@ -317,6 +365,9 @@ interface Destination {
   /** What a dry run would write, all at once at the end. */
   readonly pending: ChangeStep[];
 }
+
+/** The names of the sub-sections its Requirements are divided into (DOC-14). */
+const subSectionsOf = (document: SpecDocument): string[] => (findSection(document, "requirements")?.subsections ?? []).map((s) => s.name);
 
 const knownRules = (document: SpecDocument): KnownRule[] =>
   activeRules(document).flatMap((r) => (r.id === null ? [] : [{ doc: document.id!, id: r.id, text: r.text, examples: examplesFor(document, r).map((e) => e.text) }]));
@@ -476,6 +527,9 @@ export async function documentCode(project: Project, options: DocumentOptions = 
   const writes: WriteSummary[] = [];
   let started: Run | undefined;
   let completed: RunRecord | undefined;
+  /** For the coverage (NEW-16): each chosen file with its document, and the files of every request that was answered. */
+  let chosen: ReadonlyMap<string, string> | null = null;
+  const answered = new Set<string>();
   const auditing = features !== undefined && options.audit !== false && !dryRun;
   const closing: ImportClosing | null = features
     ? {
@@ -489,6 +543,13 @@ export async function documentCode(project: Project, options: DocumentOptions = 
 
   // An import holds the lock until its record is complete, which is after the run has ended.
   const lock = features ? acquireLock(project, "document") : undefined;
+  /** Keeps what was read in the record (NEW-16), while the run can still be written to. Nothing to say before anything was sent. */
+  const noteCoverage = (run: Run): void => {
+    const approval = run.record.preview?.approval;
+    if (run.finished || run.record.coverage !== undefined || chosen === null || (approval !== "approved" && approval !== "not-required")) return;
+    const states = results.map((r) => (r.state === "pending" || r.state === "running" ? { ...r, state: run.record.documents.find((d) => d.path === (r.path ?? r.key))?.state ?? r.state } : r));
+    run.coverage(coverageOf(chosen, answered, run.record.notAnalyzed, states));
+  };
   const work = async (run: Run): Promise<void> => {
     started = run;
     const stop = (): void => {
@@ -504,6 +565,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
       };
       const end = (outcome: Parameters<Run["finish"]>[0], why: string | null = null): void => {
         reason = why;
+        noteCoverage(run);
         run.finish(outcome, why);
       };
       const revision = run.record.revision;
@@ -522,6 +584,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
       const { files, aside } = setAsideForeign(survey.files, [...(features ?? []).flatMap((f) => f.paths), ...(features ? [] : survey.roots), ...set.documents.flatMap((d) => d.meta?.paths ?? [])]);
       const planned = planDocuments(set, files, survey.roots, features);
       const inPlan = new Set(planned.flatMap((p) => p.files));
+      chosen = new Map(planned.flatMap((p) => p.files.map((file): [string, string] => [file, p.key])));
       const setAside: SetAside[] = [...aside];
       for (const file of files) {
         if (inPlan.has(file)) continue;
@@ -637,7 +700,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
         // What the documents of this import said before it, and what it has written to them since.
         const said = [...new Set([...prepared.map((o) => documentOf(o.planned)), implementation?.document ?? null])].filter((d) => d !== null && d !== document).flatMap((d) => knownRules(d!));
         const since = [...everyDestination, ...(implementation ? [implementation] : [])].filter((d) => d.path !== path).flatMap(foundRules);
-        const input: WritingInput = { feature: about ? { name: about.feature!.name, scope: about.feature!.scope } : null, features: featureLines, findings, own: document ? knownRules(document) : [], others: [...said, ...since], maxRules };
+        const input: WritingInput = { feature: about ? { name: about.feature!.name, scope: about.feature!.scope } : null, features: featureLines, findings, own: document ? knownRules(document) : [], others: [...said, ...since], maxRules, ...(about && document ? { subsections: subSectionsOf(document) } : {}) };
         return model.prepare(writingRequest, input);
       };
 
@@ -799,11 +862,12 @@ export async function documentCode(project: Project, options: DocumentOptions = 
         return sorted;
       };
       /** Adds rules to a document, creating it first when it is not there. Null in a dry run, which writes everything at the end. */
-      const write = async (to: Destination, rules: readonly VerifiedRule[], answeredBy: string): Promise<WriteSummary | null> => {
+      const write = async (to: Destination, rules: readonly (VerifiedRule & Placement)[], answeredBy: string): Promise<WriteSummary | null> => {
         const time = (options.now?.() ?? new Date()).toISOString();
         to.pending.push(
           ...rules.map((rule): ChangeStep => ({
-            operation: { op: "add", prefix: rule.prefix, label: "observed", text: rule.text, example: rule.example },
+            // A rule with a sub-section named goes to the end of it, and the first such rule creates it with its description (NEW-27, DOC-15).
+            operation: { op: "add", prefix: rule.prefix, label: "observed", text: rule.text, example: rule.example, ...(rule.subsection === undefined ? {} : { subsection: rule.subsection, ...(rule.description === undefined ? {} : { description: rule.description }) }) },
             evidence: evidenceFor(rule, revision, time, answeredBy),
           })),
         );
@@ -886,7 +950,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
             run.documents({ path, id: create.id });
             update(p.key, { id: create.id, path });
           },
-          write: async (rules: readonly VerifiedRule[], answeredBy: string): Promise<void> => {
+          write: async (rules: readonly (VerifiedRule & Placement)[], answeredBy: string): Promise<void> => {
             const to = task.own!;
             const isNew = to.create !== null;
             const summary = await write(to, rules, answeredBy);
@@ -956,6 +1020,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
           }
 
           const sent = new Set(batch.sent.map((f) => f.path));
+          for (const path of sent) answered.add(path);
           run.notAnalyzedAll((answer.response.left_out ?? []).filter((f) => sent.has(f.path)).map((f) => ({ what: f.path, reason: `read and left out: ${f.reason}` })));
           const [proposed, ...extra] = answer.response.documents;
           if (extra.length > 0) run.notAnalyzed(p.key, `the model answered with ${extra.length + 1} documents where one was asked for; only the first was used`);
@@ -1046,7 +1111,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
       /** The writing requests made, for the figures that take the estimate's place. */
       const written: PreparedRequest<WritingResponse>[] = [];
       /** Asks for a document's rules and gives them their citations (NEW-21). A string says why there are none to use. */
-      const askForRules = async (about: PlannedDocument | null, findings: readonly CheckedFinding[], id: string, got: Got): Promise<{ readonly rules: ComposedRule[]; readonly intent: string; readonly model: string } | string> => {
+      const askForRules = async (about: PlannedDocument | null, findings: readonly CheckedFinding[], id: string, got: Got): Promise<{ readonly rules: ComposedRule[]; readonly groups: readonly WrittenGroup[]; readonly intent: string; readonly model: string } | string> => {
         const request = writingOf(about, findings);
         written.push(request);
         let answer: ModelAnswer<WritingResponse>;
@@ -1056,12 +1121,12 @@ export async function documentCode(project: Project, options: DocumentOptions = 
           if (!(e instanceof ModelError) || e.kind === "cancelled") throw e;
           return e.message;
         }
-        const { rules, rejected } = composeRules(answer.response, findings, id);
+        const { rules, groups, rejected } = composeRules(answer.response, findings, id);
         const dropped = rejected.map(({ rule, reason: why }) => ({ rule, reason: why }));
         run.rejectEvidence(dropped);
         got.rejected.push(...dropped);
         if (rules.length === 0 && dropped.length > 0) return `none of the ${rulesOf(dropped.length)} it gave can be used; the first was dropped because ${dropped[0]!.reason}`;
-        return { rules, intent: answer.response.intent, model: answer.model };
+        return { rules, groups, intent: answer.response.intent, model: answer.model };
       };
       const leftOutOf = (rules: readonly ComposedRule[]): number => rules.reduce((n, r) => n + r.citationsLeftOut, 0);
       /** How many findings became how many rules, for people. */
@@ -1096,6 +1161,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
             continue;
           }
           const paths = new Set(sent.map((f) => f.path));
+          for (const path of paths) answered.add(path);
           run.notAnalyzedAll(answer.response.left_out.filter((f) => paths.has(f.path)).map((f) => ({ what: f.path, reason: `read and left out: ${f.reason}` })));
           // Evidence is checked against exactly what was sent (NEW-04): a citation of anything else is not one.
           const verified = verifyReading(answer.response, asSent(sent), id);
@@ -1136,7 +1202,12 @@ export async function documentCode(project: Project, options: DocumentOptions = 
           task.collect({ citationsLeftOut: leftOutOf(kept) });
           if (kept.length > 0) {
             if (task.own === null) task.name(to.create!, to.path);
-            await task.write(kept, answer.model);
+            // Which of the model's groups become sub-sections is decided here, over the rules that are written (NEW-27).
+            const placed = groupRules(kept, answer.groups, behavior, id, { rules: to.document ? activeRules(to.document).length : 0, subsections: to.document ? subSectionsOf(to.document) : [] });
+            const ungrouped = placed.rejected.map(({ rule, reason: why }) => ({ rule, reason: why }));
+            run.rejectEvidence(ungrouped);
+            got.rejected.push(...ungrouped);
+            await task.write(placed.rules, answer.model);
           }
         }
         // The rest of a feature joins its document, whether or not there is something to say about it.
@@ -1347,8 +1418,11 @@ export async function documentCode(project: Project, options: DocumentOptions = 
         if (r.state === "pending" || r.state === "running") results[i] = { ...r, state: "cancelled", ...(r.added.length > 0 ? { message: "stopped between two of its requests; the rules written before stay" } : {}) };
       });
       reason = "stopped on request";
+      noteCoverage(run);
       if (!run.finished) run.finish("cancelled", reason);
     } finally {
+      // A run that ends by itself, or on an error, has not said yet what it read.
+      noteCoverage(run);
       options.signal?.removeEventListener("abort", stop);
     }
   };
@@ -1408,6 +1482,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
     audit: final.audit ?? null,
     write,
     notAnalyzed: final.notAnalyzed,
+    coverage: final.coverage ?? null,
     errors: final.errors,
     worthConfirming: dryRun ? [] : await worthConfirming(project, documents, closing ? final : null),
   };

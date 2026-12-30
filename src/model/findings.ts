@@ -9,7 +9,7 @@ import type { OutboundItem } from "./outbound.ts";
 import { DATA_RULES, DECISION_GUIDE, KIND_GUIDE, LEVEL_GUIDE, citing, featureList, numbered, part, ruleText, tagger } from "./prompts.ts";
 import type { FeatureLine, KnownRule } from "./prompts.ts";
 import type { RequestType } from "./provider.ts";
-import { ReadingResponseSchema, WritingResponseSchema } from "./schema.ts";
+import { MIN_RULES_FOR_SUBSECTIONS, ReadingResponseSchema, WritingResponseSchema } from "./schema.ts";
 import type { ReadingResponse, WritingResponse } from "./schema.ts";
 import type { CheckedFinding } from "./verify.ts";
 
@@ -35,6 +35,8 @@ export interface WritingInput {
   readonly others: readonly KnownRule[];
   /** Only when the developer set a limit. */
   readonly maxRules?: number | undefined;
+  /** The names of the sub-sections the feature's document has already (NEW-27). */
+  readonly subsections?: readonly string[] | undefined;
 }
 
 const READER = `You read source code for SpecKeeper, a tool that keeps a written specification true to a project's code. You answer once, with structured output only. You have no other tools and need none.
@@ -114,6 +116,18 @@ const findingText = (f: CheckedFinding): string =>
     ...(f.confirm_hint === null ? [] : [`Looks like a decision: ${f.confirm_hint}`]),
   ].join("\n");
 
+/** In words: a number of rules in digits reads as one to aim for (NEW-03). */
+const IN_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+const FEW = IN_WORDS[MIN_RULES_FOR_SUBSECTIONS] ?? "a handful of";
+
+/** How a feature's rules are divided into sub-sections (NEW-27). What comes back is checked by `groupRules`. */
+const grouping = (subsections: readonly string[]): string[] => [
+  `- groups: do this last, and change no rule for it. When the rules you wrote fall into distinct parts of the feature, name each part under groups, as a heading of a few plain words such as "Placing bombs", and give each rule the name of its part as group. A rule that belongs to no part has group null; such rules are written first. When there are fewer than ${FEW} rules, or they are all about one thing, give no groups and leave every group null: a flat list is a good answer.`,
+  "- A group's description is one or two sentences on what its rules have in common: what the part is, in the words of the domain. It states no requirement of its own. Whatever must hold is said by a rule, so a description has no must, never, always, at most or at least, and no number that the findings of its rules do not have. Do not move detail out of a rule into a description, and do not write a rule to fill a group.",
+  "- A program checks the groups. One that no rule names is dropped. One that a single rule names, that would be the only one, or whose description is longer than two sentences or breaks the above, is not written, and its rules are written without a heading.",
+  ...(subsections.length > 0 ? [`- The document is divided into these sub-sections already: ${subsections.map((n) => JSON.stringify(n)).join(", ")}. Give a rule that belongs in one of them its name as group, exactly as written here. Such a group is not listed under groups: its description stays as it is.`] : []),
+];
+
 /** Which findings of a document are requirements, as its rules (NEW-20). */
 export const writingRequest: RequestType<WritingInput, WritingResponse> = {
   name: "write",
@@ -170,6 +184,7 @@ export const writingRequest: RequestType<WritingInput, WritingResponse> = {
         "- example: one concrete case, from what a finding's test shows when there is one.",
         "- confirm_hint: when the rule looks like a decision someone made that the code alone cannot justify, one sentence saying why a person should confirm it. Otherwise null.",
         "- intent: what this is for, in one sentence, without invented reasons.",
+        ...(feature === null ? [] : grouping(input.subsections ?? [])),
         ...(input.own.length > 0 ? ["- The document has the rules given as existing-rule already. Do not repeat them in any wording. Give only requirements they do not cover."] : []),
         ...(input.others.length > 0 ? ["- Other documents have the rules given as other-rule. What they state is not stated again here."] : []),
         "",

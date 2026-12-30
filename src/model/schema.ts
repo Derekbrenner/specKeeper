@@ -17,7 +17,7 @@ import { RelativePathSchema, relativePathProblem } from "../project/index.ts";
  */
 export const DEFAULT_MAX_RULES = 12;
 /** More than this is not an answer but a malfunction. */
-export const LIMITS = { documents: 20, rules: 50, evidence: 10, tests: 20, findings: 500, paths: 50, text: 1000, quote: 2000 } as const;
+export const LIMITS = { documents: 20, rules: 50, evidence: 10, tests: 20, findings: 500, groups: 30, paths: 50, text: 1000, quote: 2000 } as const;
 
 const SINGLE_LINE = /^[^\r\n\u2028\u2029]*$/;
 /** Also stated as a pattern, so the JSON Schema says it too. */
@@ -93,11 +93,27 @@ export const CodeFindingSchema = z.strictObject({
 /** The answer to a reading request: what a part of a feature's files shows. */
 export const ReadingResponseSchema = z.strictObject({ findings: z.array(CodeFindingSchema).max(LIMITS.findings), left_out: leftOut });
 
+/**
+ * A feature whose document comes to fewer rules than this is written as a
+ * flat list, whatever groups the model gives (NEW-27).
+ */
+export const MIN_RULES_FOR_SUBSECTIONS = 8;
+
+/** Wider than what is written: `groupRules` decides per group, so that one that is too long costs that group and not the answer. */
+const groupName = oneLine.max(200);
+
+/** A part of a feature, as the writing request names it: it becomes a sub-section of Requirements when it holds (NEW-27). */
+export const WrittenGroupSchema = z.strictObject({
+  name: groupName.describe("The part of the feature as a heading of a few plain words, such as Placing bombs"),
+  description: oneLine.describe("One or two sentences on what the rules of this part have in common. It states no requirement of its own"),
+});
+
 /** A rule as the writing request gives it. It cites nothing itself: that comes from the findings it names (NEW-21). */
 export const WrittenRuleSchema = ProposedRuleSchema.omit({ evidence: true, tests: true }).extend({
   text: itemText.describe("One requirement in one sentence of plain words"),
   example: itemText.describe("One concrete case, with details that illustrate the rule"),
   findings: z.array(z.int()).max(LIMITS.findings).describe("The numbers of all findings this rule rests on"),
+  group: groupName.nullable().optional().describe("The name of the group the rule belongs to, exactly as given under groups; null when it belongs to none"),
 });
 
 /** How much a wish weighs (NEW-20). A rule is written for a core wish only. */
@@ -118,6 +134,8 @@ export const WritingResponseSchema = z.strictObject({
     .describe("What the person who wanted this would have asked for, weighed, before any rule is written"),
   // As many as there can be findings: a lower limit is shown to the model, which then writes up to it.
   rules: z.array(WrittenRuleSchema).max(LIMITS.findings),
+  // Last, so that the rules are written as they would be without it. Optional: an answer without groups is a flat list.
+  groups: z.array(WrittenGroupSchema).max(LIMITS.groups).optional().describe("The distinct parts of the feature that rules name as their group; empty when the rules are few or all about one thing"),
 });
 
 /**
@@ -168,6 +186,7 @@ export type DocumentResponse = z.infer<typeof DocumentResponseSchema>;
 export type CodeFinding = z.infer<typeof CodeFindingSchema>;
 export type ReadingResponse = z.infer<typeof ReadingResponseSchema>;
 export type WrittenRule = z.infer<typeof WrittenRuleSchema>;
+export type WrittenGroup = z.infer<typeof WrittenGroupSchema>;
 export type WritingResponse = z.infer<typeof WritingResponseSchema>;
 export type Finding = z.infer<typeof FindingSchema>;
 export type SyncResponse = z.infer<typeof SyncResponseSchema>;

@@ -79,6 +79,16 @@ const WriteDocumentInput = z.strictObject({
     .max(MAX_SECTIONS)
     .optional()
     .describe("Prose sections to write, each replacing the section of that heading or added at the end. Sections not named stay as they are."),
+  subsections: z
+    .array(
+      z.strictObject({
+        name: z.string().max(120).describe("The sub-section's heading under Requirements, without ###, such as Blast shapes. It must exist: a sub-section is created by add_requirements, with the first rule that names it."),
+        description: z.string().max(10_000).describe("The description: one or two sentences of context that its rules share. No headings and no list items. It replaces the prose under the heading; an empty string takes it out."),
+      }),
+    )
+    .max(MAX_SECTIONS)
+    .optional()
+    .describe("Descriptions of sub-sections of Requirements to set or change, by name. The rules under them stay as they are."),
   allow_dirty: DIRTY,
 });
 
@@ -113,6 +123,8 @@ const AddRequirementsInput = z.strictObject({
         code: code.optional().describe("For basis code, needed: where the code shows the behavior. Every reference is checked: the file exists, the lines are in it, the quote is inside them."),
         tests: z.array(z.strictObject({ path, name: z.string().min(1).max(500).describe("The test's name exactly as written in the file.") })).max(MAX_REFERENCES).optional().describe("Tests that cover it. Named, never run."),
         refines: address.optional().describe("For a rule that restates a general rule with today's exact values: the general rule's address. The two are then shown together."),
+        subsection: z.string().max(120).optional().describe("The sub-section of Requirements the rule goes into, by its heading without ###, such as Blast shapes: the rule is put at the end of it. When the document has none of that name, the heading is added at the end of Requirements with the description and the rule under it. Left out, the rule goes after the last rule with its prefix."),
+        description: z.string().max(10_000).optional().describe("Only with subsection, and used only when the sub-section is created by this rule: one or two sentences of context that its rules share. A sub-section that exists keeps its own; change that with write_document."),
         tags: tagValues.optional().describe('Tags by dimension, such as {"feature": ["search"]}.'),
         note: z.string().max(MAX_NOTE_CHARS).optional().describe("Anything worth keeping about this one, for the audit trail."),
       }),
@@ -225,7 +237,8 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
     name: "get_document",
     title: "Read one document",
     description:
-      "Use it to read a document in full before changing it: its front matter, each prose section with its Markdown, and its requirements with label, text and examples, and for a rule that refines another, or is refined, the other's address. Read-only. For one requirement's citations and history use get_requirement.",
+      "Use it to read a document in full before changing it: its front matter, each prose section with its Markdown, and its requirements with label, text and examples, and for a rule that refines another, or is refined, the other's address. " +
+      "A rule under a sub-section heading of Requirements names it in subsection, and subsections lists each sub-section in file order with its description and the IDs of its rules. Read-only. For one requirement's citations and history use get_requirement.",
     input: GetDocumentInput,
     annotations: READ,
     call: async (input: z.infer<typeof GetDocumentInput>, context) => {
@@ -241,7 +254,8 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
       "Use it to create a document of the specification, and to write or replace the prose of one: its Intent and any other section, such as Boundaries, Parts or Flow, as well as its title, the code paths it covers and its links. " +
       `Kinds: ${KINDS}. ` +
       "For a new document give kind and title, and its paths and links; then add its rules with add_requirements. For one that exists, give only what is to change: each section given replaces the section of that heading, and everything else in the file stays byte for byte. " +
-      "It never writes Requirements, Examples or History, and never changes a rule. All or nothing: when a section is refused, nothing is written. The call is recorded with this tool's name; nothing is committed.",
+      "With subsections it sets or changes the description under a sub-section heading of Requirements, and leaves the rules there as they are. " +
+      "Apart from those descriptions it never writes Requirements, Examples or History, and never changes a rule. All or nothing: when a section or a description is refused, nothing is written. The call is recorded with this tool's name; nothing is committed.",
     input: WriteDocumentInput,
     annotations: { ...WRITE, idempotentHint: true },
     call: async (input: z.infer<typeof WriteDocumentInput>, context) => {

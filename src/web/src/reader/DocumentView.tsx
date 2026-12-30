@@ -6,6 +6,8 @@ import { StatusCounts } from "../components/Status.tsx";
 import { RichBody, RichLine } from "../components/RichText.tsx";
 import { DiagnosticLine, RuleCard } from "../components/RuleCard.tsx";
 import { formatRoute, targetRoute } from "../router.ts";
+import { SizeLine } from "./Size.tsx";
+import { ruleGroups, subSectionAnchor } from "./subsections.ts";
 
 const REL_WORDS: Record<string, [string, string]> = {
   depends_on: ["Depends on", "Depended on by"],
@@ -57,9 +59,11 @@ export function DocumentView({ document: doc, combined, labels, tag = null, sele
   const show = (label: RuleLabel): boolean => labels.size === 0 || labels.has(label);
   const eq = tag === null ? -1 : tag.indexOf("=");
   const tagged = (r: Document["rules"][number]): boolean => tag === null || (r.implementation?.tags[tag.slice(0, eq)] ?? []).includes(tag.slice(eq + 1));
-  const rules = doc.rules.filter((r) => show(r.label) && tagged(r));
   const history = doc.history.filter((r) => show(r.label) && tagged(r));
   const filtered = labels.size > 0 || tag !== null;
+  // Requirements in file order: the rules above the first sub-section heading, then each sub-section with its prose and rules (UI-18).
+  const groups = ruleGroups(doc, (r) => show(r.label) && tagged(r), filtered);
+  const shown = groups.reduce((n, g) => n + g.rules.length, 0);
   const fileDiagnostics = doc.diagnostics.filter((d) => d.ruleKey === null);
   const looseExamples = doc.loose.filter((l) => l.section === "examples");
   const looseHistory = doc.loose.filter((l) => l.section === "history");
@@ -115,6 +119,7 @@ export function DocumentView({ document: doc, combined, labels, tag = null, sele
             <span className="text-xs text-muted">{doc.counts.superseded + doc.counts.retired} archived</span>
           ) : null}
         </div>
+        {doc.state !== "unreadable" ? <SizeLine size={doc.size} /> : null}
         {doc.links.length + doc.linkedFrom.length + doc.paths.length + doc.mentionedBy.length > 0 ? (
           <div className="mt-3 space-y-1 text-sm">
             <Links links={doc.links} incoming={false} combined={combined} />
@@ -154,12 +159,24 @@ export function DocumentView({ document: doc, combined, labels, tag = null, sele
 
       {doc.rules.length > 0 || doc.state === "ok" ? (
         <section>
-          <SectionHeading count={filtered ? `${rules.length} of ${doc.rules.length} shown` : `${doc.rules.length}`}>Requirements</SectionHeading>
-          {rules.length > 0 ? (
-            <div className="space-y-2.5">{rules.map(card)}</div>
-          ) : (
-            <p className="text-sm text-muted">{doc.rules.length === 0 ? "This document has no rules under Requirements." : "No rule here matches what you are filtering by."}</p>
+          <SectionHeading count={filtered ? `${shown} of ${doc.rules.length} shown` : `${doc.rules.length}`}>Requirements</SectionHeading>
+          {groups.map(({ sub, rules }) =>
+            sub === null ? (
+              <div key="top" className="space-y-2.5">{rules.map(card)}</div>
+            ) : (
+              <section key={sub.line} data-subsection={sub.name} aria-labelledby={subSectionAnchor(doc.key, sub.line)}>
+                <h4 id={subSectionAnchor(doc.key, sub.line)} className="mb-2 mt-7 flex scroll-mt-32 items-baseline gap-3 text-[17px] font-semibold tracking-tight">
+                  {sub.name}
+                  <span className="text-xs font-normal text-faint">{filtered ? `${rules.length} of ${sub.rules} shown` : `${sub.rules}`}</span>
+                </h4>
+                {sub.rich ? <RichBody rich={sub.rich} className="mb-3 text-[15px]" /> : null}
+                {rules.length > 0 ? <div className="space-y-2.5">{rules.map(card)}</div> : <p className="text-sm text-muted">No rules under this heading.</p>}
+              </section>
+            ),
           )}
+          {groups.length === 0 ? (
+            <p className="text-sm text-muted">{doc.rules.length === 0 ? "This document has no rules under Requirements." : "No rule here matches what you are filtering by."}</p>
+          ) : null}
         </section>
       ) : null}
 

@@ -7,7 +7,7 @@
  * history. Nothing else in this file needs to change for them.
  */
 import { basename, posix } from "node:path";
-import { examplesFor, formatAddress, isLocalId, sliceBytes } from "../documents/index.ts";
+import { addSizes, documentSize, emptySize, examplesFor, formatAddress, isLocalId, sliceBytes } from "../documents/index.ts";
 import type { Diagnostic as SpecDiagnostic, Span, SpecDocument, SpecItem, SpecLocation, SpecSet } from "../documents/index.ts";
 import { NO_EXTRAS, statusInfo } from "./extras.ts";
 import type { Extras } from "./extras.ts";
@@ -251,6 +251,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
         label,
         marker: item.marker?.raw ?? null,
         section: item.section === "history" ? "history" : "requirements",
+        subsection: item.section === "history" ? null : item.subsection,
         supersededBy:
           target !== null
             ? { id: target, ruleKey: successor && successor !== item ? entry.ruleKeys.get(successor)! : null }
@@ -329,6 +330,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
       writable: !set.readOnlyPaths.has(doc.path),
       counts,
       statusCounts,
+      size: documentSize(doc),
       errors,
       notes: diagnostics.length - errors,
       paths: doc.meta?.paths ?? [],
@@ -350,6 +352,11 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
       rules: ruleList,
       history: historyList,
       loose,
+      // The sub-sections of Requirements in file order, each with its prose and the rules under it (UI-18).
+      subsections: doc.sections.flatMap((s) => s.subsections).map((sub) => {
+        const ruleKeys = sub.items.flatMap((item) => rules.get(item)?.key ?? []);
+        return { name: sub.name, line: sub.line, rules: ruleKeys.length, rich: sub.prose.trim() === "" ? null : toRich(sub.prose, renderer(entry, null, sub.name)), ruleKeys };
+      }),
       sections: doc.sections
         .filter((s) => s.role === "other" && s.hasContent)
         .map((s) => toSection(s.name, s.bodySpan, s.line)),
@@ -377,6 +384,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
         writable: false,
         counts: emptyCounts(),
         statusCounts: {},
+        size: emptySize(),
         errors,
         notes: diagnostics.length - errors,
         paths: [],
@@ -388,6 +396,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
         rules: [],
         history: [],
         loose: [],
+        subsections: [],
         sections: [],
         diagnostics,
       },
@@ -451,6 +460,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
     id: d.id,
     path: d.path,
     folder: d.folder,
+    subsections: d.subsections.map(({ name, line, rules }) => ({ name, line, rules })),
     title: d.title,
     kind: d.kind,
     status: d.status,
@@ -458,6 +468,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
     writable: d.writable,
     counts: d.counts,
     statusCounts: d.statusCounts,
+    size: d.size,
     errors: d.errors,
     notes: d.notes,
   });
@@ -490,7 +501,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
     modelVersion: MODEL_VERSION,
     revision,
     project: { name: basename(location.projectRoot), root: location.projectRoot, specRoot: location.specRoot },
-    totals: { documents: documents.length, rules: totalRules, status: totalStatus, errors: errors.length, notes: notes.length },
+    totals: { documents: documents.length, rules: totalRules, status: totalStatus, size: addSizes(documents.map((d) => d.size)), errors: errors.length, notes: notes.length },
     statuses: statusInfo(Object.keys(totalStatus)),
     groups,
     order: documents.map((d) => d.key),

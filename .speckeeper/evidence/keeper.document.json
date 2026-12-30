@@ -738,7 +738,7 @@
     },
     "NEW-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
       "time": "2026-12-29T22:23:21.628Z",
       "model": null,
       "digest": "sha256:1026230c2bf6cc91faa32b543f9d69f89d3c5c92ddbadd1db9f5c4cd88004548",
@@ -746,16 +746,24 @@
         {
           "path": "src/model/prompts.ts",
           "lines": [
-            118,
-            118
+            131,
+            131
           ],
-          "quote": "Each rule is one whole capability or mechanic with the conditions that matter, not one detail of it."
+          "quote": "Each rule is one whole capability or mechanic with the conditions that matter, not one detail of it"
         },
         {
           "path": "src/model/prompts.ts",
           "lines": [
-            210,
-            210
+            77,
+            77
+          ],
+          "quote": "- Do not narrate the implementation. Do not name private functions, variables or data structures."
+        },
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            223,
+            223
           ],
           "quote": "input.maxRules === undefined ? []"
         }
@@ -781,11 +789,12 @@
         "client": "claude-code 2.1.358"
       },
       "implemented": {
-        "commit": null,
+        "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T22:41:35.665Z",
-        "client": "claude-code 2.1.358"
+        "time": "2026-12-30T02:57:05.719Z",
+        "client": "claude-code 2.1.358",
+        "note": "Citations renewed after the prompt text moved; the wording asked of the model is unchanged."
       },
       "replaces": {
         "id": "NEW-03",
@@ -815,7 +824,7 @@
     },
     "NEW-04": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T06:23:30.044Z",
       "model": null,
       "digest": "sha256:3be45ce63ff9c3be6d8e3da0cfc76ad4ee632de37e2118a5d1f645efaff4a424",
@@ -831,10 +840,10 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            462,
-            485
+            870,
+            870
           ],
-          "quote": "operation: { op: \"add\", prefix: rule.prefix, label: \"observed\", text: rule.text, example: rule.example },"
+          "quote": "operation: { op: \"add\", prefix: rule.prefix, label: \"observed\", text: rule.text, example: rule.example,"
         }
       ],
       "tests": [
@@ -852,10 +861,10 @@
         }
       ],
       "implemented": {
-        "commit": "149be8d2630f166712dffe707b3dac733261764c",
+        "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:23:30.044Z",
+        "time": "2026-12-30T04:08:32.596Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -1424,18 +1433,64 @@
     },
     "NEW-16": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:74293282588bc942281294057f78bec35c4319ecde0afb996a10de225157cf37",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            544,
+            544
+          ],
+          "quote": "run.coverage(coverageOf(chosen, answered, run.record.notAnalyzed, states));"
+        },
+        {
+          "path": "src/cli/document.ts",
+          "lines": [
+            139,
+            139
+          ],
+          "quote": "chosen. Not read (${unread.length}):`, ...unread.map((u) => `  ${u.path}: ${u.reason}`)];"
+        },
+        {
+          "path": "src/server/runs.ts",
+          "lines": [
+            142,
+            142
+          ],
+          "quote": "coverage: run.outcome !== \"running\" ? (run.coverage ?? null) : null,"
+        },
+        {
+          "path": "src/web/src/pages/Activity.tsx",
+          "lines": [
+            904,
+            904
+          ],
+          "quote": "<Section title=\"How much was read\""
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/import.test.ts",
+          "name": "NEW-16: the run of an import says how much of the chosen source was read and names each file that was not, with the reason"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:40.988Z",
         "client": "claude-code 2.1.358",
         "note": "Audit of the web_space import, 2026-12-29: the owner asked for an import that produces a correct spec structure"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T02:55:33.028Z",
+        "client": "claude-code 2.1.358",
+        "note": "Coverage is kept in the run record, so the run page shows it after a server restart and for runs started in a terminal."
       }
     },
     "NEW-17": {
@@ -1603,10 +1658,10 @@
     },
     "NEW-20": {
       "origin": "hand",
-      "commit": "unknown",
-      "time": "2026-12-30T01:15:32.163Z",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "time": "2026-12-30T02:25:31.452Z",
       "model": null,
-      "digest": "sha256:bac17dbe22eb9680fbb986c8875910f86b4ad41ee2d6ea83c42dae63df8cfd45",
+      "digest": "sha256:1455f6afde836a5b8dbd22d6d5c23a3a9543268b602ac64f9fc044a7cbbf4eea",
       "sources": [
         {
           "path": "src/model/findings.ts",
@@ -1614,7 +1669,7 @@
             161,
             161
           ],
-          "quote": "core: they would have said it when they first described this to the builder"
+          "quote": "Three things are always core, however small"
         }
       ],
       "tests": [
@@ -1626,50 +1681,34 @@
       "entered": {
         "via": "cli",
         "tool": "adopt",
-        "time": "2026-12-30T01:15:32.163Z"
+        "time": "2026-12-30T02:25:31.452Z"
       },
       "implemented": {
-        "commit": null,
+        "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
         "by": "person",
         "tool": "implement",
-        "time": "2026-12-30T01:15:42.552Z"
+        "time": "2026-12-30T02:25:32.025Z"
       },
       "replaces": {
         "id": "NEW-20",
-        "text": null,
+        "text": "A mapped feature gets as many rules as it has requirements, with no number asked for. A rule states a product decision: what the person who wanted the product would tell the builder without being asked, however specific, with the numbers a person using it plans around. Before any rule is written, what that person might have asked for is listed and each wish is weighed as core or extra, and only a core wish gets a rule. A design detail the builder was free to settle, such as what a screen shows of a state the rules define, how things look, which key triggers a capability or how an automatic part goes about its job, is captured in no document, and neither is an engineering decision, such as a timeout, a retry, a tuning value, an input check or the handling of an error.",
         "sources": [
           {
-            "path": "src/model/prompts.ts",
+            "path": "src/model/findings.ts",
             "lines": [
-              89,
-              89
+              161,
+              161
             ],
-            "quote": "The test: would a person using it notice, and would the person who wanted it tell the builder?"
-          },
-          {
-            "path": "src/model/prompts.ts",
-            "lines": [
-              102,
-              102
-            ],
-            "quote": "An engineering decision is not captured, neither as a rule here nor in another document instead."
+            "quote": "core: they would have said it when they first described this to the builder"
           }
         ],
         "tests": [
           {
             "path": "test/document.test.ts",
             "name": "NEW-20: the writing request asks for product decisions and leaves engineering decisions out, with no number of rules to aim for"
-          },
-          {
-            "path": "test/document.test.ts",
-            "name": "NEW-20: few rules can come of many findings, and an import says how many"
-          },
-          {
-            "path": "test/document.test.ts",
-            "name": "NEW-20: when writing fails or is unusable the findings are not written as rules, and nothing is asked twice"
           }
         ],
-        "time": "2026-12-30T01:15:32.163Z"
+        "time": "2026-12-30T02:25:31.452Z"
       }
     },
     "NEW-21": {
@@ -1715,6 +1754,180 @@
         "tool": "mcp.mark_implemented",
         "time": "2026-12-29T22:41:36.332Z",
         "client": "claude-code 2.1.358"
+      }
+    },
+    "NEW-22": {
+      "origin": "hand",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "time": "2026-12-30T02:21:55.089Z",
+      "model": null,
+      "digest": "sha256:04f6fc0fd28618f88470284dbacbd36ac84668017f8a574a42d86584ae5d780e",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:21:55.089Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a reanalyze option with two modes: add to what exists, or overwrite from scratch with a warning."
+      }
+    },
+    "NEW-23": {
+      "origin": "hand",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "time": "2026-12-30T02:21:55.089Z",
+      "model": null,
+      "digest": "sha256:ea7bfc7b05ee56c377d296ed94affa6fe91024ed507b77143449142e8de03a68",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:21:55.089Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a reanalyze option with two modes: add to what exists, or overwrite from scratch with a warning."
+      }
+    },
+    "NEW-24": {
+      "origin": "hand",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "time": "2026-12-30T02:21:55.089Z",
+      "model": null,
+      "digest": "sha256:9717e5805ca59172c65681863374fd05c5753daea5dc20829c5cdc97c74d7f5c",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:21:55.089Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a reanalyze option with two modes: add to what exists, or overwrite from scratch with a warning."
+      }
+    },
+    "NEW-25": {
+      "origin": "hand",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "time": "2026-12-30T02:21:55.089Z",
+      "model": null,
+      "digest": "sha256:f2abf10eeedaa32d46fd642557596420c7d115c8bc30ae03f3e35b1131cb04c0",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:21:55.089Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a reanalyze option with two modes: add to what exists, or overwrite from scratch with a warning."
+      }
+    },
+    "NEW-26": {
+      "origin": "hand",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "time": "2026-12-30T02:21:55.089Z",
+      "model": null,
+      "digest": "sha256:2ee4dec5701ba526e9817d58b3e8efcd6c12661b52cfd5d0cb05d42bdd009fb0",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:21:55.089Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a reanalyze option with two modes: add to what exists, or overwrite from scratch with a warning."
+      }
+    },
+    "NEW-27": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:22.027Z",
+      "model": null,
+      "digest": "sha256:154b7459e96daa123b6907cec4a620208c8b8130fafcb8c329a4942b76edcc89",
+      "sources": [
+        {
+          "path": "src/model/findings.ts",
+          "lines": [
+            125,
+            126
+          ],
+          "quote": "- A group's description is one or two sentences on what its rules have in common"
+        },
+        {
+          "path": "src/model/verify.ts",
+          "lines": [
+            315,
+            321
+          ],
+          "quote": "if (sentences > 2) return `its description is ${sentences} sentences long, and one or two is what a description is`;"
+        },
+        {
+          "path": "src/model/verify.ts",
+          "lines": [
+            374,
+            374
+          ],
+          "quote": "if (total < MIN_RULES_FOR_SUBSECTIONS) {"
+        },
+        {
+          "path": "src/model/verify.ts",
+          "lines": [
+            403,
+            404
+          ],
+          "quote": "subsection: group.name.trim()"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1206,
+            1206
+          ],
+          "quote": "const placed = groupRules(kept, answer.groups, behavior, id,"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            870,
+            870
+          ],
+          "quote": "subsection: rule.subsection"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "NEW-27: a feature with distinct parts is written under sub-sections with a description each, and one with a few rules as a flat list"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "NEW-27: groups that rules name become sub-sections after the rules that name none, and a feature with few rules stays flat"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "NEW-27: a description is one or two sentences, with no number its rules' findings lack and no requirement of its own"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "NEW-27: the writing request for a feature asks for groups in words, names the sub-sections there are, and the implementation document is asked for none"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "NEW-27, DOC-15: the audit is told of sub-sections, and its corrections leave every heading and description as it was"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:22.027Z",
+        "client": "claude-code 2.1.358",
+        "note": "User chose sub-sections with a short description each as the middle ground, instead of a separate details section written by the import."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T04:05:52.797Z",
+        "client": "claude-code 2.1.358",
+        "note": "Threshold MIN_RULES_FOR_SUBSECTIONS = 8 (document total). That a description states no requirement is held by the prompt, the number check and a list of requirement words only; a requirement in other words passes. Not measured on the bomberman and web_space traces."
       }
     }
   }

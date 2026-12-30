@@ -237,7 +237,7 @@ export function planDocument(
   const effects: EditEffect[] = [];
   const skippedRules: SkippedRule[] = [];
   for (const { operation, evidence, expectText } of change.steps ?? []) {
-    const named = operation.op === "add" || operation.op === "allocate-ids" || operation.op === "drop-stale-tags" || operation.op === "set-section" || operation.op === "set-meta" ? null : (operation.id ?? null);
+    const named = operation.op === "add" || operation.op === "allocate-ids" || operation.op === "drop-stale-tags" || operation.op === "set-section" || operation.op === "set-subsection" || operation.op === "set-meta" ? null : (operation.id ?? null);
     if (named !== null) {
       const refusal = guard(doc, operation, named, rules[named] ?? null, expectText, context.actor);
       if (refusal) {

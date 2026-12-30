@@ -47,12 +47,14 @@ export {
   examplesFor,
   findRule,
   findSection,
+  findSubSection,
   parseDocument,
   staleTagIds,
+  subSectionKey,
   tagsFor,
   usedLocalIds,
 } from "./document.ts";
-export type { ItemSection, Marker, Section, SectionRole, SpecDocument, SpecItem } from "./document.ts";
+export type { ItemSection, Marker, Section, SectionRole, SpecDocument, SpecItem, SubSection } from "./document.ts";
 
 export {
   MAX_TAG_KEY_CHARS,
@@ -70,6 +72,9 @@ export type { Resolution, SpecSet } from "./set.ts";
 
 export { GENERATED_MARKER, isGeneratedBook, renderBook } from "./book.ts";
 export type { Book, BookEntry } from "./book.ts";
+
+export { CHARACTERS_PER_TOKEN, ProjectSizeSchema, SIZE_PARTS, SpecSizeSchema, addSizes, documentSize, emptySize, estimateTokens, formatSize, projectSize } from "./sizes.ts";
+export type { PartSize, ProjectSize, SizePart, SpecSize } from "./sizes.ts";
 
 export { loadSpecSet } from "./load.ts";
 export type { SpecLocation } from "./load.ts";

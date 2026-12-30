@@ -698,10 +698,11 @@ function build(accepted: readonly Accepted[], declared: ReadonlyMap<string, Prop
     const tags = tagsOf(f, self);
     if (decided(rule)) continue; // Its document need not even be written.
     const home = touch(f.by, rule.doc.id);
-    const add = (w: Work, id: string): void => {
+    // Where an added rule lands is DOC-15's: at the end of the sub-section named, else after the last rule with its prefix, else at the end of Requirements.
+    const add = (w: Work, id: string, subsection: string | null = null): void => {
       const own = Object.fromEntries(Object.entries(tags).filter(([, values]) => values.length > 0));
       w.adds.push({
-        operation: { op: "add", id, label: "observed", text: f.text, examples: [...f.examples], ...(Object.keys(own).length > 0 ? { tags: own } : {}) },
+        operation: { op: "add", id, label: "observed", text: f.text, examples: [...f.examples], ...(Object.keys(own).length > 0 ? { tags: own } : {}), ...(subsection === null ? {} : { subsection }) },
         ...(f.evidence === null ? {} : { evidence: f.evidence }),
       });
     };
@@ -712,7 +713,8 @@ function build(accepted: readonly Accepted[], declared: ReadonlyMap<string, Prop
     } else if (f.replace && f.examples.length < rule.examples.length) {
       // An example of the wrong behavior must not stay, and rewriting in place only ever adds: the rule is written anew under its ID.
       home.out.push(cut);
-      add(home, rule.id);
+      // In its own document it goes back into the sub-section it stood in, whose heading and prose the cut left standing.
+      add(home, rule.id, rule.item.subsection);
     } else {
       home.rewrites.push({ operation: { op: "rewrite", id: rule.id, text: f.text, ...(f.examples.length > 0 ? { examples: [...f.examples] } : {}), expectLabel: "observed" }, expectText: rule.item.text, ...(f.evidence === null ? {} : { evidence: f.evidence }) });
       retag(home, rule.id, tagsFor(rule.doc.document, rule.id), tags);

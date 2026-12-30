@@ -700,13 +700,91 @@
       "time": "2026-12-29T21:27:06.384Z",
       "model": null,
       "digest": "sha256:abb0f61d45b44aa4046416357c839259ad6136b345cf85b1b81d504de3272acd",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/server/start.ts",
+          "lines": [
+            200,
+            200
+          ],
+          "quote": "const work = pickFolders(p, { readme: true, signal: job.stop.signal, env: options.env }, { started: (id) => (job.runId = id), approve: async () => true });"
+        },
+        {
+          "path": "src/server/start.ts",
+          "lines": [
+            261,
+            261
+          ],
+          "quote": "...(mapped ? { features: body.features, about: body.about, audit: body.audit !== false } : {}),"
+        },
+        {
+          "path": "src/web/src/pages/Start.tsx",
+          "lines": [
+            321,
+            321
+          ],
+          "quote": "{plan.documents.length > 1 ? <Pick picking={picking} disabled={!plan.configured || atWork !== undefined} onPick={pick} /> : null}"
+        },
+        {
+          "path": "src/web/src/pages/Start.tsx",
+          "lines": [
+            129,
+            129
+          ],
+          "quote": "Only names and README headings are sent."
+        },
+        {
+          "path": "src/web/src/pages/Start.tsx",
+          "lines": [
+            330,
+            339
+          ],
+          "quote": "{found.features.map((f) => <FeatureRow key={f.name} feature={f} documents={byKey} ticked={selected} onToggleFeature={() => toggleFeature(f)} onToggleFolder={toggle} />)}"
+        },
+        {
+          "path": "src/web/src/runs/import.ts",
+          "lines": [
+            27,
+            41
+          ],
+          "quote": "return { paths: pathsFor(documents, taken), features: kept };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/import.test.ts",
+          "name": "UI-14: an import started from the page with the feature map runs the flow of document --pick: a document per feature, the last steps in the estimate, and the audit"
+        },
+        {
+          "path": "test/server/import.test.ts",
+          "name": "UI-14: an unticked feature or folder is not documented, and the audit can be left out"
+        },
+        {
+          "path": "test/server/import.test.ts",
+          "name": "UI-14: choosing folders by hand stays possible, and plans one document per folder with no last steps"
+        },
+        {
+          "path": "test/web/import.test.ts",
+          "name": "UI-14: the request of an import holds the ticked features with the globs of their ticked folders, and the paths that plan back to them"
+        },
+        {
+          "path": "test/pick.test.ts",
+          "name": "UI-14: looking at the plan asks no model; choosing folders does, and starts no documenting"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2026-12-29T21:27:06.384Z",
         "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T02:51:26.972Z",
+        "client": "claude-code 2.1.358",
+        "note": "The page posts the map's ticked features with the start request; the server passes them to documentCode as `speckeeper document --pick` does (features, about, closing audit). Without a map it plans by folder, as before."
       },
       "replaces": {
         "id": "UI-14",
@@ -740,34 +818,313 @@
     },
     "UI-15": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:41.368Z",
       "model": null,
       "digest": "sha256:1025de062e802b7514e31d62129694841cb44d5f7b17c4043bff1d1fae9dd48a",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/web/src/reader/Overview.tsx",
+          "lines": [
+            223,
+            223
+          ],
+          "quote": "{totals.rules.confirmed + totals.rules.observed + totals.rules.disputed > 0 ? <AuditButton /> : null}"
+        },
+        {
+          "path": "src/web/src/reader/Overview.tsx",
+          "lines": [
+            116,
+            116
+          ],
+          "quote": "const request: StartRunRequest = { command: \"audit\", ...(acceptNoUndo ? { acceptNoUndo: true } : {}) };"
+        },
+        {
+          "path": "src/server/start.ts",
+          "lines": [
+            324,
+            324
+          ],
+          "quote": "auditSpec("
+        },
+        {
+          "path": "src/server/start.ts",
+          "lines": [
+            469,
+            469
+          ],
+          "quote": "if (body.command === \"audit\") return startAudit(opened, body);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/import.test.ts",
+          "name": "UI-15, UI-16: an audit is started from the page, waits with what it would send and its cost, then runs without another answer; its run shows the corrections and can be undone once"
+        },
+        {
+          "path": "test/server/import.test.ts",
+          "name": "UI-15: without Git an audit starts only once that is accepted, and a dry run corrects nothing"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:41.368Z",
         "client": "claude-code 2.1.358",
         "note": "The owner asked to run an audit headless from the UI, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T02:51:27.129Z",
+        "client": "claude-code 2.1.358",
+        "note": "The audit is one more command of API.startRun: the run waits with its preview for API.approveRun on its page, then runs in the server process. Without Git the page asks once, before starting (acceptNoUndo)."
       }
     },
     "UI-16": {
       "origin": "hand",
-      "commit": "c1edcec93942a011e1914277e97cd3af68cee3d3",
+      "commit": "unknown",
       "time": "2026-12-29T21:27:41.368Z",
       "model": null,
       "digest": "sha256:3a0f7f9aad0c837fd431209c565b40fc86e259f50ef75ed2d2dff5f250945f2e",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/web/src/runs/Audit.tsx",
+          "lines": [
+            192,
+            193
+          ],
+          "quote": "{specSize(audit.before)}"
+        },
+        {
+          "path": "src/web/src/runs/Audit.tsx",
+          "lines": [
+            118,
+            123
+          ],
+          "quote": "{c.before.map((b) => <Wording key={b.address} label=\"Was\" address={b.address} text={b.text} />)}"
+        },
+        {
+          "path": "src/web/src/runs/Audit.tsx",
+          "lines": [
+            209,
+            225
+          ],
+          "quote": "<div data-audit-suggestions=\"\">"
+        },
+        {
+          "path": "src/web/src/runs/Audit.tsx",
+          "lines": [
+            148,
+            160
+          ],
+          "quote": "postJson(scoped(API.undoAudit), { id: runId, acceptNoUndo: true }, UndoAuditResponseSchema).then("
+        },
+        {
+          "path": "src/server/runs.ts",
+          "lines": [
+            48,
+            52
+          ],
+          "quote": "return kept === null || kept.runId !== run.id ? null : { possible: kept.changed.length === 0, changed: [...kept.changed] };"
+        },
+        {
+          "path": "src/server/start.ts",
+          "lines": [
+            629,
+            631
+          ],
+          "quote": "const report = await undoAudit(p, { yes: body.acceptNoUndo === true, env: options.env }).catch(fail);"
+        },
+        {
+          "path": "src/web/src/pages/Activity.tsx",
+          "lines": [
+            893,
+            893
+          ],
+          "quote": "<AuditPanel runId={run.id} audit={run.audit} undo={data.auditUndo} />"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/import.test.ts",
+          "name": "UI-15, UI-16: an audit is started from the page, waits with what it would send and its cost, then runs without another answer; its run shows the corrections and can be undone once"
+        },
+        {
+          "path": "test/web/import.test.ts",
+          "name": "UI-16: an audit's corrections are grouped by kind in the order the command prints them"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2026-12-29T21:27:41.368Z",
         "client": "claude-code 2.1.358",
         "note": "The owner asked to run an audit headless from the UI, 2026-12-29"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T02:51:27.271Z",
+        "client": "claude-code 2.1.358",
+        "note": "Shown from the run record's `audit`, for an audit run and for an import that ended with one. Undo is API.undoAudit; the button is offered only while the kept copy is this run's and no file has changed since."
+      }
+    },
+    "UI-17": {
+      "origin": "hand",
+      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "time": "2026-12-30T02:21:55.300Z",
+      "model": null,
+      "digest": "sha256:fe8fcac8b97ff32fa59366091c86ef16f705140db8751944ce1a339d3362252f",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:21:55.300Z",
+        "client": "claude-code 2.1.358",
+        "note": "Workspace side of the add-or-overwrite import choice the user asked for."
+      }
+    },
+    "UI-18": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:21.868Z",
+      "model": null,
+      "digest": "sha256:8d54283ed3dc77c9d825216e53be16e8217e376b7d47f320dc042a7cabdcf9ab",
+      "sources": [
+        {
+          "path": "src/web/src/reader/subsections.ts",
+          "lines": [
+            20,
+            30
+          ],
+          "quote": "if (rules.length > 0 || !filtered) groups.push({ sub, rules });"
+        },
+        {
+          "path": "src/web/src/reader/DocumentView.tsx",
+          "lines": [
+            163,
+            176
+          ],
+          "quote": "{sub.rich ? <RichBody rich={sub.rich} className=\"mb-3 text-[15px]\" /> : null}"
+        },
+        {
+          "path": "src/web/src/reader/Sidebar.tsx",
+          "lines": [
+            79,
+            81
+          ],
+          "quote": "{doc.subsections.map((sub) => ("
+        },
+        {
+          "path": "src/server/snapshot.ts",
+          "lines": [
+            356,
+            359
+          ],
+          "quote": "const ruleKeys = sub.items.flatMap((item) => rules.get(item)?.key ?? []);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/reader.test.ts",
+          "name": "UI-18: a document lists its sub-sections in file order, each with its prose as rich text and the rules under it, a rule names its sub-section, and the contents list them under the document"
+        },
+        {
+          "path": "test/web/subsections.test.ts",
+          "name": "UI-18: the reader shows the rules above the first heading first, then each sub-section with its rules in file order, and a filter leaves out a sub-section with nothing to show"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:21.868Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for nested sub-sections in the reader and token readouts with breakdowns and totals."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T04:03:15.281Z",
+        "client": "claude-code 2.1.358",
+        "note": "The sidebar lists the sub-sections of the document that is open. Under a label or tag filter a sub-section with no rule to show is left out; unfiltered, one without rules shows its heading and prose. Rendering was type-checked, not looked at in a browser."
+      }
+    },
+    "UI-19": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-30T02:25:21.868Z",
+      "model": null,
+      "digest": "sha256:073ee479928289e81cb5354e5e09ba3df5b07ff06f96a268961a19631dad0d2d",
+      "sources": [
+        {
+          "path": "src/server/snapshot.ts",
+          "lines": [
+            332,
+            332
+          ],
+          "quote": "size: documentSize(doc),"
+        },
+        {
+          "path": "src/server/snapshot.ts",
+          "lines": [
+            496,
+            496
+          ],
+          "quote": "size: addSizes(documents.map((d) => d.size))"
+        },
+        {
+          "path": "src/web/src/reader/sizes.ts",
+          "lines": [
+            20,
+            20
+          ],
+          "quote": "export function sizeRows(size: SpecSize): SizeRow[] {"
+        },
+        {
+          "path": "src/web/src/reader/Overview.tsx",
+          "lines": [
+            228,
+            228
+          ],
+          "quote": "{sizeLine(totals.size)}"
+        },
+        {
+          "path": "src/web/src/reader/DocumentView.tsx",
+          "lines": [
+            119,
+            119
+          ],
+          "quote": "<SizeLine size={doc.size} />"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/reader.test.ts",
+          "name": "UI-19: the overview and each document carry the size by part, with counts, characters and estimated tokens, and the documents add up to the project"
+        },
+        {
+          "path": "test/sizes.test.ts",
+          "name": "UI-19: the reader's rows are rules, examples, prose, decisions, the rest and the total, each with characters and estimated tokens, and counts where there is something to count"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-30T02:25:21.868Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for nested sub-sections in the reader and token readouts with breakdowns and totals."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-30T03:53:19.842Z",
+        "client": "claude-code 2.1.358"
       }
     }
   }

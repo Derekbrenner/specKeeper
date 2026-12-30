@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { parseDocument } from "../src/documents/index.ts";
 import { EditOperationSchema, applyOperation, applyOperations, createDocument, parseOperation } from "../src/edits/index.ts";
+import { setSubSectionProse } from "../src/edits/apply.ts";
 import type { EditFailure, EditOperation, EditResult, EditSuccess } from "../src/edits/index.ts";
 import { PROJECT_ROOT, assertSpansExact, spec, text, utf8 } from "./helpers.ts";
 
@@ -230,8 +231,9 @@ test("DOC-06: mixed line endings, BOM, comments, unknown fields and sections sur
     "## Intent\r\nTiming.  \n\n<!-- keep -->\n## Requirements\r\n- [A-01] {observed} One.\r\n- [B-01] Two.\n\n" +
     "## Notes\n- [A-01] not an item\r\n\n## Examples\n- [A-01] e1\r\n- [B-01] e2\n\n\n";
   const added = edit(original, { op: "add", prefix: "A", label: "observed", text: "Three.", example: "e3" });
-  // Each new line copies the ending of the item before it: LF after B-01 in both lists.
-  assert.equal(added, original.replace("- [B-01] Two.\n", "- [B-01] Two.\n- [A-02] {observed} Three.\n").replace("- [B-01] e2\n", "- [B-01] e2\n- [A-02] e3\n"));
+  // Each new line copies the ending of the item before it: the rule goes after A-01, the last rule with
+  // its prefix (DOC-15), and ends in CRLF as that does; the example goes after B-01 and ends in LF.
+  assert.equal(added, original.replace("- [A-01] {observed} One.\r\n", "- [A-01] {observed} One.\r\n- [A-02] {observed} Three.\r\n").replace("- [B-01] e2\n", "- [B-01] e2\n- [A-02] e3\n"));
 
   const all = edit(
     original,
@@ -502,7 +504,7 @@ test("a sequence is all or nothing and names the operation that failed", () => {
       { op: "add", prefix: "LASER", label: "observed", text: "Third." },
     ]),
   );
-  assert.deepEqual(out.document.rules.map((r) => `${r.id}:${r.label}`), ["HIT-01:observed", "AUTOCANNON-01:observed", "LASER-02:confirmed", "LASER-03:observed"]);
+  assert.deepEqual(out.document.rules.map((r) => `${r.id}:${r.label}`), ["HIT-01:observed", "LASER-02:confirmed", "LASER-03:observed", "AUTOCANNON-01:observed"]);
   assert.deepEqual(out.document.history.map((r) => `${r.id}:${r.role}`), ["LASER-01:rule", "LASER-01:example"]);
   assert.deepEqual(applyOperations(input, []).ok && applyOperations(input, []), { ok: true, bytes: input, changed: false, document: parseDocument(input, "document.md"), effects: [] });
 });
@@ -573,5 +575,197 @@ test("paths and links can be given to a document that has none, whatever else it
       const { meta } = parseDocument(result.bytes, "specs/a.md");
       assert.deepEqual([meta?.paths, meta?.links], [["src/a.ts", "src/b/**"], [{ rel: "depends_on", target: "e.f" }]]);
     }
+  }
+});
+
+// --- Sub-sections of Requirements (DOC-14, DOC-15) ----------------------------
+
+const sub = (name: string): Buffer => readFileSync(join(PROJECT_ROOT, "test/data/subsections", name));
+const SHAPE_IDS = ["SHAPE-01", "SHAPE-02", "SHAPE-03", "SHAPE-04", "SHAPE-05"];
+const REMOVE_SHAPES: EditOperation[] = [
+  { op: "cut", id: "SHAPE-01" },
+  { op: "cut", id: "SHAPE-02" },
+  { op: "cut", id: "SHAPE-03" },
+  { op: "remove", id: "SHAPE-04" },
+  { op: "remove", id: "SHAPE-05" },
+];
+/** Every sub-section's heading line and prose, as the bytes of the file have them. */
+const headingsAndProse = (bytes: Uint8Array): string[] => {
+  const doc = parseDocument(bytes, "document.md");
+  return doc.sections.flatMap((s) => s.subsections).map((s) => text(doc.bytes.subarray(s.headingSpan.start, s.headingSpan.end)) + "|" + text(doc.bytes.subarray(s.proseSpan.start, s.proseSpan.end)));
+};
+
+test("DOC-15: a rule added with no place named goes right after the last rule with its prefix, inside its sub-section", () => {
+  const op: EditOperation = { op: "add", prefix: "SHAPE", label: "confirmed", text: "A plus blast is a cross blast of range one.", example: "A plus blast burns five tiles." };
+  const result = ok(applyOperation(sub("bombs.md"), op));
+  // SHAPE-06 right after SHAPE-05 inside `### Blast shapes`, and not at the end of Requirements, which is under `### Fuses`.
+  sameBytes(result.bytes, sub("added.md"));
+  assert.deepEqual(result.effects, [{ op: "add", id: "SHAPE-06", label: "confirmed", changed: true }]);
+  assert.deepEqual(result.document.rules.map((r) => [r.id, r.subsection]).slice(5), [["SHAPE-05", "Blast shapes"], ["SHAPE-06", "Blast shapes"], ["FUSE-01", "Fuses"]]);
+  sameBytes(ok(applyOperation(crlf(sub("bombs.md")), op)).bytes, crlf(sub("added.md")));
+
+  // The last rule with the prefix may stand above the first heading: the new one joins it there, in no sub-section.
+  const top = ok(applyOperation(sub("bombs.md"), { op: "add", prefix: "BOMB", label: "observed", text: "A bomb blocks the tile it is on." }));
+  assert.equal(text(top.bytes), text(sub("bombs.md")).replace("is placed.\n\n### Blast", "is placed.\n- [BOMB-02] {observed} A bomb blocks the tile it is on.\n\n### Blast"));
+  assert.deepEqual(top.document.rules.slice(0, 2).map((r) => [r.id, r.subsection]), [["BOMB-01", null], ["BOMB-02", null]]);
+
+  // With no rule of its prefix anywhere, it goes to the end of Requirements.
+  const end = ok(applyOperation(sub("bombs.md"), { op: "add", prefix: "WALL", label: "observed", text: "A wall stops a blast." }));
+  assert.equal(text(end.bytes), text(sub("bombs.md")).replace("halves the delay.\n", "halves the delay.\n- [WALL-01] {observed} A wall stops a blast.\n"));
+  for (const r of [result, top, end]) assert.deepEqual(headingsAndProse(r.bytes), headingsAndProse(sub("bombs.md")));
+});
+
+test("DOC-15: a rule added with a sub-section named goes to the end of that sub-section, which is created with its description when it is missing", () => {
+  // Named, it goes there whatever its prefix; the name is matched without regard to case.
+  const named = ok(applyOperation(sub("bombs.md"), {
+    op: "add", id: "TIMER-01", label: "observed", subsection: "fuses", description: "Not used: the sub-section exists.",
+    text: "A remote bomb has no fuse and waits for its trigger.", example: "A remote bomb placed at 0:10 is still there at 0:30.",
+  }));
+  sameBytes(named.bytes, sub("added-named.md"));
+  assert.equal(named.document.rules.at(-1)!.subsection, "Fuses");
+  // A named place wins over the prefix: SHAPE-06 named into Fuses does not go after SHAPE-05.
+  const moved = ok(applyOperation(sub("bombs.md"), { op: "add", prefix: "SHAPE", label: "observed", subsection: "Fuses", text: "A delayed blast." }));
+  assert.deepEqual(moved.document.rules.map((r) => r.id).slice(-2), ["FUSE-01", "SHAPE-06"]);
+
+  // A sub-section the document does not have: heading, the given sentence and the rule at the end of Requirements.
+  const op: EditOperation = {
+    op: "add", prefix: "CHAIN", label: "confirmed", subsection: "Chain reactions", description: "A blast that reaches another bomb sets it off.\n",
+    text: "A bomb hit by a blast explodes on the next tick.", example: "Two bombs side by side explode one tick apart.",
+  };
+  const created = ok(applyOperation(sub("bombs.md"), op));
+  sameBytes(created.bytes, sub("added-created.md"));
+  sameBytes(ok(applyOperation(crlf(sub("bombs.md")), op)).bytes, crlf(sub("added-created.md")));
+  assert.deepEqual(headingsAndProse(created.bytes).slice(0, 2), headingsAndProse(sub("bombs.md")));
+  // The next rule for it finds it, and its description is not written a second time.
+  const again = ok(applyOperation(created.bytes, { op: "add", prefix: "CHAIN", label: "observed", subsection: "Chain reactions", description: "Other words.", text: "Chains have no limit." }));
+  assert.equal(text(again.bytes), text(created.bytes).replace("on the next tick.\n", "on the next tick.\n- [CHAIN-02] {observed} Chains have no limit.\n"));
+
+  // Without a description only the heading is written; into empty or missing Requirements too.
+  const flat = spec({ body: "## Intent\nI.\n\n## Requirements\n- [A-01] {observed} One.\n\n## Examples\n- [A-01] e1\n" });
+  assert.equal(
+    edit(flat, { op: "add", id: "B-01", label: "observed", subsection: "Second part", text: "Two." }),
+    flat.replace("One.\n", "One.\n\n### Second part\n\n- [B-01] {observed} Two.\n"),
+  );
+  const scaffold = spec({ body: "## Intent\nI.\n\n## Requirements\n\n## Examples\n" });
+  assert.equal(
+    edit(scaffold, { op: "add", id: "B-01", label: "observed", subsection: "First part", description: "About it.", text: "Two." }),
+    scaffold.replace("## Requirements\n", "## Requirements\n\n### First part\n\nAbout it.\n\n- [B-01] {observed} Two.\n"),
+  );
+  assert.equal(
+    edit(spec({ body: "## Intent\nI.\n" }), { op: "add", id: "B-01", label: "observed", subsection: "First part", text: "Two." }),
+    spec({ body: "## Intent\nI.\n\n## Requirements\n\n### First part\n\n- [B-01] {observed} Two.\n" }),
+  );
+  const made = ok(createDocument({ id: "a.b", kind: "behavior", title: "T", rules: [
+    { prefix: "A", label: "observed", text: "One." },
+    { prefix: "B", label: "observed", text: "Two.", subsection: "Part", description: "What the part is about." },
+    { prefix: "A", label: "observed", text: "Three." },
+  ] }));
+  assert.ok(text(made.bytes).endsWith("## Requirements\n- [A-01] {observed} One.\n- [A-02] {observed} Three.\n\n### Part\n\nWhat the part is about.\n\n- [B-01] {observed} Two.\n\n## Examples\n"), text(made.bytes));
+
+  // A description belongs to a sub-section, and neither it nor the name may start something else.
+  const bad = (extra: object): EditFailure => refused(applyOperation(sub("bombs.md"), { op: "add", prefix: "X", label: "observed", text: "T.", ...extra } as EditOperation));
+  assert.equal(bad({ description: "Alone." }).reason, "invalid-operation");
+  assert.equal(bad({ subsection: "### Hashes" }).reason, "invalid-operation");
+  assert.equal(bad({ subsection: "Two\nlines" }).reason, "invalid-operation");
+  assert.equal(bad({ subsection: "New", description: "- [Y-01] A rule in disguise." }).reason, "invalid-operation");
+  assert.equal(bad({ subsection: "New", description: "### Another heading" }).reason, "invalid-operation");
+  assert.equal(bad({ subsection: "New", description: "Text.\n\n## Examples" }).reason, "invalid-operation");
+  assert.equal(bad({ subsection: "Closed #" }).reason, "invalid-operation");
+});
+
+test("DOC-15: rewording a rule in a sub-section changes its own text and nothing else", () => {
+  const result = ok(applyOperation(sub("bombs.md"), {
+    op: "rewrite", id: "SHAPE-02",
+    text: "A line blast reaches along the way the player faced and nowhere else.",
+    example: "A player facing north places a line bomb: only tiles to the north burn.",
+  }));
+  sameBytes(result.bytes, sub("reworded.md"));
+  assert.equal(result.document.rules.find((r) => r.id === "SHAPE-02")!.subsection, "Blast shapes");
+  assert.deepEqual(headingsAndProse(result.bytes), headingsAndProse(sub("bombs.md")));
+  // A marker set on a rule in a sub-section, too.
+  const marked = ok(applyOperation(sub("bombs.md"), { op: "set-marker", id: "SHAPE-04", label: "confirmed" }));
+  assert.equal(text(marked.bytes), text(sub("bombs.md")).replace("[SHAPE-04] {observed} ", "[SHAPE-04] "));
+});
+
+test("DOC-15: moving a rule out of a sub-section, to History or to another document, takes its own lines and nothing else", () => {
+  const retired = ok(applyOperation(sub("bombs.md"), { op: "retire", id: "SHAPE-03" }));
+  sameBytes(retired.bytes, sub("moved.md"));
+  sameBytes(ok(applyOperation(crlf(sub("bombs.md")), { op: "retire", id: "SHAPE-03" })).bytes, crlf(sub("moved.md")));
+  assert.deepEqual(headingsAndProse(retired.bytes), headingsAndProse(sub("bombs.md")));
+  assert.deepEqual(retired.document.history.map((i) => [i.id, i.subsection]), [["SHAPE-03", null], ["SHAPE-03", null]]);
+
+  // Cut for another document: the same lines go, and nothing is left behind.
+  const cut = ok(applyOperation(sub("bombs.md"), { op: "cut", id: "SHAPE-03" }));
+  assert.equal(text(cut.bytes), text(sub("moved.md")).slice(0, text(sub("moved.md")).indexOf("\n## History")));
+
+  // A superseded rule's replacement goes after the last rule with its prefix, inside the sub-section.
+  const superseded = ok(applyOperation(sub("bombs.md"), { op: "supersede", id: "SHAPE-02", text: "A line blast reaches both ways along the player's facing.", example: "Facing east, tiles east and west burn." }));
+  assert.deepEqual(superseded.document.rules.map((r) => r.id), ["BOMB-01", "SHAPE-01", "SHAPE-03", "SHAPE-04", "SHAPE-05", "SHAPE-06", "FUSE-01"]);
+  assert.equal(superseded.document.rules[5]!.subsection, "Blast shapes");
+  assert.deepEqual(headingsAndProse(superseded.bytes), headingsAndProse(sub("bombs.md")));
+  // With no rule of its prefix left, the replacement stays in the sub-section the old rule stood in,
+  // or above the first heading when the old rule stood there.
+  const only = ok(applyOperation(sub("bombs.md"), { op: "supersede", id: "FUSE-01", text: "A short fuse takes a second off.", example: "Placed at 0:10, it explodes at 0:12." }));
+  assert.deepEqual(only.document.rules.map((r) => [r.id, r.subsection]).at(-1), ["FUSE-02", "Fuses"]);
+  assert.ok(text(only.bytes).includes("<!-- kept: no blank line around this prose -->\n\n- [FUSE-02] A short fuse takes a second off.\n\n## Examples\n"), text(only.bytes));
+  const above = ok(applyOperation(sub("bombs.md"), { op: "supersede", id: "BOMB-01", text: "A bomb explodes two seconds after it is placed.", example: "Placed at 0:10, it explodes at 0:12." }));
+  assert.deepEqual(above.document.rules.map((r) => [r.id, r.subsection])[0], ["BOMB-02", null]);
+  assert.ok(text(above.bytes).includes("## Requirements\n- [BOMB-02] A bomb explodes two seconds after it is placed.\n\n### Blast shapes\n"), text(above.bytes));
+  for (const r of [only, above]) assert.deepEqual(headingsAndProse(r.bytes), headingsAndProse(sub("bombs.md")));
+});
+
+test("DOC-15: removing every rule of a sub-section leaves its heading and prose standing, and a rule can be added to it again", () => {
+  const removed = ok(applyOperations(sub("bombs.md"), REMOVE_SHAPES));
+  sameBytes(removed.bytes, sub("removed.md"));
+  sameBytes(ok(applyOperations(crlf(sub("bombs.md")), REMOVE_SHAPES)).bytes, crlf(sub("removed.md")));
+  // The heading and its two sentences stand, byte for byte, with no rule under them.
+  assert.deepEqual(headingsAndProse(removed.bytes), headingsAndProse(sub("bombs.md")));
+  const shapes = removed.document.sections.flatMap((s) => s.subsections)[0]!;
+  assert.deepEqual([shapes.name, shapes.items.length, shapes.prose.split(". ").length], ["Blast shapes", 0, 2]);
+  assert.deepEqual(removed.document.rules.map((r) => r.id), ["BOMB-01", "FUSE-01"]);
+  assert.equal(removed.document.rules.some((r) => SHAPE_IDS.includes(r.id!)), false);
+
+  // Named, a new rule goes under the prose that stayed, one blank line apart, and the file is otherwise as it was.
+  const back = ok(applyOperation(removed.bytes, { op: "add", id: "SHAPE-06", label: "observed", subsection: "Blast shapes", text: "A plus blast." }));
+  assert.equal(text(back.bytes), text(removed.bytes).replace("bomb's range.\n\n\n### Fuses", "bomb's range.\n\n- [SHAPE-06] {observed} A plus blast.\n\n### Fuses"));
+  assert.deepEqual(headingsAndProse(back.bytes), headingsAndProse(sub("bombs.md")));
+
+  // A sub-section that is nothing but its heading, at the very end of the file, takes a rule as well.
+  const bare = spec({ body: "## Requirements\n- [A-01] {observed} One.\n\n### Later" });
+  assert.equal(edit(bare, { op: "add", id: "B-01", label: "observed", subsection: "Later", text: "Two." }), `${bare}\n\n- [B-01] {observed} Two.`);
+  // With no place named and no rule of its prefix, the end of Requirements is the end of its last sub-section.
+  assert.equal(edit(bare, { op: "add", id: "B-01", label: "observed", text: "Two." }), `${bare}\n\n- [B-01] {observed} Two.`);
+});
+
+test("a sub-section's prose is set without touching its heading or its rules", () => {
+  const before = text(sub("bombs.md"));
+  const set = ok(setSubSectionProse(sub("bombs.md"), "Blast shapes", "Every shape starts at the bomb's tile.\nWalls stop all of them.\n\n"));
+  assert.equal(text(set.bytes), before.replace("Every shape starts at the bomb's tile and stops at the first wall. No shape reaches\nfurther than the bomb's range.\n", "Every shape starts at the bomb's tile.\nWalls stop all of them.\n"));
+  assert.deepEqual(set.effects, [{ op: "section", heading: "Blast shapes", changed: true }]);
+  assert.deepEqual(set.document.rules.map((r) => [r.id, r.subsection]), parseDocument(sub("bombs.md"), "document.md").rules.map((r) => [r.id, r.subsection]));
+
+  // Prose that stood without blank lines gets them; taking prose out leaves one blank line under the heading.
+  const fuses = ok(setSubSectionProse(sub("bombs.md"), "fuses", "When a bomb goes off."));
+  assert.equal(text(fuses.bytes), before.replace("### Fuses\nA fuse decides when a bomb goes off. <!-- kept: no blank line around this prose -->\n", "### Fuses\n\nWhen a bomb goes off.\n\n"));
+  const none = ok(setSubSectionProse(sub("bombs.md"), "Blast shapes", ""));
+  assert.equal(text(none.bytes), before.replace("### Blast shapes\n\nEvery shape starts at the bomb's tile and stops at the first wall. No shape reaches\nfurther than the bomb's range.\n\n", "### Blast shapes\n\n"));
+
+  // The same text again changes nothing and hands back the input.
+  const same = ok(setSubSectionProse(sub("bombs.md"), "Blast shapes", "Every shape starts at the bomb's tile and stops at the first wall. No shape reaches\nfurther than the bomb's range."));
+  assert.deepEqual([same.changed, text(same.bytes)], [false, before]);
+
+  // A sub-section with no rules, in the middle and at the very end of a file.
+  const removed = text(sub("removed.md"));
+  assert.equal(text(ok(setSubSectionProse(sub("removed.md"), "Blast shapes", "Shapes come later.")).bytes), removed.replace("Every shape starts at the bomb's tile and stops at the first wall. No shape reaches\nfurther than the bomb's range.\n", "Shapes come later.\n"));
+  const bare = spec({ body: "## Requirements\n- [A-01] {observed} One.\n\n### Later" });
+  assert.equal(text(ok(setSubSectionProse(utf8(bare), "Later", "Soon.")).bytes), `${bare}\n\nSoon.`);
+  const crlfSet = ok(setSubSectionProse(crlf(sub("bombs.md")), "Blast shapes", "One line.\nAnother."));
+  assert.ok(text(crlfSet.bytes).includes("### Blast shapes\r\n\r\nOne line.\r\nAnother.\r\n\r\n- [SHAPE-01]"));
+  assert.ok(!/[^\r]\n/.test(text(crlfSet.bytes)));
+
+  // Refused: a sub-section that is not there, and prose that would start a rule, a sub-section or a section.
+  assert.equal(refused(setSubSectionProse(sub("bombs.md"), "Chain reactions", "Text.")).reason, "invalid-operation");
+  for (const prose of ["- [SHAPE-09] A rule in disguise.", "### Another", "Text.\n\n## Examples\n"]) {
+    assert.equal(refused(setSubSectionProse(sub("bombs.md"), "Blast shapes", prose)).reason, "invalid-operation", prose);
   }
 });

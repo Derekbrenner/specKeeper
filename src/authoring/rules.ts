@@ -144,7 +144,9 @@ export async function addRequirements(project: Project, input: AddRequirementsIn
     takenText.set(normalizeRuleText(r.text), `item ${index} of this call`);
     if (r.id !== undefined) takenIds.add(r.id);
     const named = r.id !== undefined ? { id: r.id } : { prefix: r.prefix ?? defaultPrefix(id) };
-    steps.push({ operation: { op: "add", ...named, label, text: r.text, examples: r.examples, ...(Object.keys(tags).length > 0 ? { tags } : {}) }, evidence });
+    // Where the rule goes (BATCH-05): the end of the sub-section named, which is created with the description when the document has none of that name.
+    const place = r.subsection === undefined ? {} : { subsection: r.subsection, ...(r.description === undefined ? {} : { description: r.description }) };
+    steps.push({ operation: { op: "add", ...named, label, text: r.text, examples: r.examples, ...(Object.keys(tags).length > 0 ? { tags } : {}), ...place }, evidence });
     order.push(index);
     results.push({ index, ok: true, address: null, problems: [] });
   }

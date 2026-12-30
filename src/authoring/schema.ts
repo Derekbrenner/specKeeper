@@ -5,7 +5,7 @@
  */
 import { z } from "zod";
 import { DOCUMENT_KINDS, LINK_RELS } from "../documents/index.ts";
-import { NewRuleIdSchema, PrefixSchema, SectionHeadingSchema, TagsInputSchema } from "../edits/index.ts";
+import { NewRuleIdSchema, PrefixSchema, SectionHeadingSchema, SubSectionNameSchema, SubSectionProseSchema, TagsInputSchema } from "../edits/index.ts";
 import { AddressSchema, CodeReferenceSchema, DocumentIdSchema, MAX_EXAMPLES, MAX_NOTE_CHARS, MAX_REFERENCES, TestReferenceInputSchema } from "../requirements/index.ts";
 import { NoteSchema, RequirementTextSchema } from "../requirements/schema.ts";
 import { RelativePathSchema } from "../project/index.ts";
@@ -42,6 +42,8 @@ export const WriteDocumentSchema = z.strictObject({
   intent: body.optional(),
   /** Prose sections by heading. Each replaces the section of that heading; null takes it out. */
   sections: z.array(z.strictObject({ heading: SectionHeadingSchema, body: body.nullable() })).max(MAX_SECTIONS).optional(),
+  /** Descriptions of sub-sections of Requirements that exist, by name. Each replaces the prose under that heading; empty takes it out. Their rules stay as they are (PROSE-04). */
+  subsections: z.array(z.strictObject({ name: SubSectionNameSchema, description: SubSectionProseSchema })).max(MAX_SECTIONS).optional(),
 });
 export type WriteDocumentInput = z.input<typeof WriteDocumentSchema>;
 
@@ -61,9 +63,14 @@ export const NewRequirementSchema = z
     tests: z.array(TestReferenceInputSchema).max(MAX_REFERENCES).optional(),
     /** The general rule this one restates with today's exact values. */
     refines: AddressSchema.optional(),
+    /** The sub-section of Requirements the rule goes to the end of; one the document does not have is created at the end of Requirements (BATCH-05). */
+    subsection: SubSectionNameSchema.optional(),
+    /** The sub-section's description, used only when this rule creates it. */
+    description: SubSectionProseSchema.optional(),
     note: NoteSchema.optional(),
   })
-  .refine((v) => v.id === undefined || v.prefix === undefined, { error: "give id or prefix, not both", path: ["id"] });
+  .refine((v) => v.id === undefined || v.prefix === undefined, { error: "give id or prefix, not both", path: ["id"] })
+  .refine((v) => v.description === undefined || v.subsection !== undefined, { error: "a description belongs to a sub-section; name one with subsection", path: ["description"] });
 export type NewRequirementInput = z.input<typeof NewRequirementSchema>;
 
 export const AddRequirementsSchema = z.strictObject({

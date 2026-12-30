@@ -9,13 +9,14 @@
  * reindent. White space inside a line counts, and so does case. What is kept
  * is always the source's own text.
  */
+import { subSectionKey } from "../documents/index.ts";
 import { sourceLines } from "../evidence/index.ts";
 import type { SourceReference, TestReference } from "../evidence/index.ts";
 import type { EvidenceRejection } from "../write/index.ts";
 import { explainUnreadable } from "./outbound.ts";
 import type { SourceMap } from "./outbound.ts";
-import { LIMITS } from "./schema.ts";
-import type { CodeFinding, DocumentResponse, Finding, ProposedDocument, ProposedEvidence, ProposedRule, ProposedTest, ReadingResponse, SyncResponse, WritingResponse } from "./schema.ts";
+import { LIMITS, MIN_RULES_FOR_SUBSECTIONS } from "./schema.ts";
+import type { CodeFinding, DocumentResponse, Finding, ProposedDocument, ProposedEvidence, ProposedRule, ProposedTest, ReadingResponse, SyncResponse, WritingResponse, WrittenGroup } from "./schema.ts";
 
 export type RejectionCode =
   | "no-evidence"
@@ -30,7 +31,9 @@ export type RejectionCode =
   | "not-removed"
   /** A rule written from findings that names none of them, or states a number none of them has (NEW-21). */
   | "no-finding"
-  | "number";
+  | "number"
+  /** A group of rules that is not written as a sub-section (NEW-27). Its rules stay. */
+  | "group";
 
 /** Why a rule or finding was dropped. Also what `run.rejectEvidence` takes. */
 export interface Rejected extends EvidenceRejection {
@@ -235,6 +238,8 @@ export type ComposedRule = VerifiedRule & {
   readonly findings: readonly number[];
   /** Citations and tests of its findings beyond what one rule may carry. */
   readonly citationsLeftOut: number;
+  /** The group it names, as the model gave it and not yet checked: `groupRules` decides (NEW-27). */
+  readonly group: string | null;
 };
 
 /** At most `max` references, in their order: when there are more, first one of each file, then a second one of each, and so on. */
@@ -256,9 +261,9 @@ const distinct = <R>(all: readonly R[]): R[] => [...new Map(all.map((r) => [JSON
  * that names none of them is dropped, and so is one that states a number none
  * of its own has. Its example is free: a case may use any numbers.
  */
-export function composeRules(response: WritingResponse, findings: readonly CheckedFinding[], doc: string): { readonly rules: ComposedRule[]; readonly rejected: Rejected[] } {
+export function composeRules(response: WritingResponse, findings: readonly CheckedFinding[], doc: string): { readonly rules: ComposedRule[]; readonly groups: readonly WrittenGroup[]; readonly rejected: Rejected[] } {
   const rejected: Rejected[] = [];
-  const rules = response.rules.flatMap(({ findings: named, ...rule }): ComposedRule[] => {
+  const rules = response.rules.flatMap(({ findings: named, group, ...rule }): ComposedRule[] => {
     const reject = (code: RejectionCode, reason: string): [] => {
       rejected.push({ rule: `${doc} [${rule.prefix}] ${rule.text}`, doc, code, reason });
       return [];
@@ -272,9 +277,133 @@ export function composeRules(response: WritingResponse, findings: readonly Check
     const sources = distinct(own.flatMap((f) => f.sources));
     const tests = distinct(own.flatMap((f) => f.tests));
     const [keptSources, keptTests] = [spread(sources, LIMITS.evidence), spread(tests, LIMITS.tests)];
-    return [{ ...rule, sources: keptSources, tests: keptTests, findings: numbers, citationsLeftOut: sources.length - keptSources.length + tests.length - keptTests.length }];
+    return [{ ...rule, sources: keptSources, tests: keptTests, findings: numbers, citationsLeftOut: sources.length - keptSources.length + tests.length - keptTests.length, group: group ?? null }];
   });
-  return { rules, rejected };
+  return { rules, groups: response.groups ?? [], rejected };
+}
+
+/** A sub-section is for what several rules have in common: one rule alone has nothing in common with another. */
+export const MIN_RULES_IN_SUBSECTION = 2;
+/** A feature is divided only where it has distinct parts: one part is no division. */
+export const MIN_SUBSECTIONS = 2;
+/** Two sentences need no more. */
+export const MAX_DESCRIPTION_CHARS = 400;
+export const MAX_SUBSECTION_NAME_CHARS = 60;
+
+/** What reads back from a `###` heading exactly as it was written: words, with no Markdown in them. */
+const PLAIN_NAME = /^[\p{L}\p{N}][\p{L}\p{N} ,'’()\/-]*$/u;
+/** The words a requirement is stated with. A description says what rules are about, so it needs none of them. */
+const REQUIRING = /\b(?:must|shall|should|never|always|cannot|can't|may not|has to|have to|at most|at least|no more than|required)\b/i;
+const ABBREVIATION = /\b(e\.g|i\.e|etc|vs)\./gi;
+
+/** How many sentences a line of prose has. A full stop inside a number or a name ends none. */
+function sentencesIn(text: string): number {
+  const plain = text.trim().replace(ABBREVIATION, "$1");
+  const ends = [...plain.matchAll(/[.!?]+["'”’)\]]*(?=\s|$)/g)];
+  const last = ends.at(-1);
+  // Words after the last full stop are a sentence too.
+  return ends.length + (last !== undefined && last.index + last[0].length === plain.length ? 0 : 1);
+}
+
+/** Why a description may not stand above the rules given, or null (NEW-27). */
+function descriptionProblem(description: string, rules: readonly ComposedRule[], findings: readonly CheckedFinding[]): string | null {
+  const text = description.trim();
+  // Anything else at the start of a line can be read as a heading, a list item or a quote.
+  if (!/^\p{L}/u.test(text)) return "its description does not begin with a word";
+  if (text.length > MAX_DESCRIPTION_CHARS) return `its description is ${text.length} characters long, and ${MAX_DESCRIPTION_CHARS} is the most`;
+  const sentences = sentencesIn(text);
+  if (sentences > 2) return `its description is ${sentences} sentences long, and one or two is what a description is`;
+  // Held to its rules' findings as a rule is to its own (NEW-21).
+  const known = new Set(rules.flatMap((r) => r.findings.flatMap((n) => (findings[n - 1] ? numbersOf(findings[n - 1]!) : []))));
+  const unknown = numbersIn(text).filter((n) => !known.has(n));
+  if (unknown.length > 0) return `its description states ${unknown.join(" and ")}, which no finding of its rules has`;
+  const requiring = REQUIRING.exec(text);
+  if (requiring) return `its description says "${requiring[0]}", which states a requirement, and only a rule does that`;
+  return null;
+}
+
+/** Where a rule is written: in the sub-section named, which is created with the description when the document has none of that name. */
+export interface Placement {
+  readonly subsection?: string;
+  readonly description?: string;
+}
+
+/**
+ * Decides which of the groups the model gave become sub-sections (NEW-27),
+ * and gives the rules in the order they are written in: first those in no new
+ * sub-section, as the model ordered them, then each new sub-section's.
+ *
+ * `rules` are those that will be written, and `existing` says what the
+ * document holds already. A rule may always join a sub-section that is there.
+ * A new one is made only when the document comes to at least
+ * `MIN_RULES_FOR_SUBSECTIONS` rules, at least `MIN_RULES_IN_SUBSECTION` of
+ * these rules name it, its name is plain words, its description is one or two
+ * sentences that state no number its rules' findings lack and no requirement
+ * word, and the document then has at least `MIN_SUBSECTIONS`. A group that
+ * fails is reported and costs no rule: its rules are written without it.
+ */
+export function groupRules<R extends ComposedRule>(
+  rules: readonly R[],
+  groups: readonly WrittenGroup[],
+  findings: readonly CheckedFinding[],
+  doc: string,
+  existing: { readonly rules: number; readonly subsections: readonly string[] } = { rules: 0, subsections: [] },
+): { readonly rules: (R & Placement)[]; readonly rejected: Rejected[] } {
+  const rejected: Rejected[] = [];
+  const reject = (name: string, reason: string): void => {
+    rejected.push({ rule: `${doc}, sub-section "${name}"`, doc, code: "group", reason: `${reason}; its rules are written without it` });
+  };
+  const there = new Map(existing.subsections.map((name): [string, string] => [subSectionKey(name), name]));
+  // The first of a name counts. One that no rule names is dropped without a word: nothing is lost with it.
+  const given = new Map<string, WrittenGroup>();
+  for (const g of groups) if (!given.has(subSectionKey(g.name)) && !there.has(subSectionKey(g.name))) given.set(subSectionKey(g.name), g);
+  const members = new Map<string, R[]>();
+  const unknown = new Set<string>();
+  for (const rule of rules) {
+    if (rule.group === null) continue;
+    const key = subSectionKey(rule.group);
+    if (given.has(key)) members.set(key, [...(members.get(key) ?? []), rule]);
+    else if (!there.has(key) && !unknown.has(key)) {
+      unknown.add(key);
+      reject(rule.group.trim(), "no group of that name was given");
+    }
+  }
+
+  const total = existing.rules + rules.length;
+  let made: { readonly key: string; readonly group: WrittenGroup }[] = [];
+  if (total < MIN_RULES_FOR_SUBSECTIONS) {
+    if (members.size > 0) {
+      rejected.push({ rule: `${doc}, sub-sections`, doc, code: "group", reason: `the document comes to ${total} ${total === 1 ? "rule" : "rules"}, and fewer than ${MIN_RULES_FOR_SUBSECTIONS} are written as a flat list` });
+    }
+  } else {
+    for (const [key, group] of given) {
+      const own = members.get(key);
+      if (own === undefined) continue;
+      const name = group.name.trim();
+      const problem = !PLAIN_NAME.test(name) || name.length > MAX_SUBSECTION_NAME_CHARS
+        ? `its name is not a heading of at most ${MAX_SUBSECTION_NAME_CHARS} characters in plain words`
+        : own.length < MIN_RULES_IN_SUBSECTION
+          ? `only ${own.length} rule names it, and a sub-section is for what several rules have in common`
+          : descriptionProblem(group.description, own, findings);
+      if (problem === null) made.push({ key, group });
+      else reject(name, problem);
+    }
+    if (made.length > 0 && there.size + made.length < MIN_SUBSECTIONS) {
+      reject(made[0]!.group.name.trim(), "it would be the only sub-section, and a feature is divided only where it has distinct parts");
+      made = [];
+    }
+  }
+
+  const keys = new Set(made.map((m) => m.key));
+  const keyOf = (rule: R): string | null => (rule.group === null ? null : subSectionKey(rule.group));
+  const before = rules.filter((r) => !keys.has(keyOf(r) ?? "")).map((r): R & Placement => {
+    const name = there.get(keyOf(r) ?? "");
+    return name === undefined ? r : { ...r, subsection: name };
+  });
+  const under = made.flatMap(({ key, group }) =>
+    members.get(key)!.map((r, i): R & Placement => ({ ...r, subsection: group.name.trim(), ...(i === 0 ? { description: group.description.trim() } : {}) })),
+  );
+  return { rules: [...before, ...under], rejected };
 }
 
 export interface SyncContext {
