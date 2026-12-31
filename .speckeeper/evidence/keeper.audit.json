@@ -670,6 +670,20 @@
         "tests": [],
         "time": "2026-12-30T00:39:41.400Z"
       }
+    },
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:cdbfc518d15ddd94b93fcd341ae0f0457070896f50df8b13045078fe07ddc3f3",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
     }
   }
 }

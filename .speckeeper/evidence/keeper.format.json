@@ -670,6 +670,103 @@
         "note": "placeRule decides where an added rule goes; every operation is checked against a snapshot that holds each sub-section's heading and prose bytes. The prefix rule applies to documents without sub-sections too, which differs from APP-02's wording when prefixes interleave."
       }
     },
+    "DOC-16": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:11:28.560Z",
+      "model": null,
+      "digest": "sha256:e9a2cce5e62d7b96e2a29d644a0d8dba14777c641e5cdcfc954de3f9e5d7aa78",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "reword",
+        "time": "2026-12-31T22:11:28.560Z",
+        "note": "Add domain document kind for application ontology"
+      },
+      "replaces": {
+        "id": "DOC-01",
+        "text": "Read UTF-8 Markdown under specs/ with YAML front matter. Require integer schema 1, project-unique id matching `^[a-z][a-z0-9_.-]*$`, nonblank title, kind (product, behavior, architecture, implementation, decision) and status (draft, accepted, superseded, retired). Allow an optional `paths` list of globs naming the code the document covers. Preserve IDs across moves.",
+        "sources": [
+          {
+            "path": "src/documents/frontmatter.ts",
+            "lines": [
+              26,
+              38
+            ],
+            "quote": "schema: z.literal(SUPPORTED_SCHEMA),"
+          },
+          {
+            "path": "src/documents/set.ts",
+            "lines": [
+              51,
+              58
+            ],
+            "quote": "report(doc, \"error\", \"duplicate-document-id\","
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/format.test.ts",
+            "name": "DOC-01: front matter fields are required and checked, with line numbers"
+          },
+          {
+            "path": "test/format.test.ts",
+            "name": "DOC-01: an ID belongs to the document, not its path; a second file with it blocks both"
+          },
+          {
+            "path": "test/fix.test.ts",
+            "name": "DOC-01: two files with one document ID fail validation, and no command writes to either"
+          }
+        ],
+        "time": "2026-12-31T22:11:28.560Z"
+      }
+    },
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:11:29.557Z",
+      "model": null,
+      "digest": "sha256:1b8e7dc461605a5949435da008f5913809e52edf3b9e5081cd8c164b98fa1c94",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "add",
+        "time": "2026-12-31T22:11:29.557Z",
+        "note": "Domain Model YAML in Markdown"
+      }
+    },
+    "ONT-02": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:11:30.057Z",
+      "model": null,
+      "digest": "sha256:205c346ead9f4748f03f8dd05eb37b90222f65cdd6e2f98a53a0a31f601fe8da",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "add",
+        "time": "2026-12-31T22:11:30.057Z",
+        "note": "Agent-managed domain entries with checked code citations"
+      }
+    },
+    "ONT-03": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:11:30.551Z",
+      "model": null,
+      "digest": "sha256:8482b2b4089951c307f6eb63caab596eb0bf9e47dc0859888965cb2c86404d95",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "add",
+        "time": "2026-12-31T22:11:30.551Z",
+        "note": "Deterministic YAML validation and concept binding"
+      }
+    },
     "SIZE-01": {
       "origin": "hand",
       "commit": "unknown",

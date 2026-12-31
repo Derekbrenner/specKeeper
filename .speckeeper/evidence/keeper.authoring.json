@@ -674,6 +674,48 @@
         "note": "Built features documented at the owner's request"
       }
     },
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:e648645aa789002d75d0f7c964516df7cadc6d618bf9d170ed19f400ddae7e63",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
+    "ONT-02": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:a4c4960527a33acaa86d3325e5b02b4d72de4cba5c24d022dbec744a363ed3cf",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
+    "ONT-03": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:15b7b33feaeee2445fcd4d2521e1c6925319642065a355ef734298da1089554b",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
     "PROSE-01": {
       "origin": "document",
       "commit": "unknown",

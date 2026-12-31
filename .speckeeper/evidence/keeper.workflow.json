@@ -319,6 +319,20 @@
         "client": "claude-code 2.1.358"
       }
     },
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:0286f29cc198923dffd4274431e7b06206b0e0e796a2e831ab70c64afeb5ef5b",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
     "SKILL-01": {
       "origin": "hand",
       "commit": "unknown",

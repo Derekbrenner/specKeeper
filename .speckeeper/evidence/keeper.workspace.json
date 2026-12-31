@@ -2,6 +2,48 @@
   "schema": 1,
   "document": "keeper.workspace",
   "rules": {
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:aee1bb08c5166f82769821807813c7353ec584440c4a3cbc05cafea3864ce335",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
+    "ONT-02": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:e04b0ea21ca59e5689551981c423777d50c934d050cbcdeec647785087d1bd48",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
+    "ONT-03": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:c3e928955d10885dd6af071e3313bde8f634d3b143764be16b21095df72ec6ee",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
     "UI-02": {
       "origin": "hand",
       "commit": "149be8d2630f166712dffe707b3dac733261764c",

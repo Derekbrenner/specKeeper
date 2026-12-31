@@ -246,6 +246,14 @@ It must contain:
 - **Change it in:** `MIN_RULES_FOR_SUBSECTIONS` in src/model/schema.ts and `groupRules` with its constants in src/model/verify.ts; the prompt text in `grouping()` in src/model/findings.ts.
 - **Rules:** keeper.document#NEW-27
 
+### Application ontology in Markdown
+
+- **Choice today:** At most one agent-managed Markdown document of kind `domain` holds a `## Model` fenced `yaml` block for machine-typed `concepts`, `actors` and `transitions` (with exact YAML AST line spans, checked code citations in `.speckeeper/evidence/` and zero human-approval gates), referencing `invariants` and transition `rules` in place by `doc#ID` so rules stay in `## Requirements` of the documents that own them without changing addresses.
+- **Why:** Chosen by the owner on 2026-12-31 to get fast, deterministic YAML parsing and automated checks alongside readable Markdown, while avoiding a fuzzy 3-way rule classification, avoiding cross-document rule moves that break `doc#ID` references in plans and decisions, and never introducing human-only gates into an agent-managed specification.
+- **Depends on it:** Document parsing and YAML AST validation, evidence citations for domain entries, context and sync candidate expansion, the playbook and both workflow skills, import and audit prompts, MCP domain and impact tools, and the Reader World view.
+- **Change it in:** src/documents/, src/authoring/, src/context/, src/guide/playbook.md, .claude/skills/, src/model/, src/mcp/, and src/web/src/reader/.
+- **Rules:** keeper.format#DOC-16, keeper.format#ONT-01, keeper.format#ONT-02, keeper.format#ONT-03, keeper.document#ONT-01, keeper.document#ONT-02, keeper.git#ONT-01, keeper.audit#ONT-01, keeper.authoring#ONT-01, keeper.authoring#ONT-02, keeper.authoring#ONT-03, keeper.agents#ONT-01, keeper.agents#ONT-02, keeper.workflow#ONT-01, keeper.workspace#ONT-01, keeper.workspace#ONT-02, keeper.workspace#ONT-03
+
 ## Open questions
 
 ### Uncommitted spec edits and a person's own commands

@@ -34,6 +34,9 @@ rule_tags:
   ADVICE-01: { feature: authoring }
   BATCH-05: { feature: subsections }
   PROSE-04: { feature: subsections }
+  ONT-01: { feature: ontology }
+  ONT-02: { feature: ontology }
+  ONT-03: { feature: ontology }
 ---
 
 ## Intent
@@ -60,6 +63,9 @@ An agent, or the developer, can write a whole specification and keep rearranging
 - [ADVICE-01] {observed} The agent tool `check_spec` returns the errors and notes `speckeeper check` reports and, apart from them, advice on what the playbook expects and is missing, such as a rule without an example or a project with no recorded decision. Advice never makes the check fail.
 - [BATCH-05] `add_requirements` and `speckeeper add` can name the sub-section a rule goes into, and create it with a description when the document has none of that name.
 - [PROSE-04] `write_document` can set or change the description of a named sub-section without touching its rules, and reading a document through the agent tools returns each rule's sub-section and each sub-section's description.
+- [ONT-01] `list_domain` reads the project's concepts, actors, transitions and referenced invariants, and `record_domain` lets an agent or CLI command freely create, update, rename or remove concepts, actors and transitions—verifying cited code ranges and referenced rule addresses mechanically, with no human-only approval gate.
+- [ONT-02] `check_spec` advises when a project with behavior rules has no `domain` document, when a rule uses an alias instead of a canonical concept or actor name, when a declared state value is never reached by any transition, or when an `invariants` or `transitions` pointer names a superseded rule that has an active successor.
+- [ONT-03] The documentation playbook, `speckeeper describe` and the agent server's opening instructions direct agents to establish and maintain the `domain` document's `Model` YAML (concepts, stored versus derived state, actors, transitions and `invariants` links) before writing feature documents in that canonical vocabulary, keeping rules in the feature documents that own them.
 
 ## Examples
 - [GUIDE-01] `speckeeper guide` prints the playbook and nothing else, and an agent that calls `document_project` gets the same text. `speckeeper guide --json` carries it in a field.
@@ -82,6 +88,9 @@ An agent, or the developer, can write a whole specification and keep rearranging
 - [ADVICE-01] A project with cited rules and no decisions document passes the check with one piece of advice: no decision is recorded.
 - [BATCH-05] Adding SHAPE-06 with sub-section "Blast shapes" puts it at the end of that sub-section. Naming "Chain reactions", which does not exist, adds the heading, the given sentence and the rule at the end of Requirements.
 - [PROSE-04] Changing the description of "Blast shapes" rewrites the two sentences under that heading and leaves SHAPE-01 to SHAPE-05 as they were. `get_document` lists the sub-section with its description and the IDs of its rules.
+- [ONT-01] Calling `record_domain` with a schema quote writes `requirement` and its citation, and a later agent call adds a state value or renames an alias without being refused by an approval gate.
+- [ONT-02] `check_spec` reports advice when `label` declares a state value no transition mentions or when `invariants` still names `DOC-01` after `DOC-16` superseded it.
+- [ONT-03] `speckeeper guide` and `document_project` instruct the agent to record `app.domain`'s `Model` YAML right after reading the code and to reference rules by address in `invariants` and `transitions` rather than moving feature rules into `app.domain`.
 
 ## Rationale
 

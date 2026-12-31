@@ -13,6 +13,8 @@ links:
 rule_tags:
   MCP-08: { feature: authoring }
   MCP-09: { feature: authoring }
+  ONT-01: { feature: ontology }
+  ONT-02: { feature: ontology }
 ---
 
 ## Intent
@@ -29,6 +31,8 @@ A coding agent working in any of the developer's projects can read the rules tha
 - [MCP-07] A tool's own failure comes back as a result the agent can read, with a kind and a message, and changes nothing. Only a failure of the protocol itself is a protocol error.
 - [MCP-08] {observed} Beside the tools for single requirements, the server offers tools to write a specification. Four read: list the documents, read one in full, list the decisions and open questions, and check the specification. Six write: create a document or change its prose, add several requirements, move requirements, remove an empty document, record decisions and open questions, and adopt direct edits. What they do is in keeper.authoring.
 - [MCP-09] {observed} On connecting, the server tells an agent to call `document_project` before documenting a project or restructuring its specification, and lists that tool first. It also offers one prompt of the same name that gives the playbook as a task, with an optional focus.
+- [ONT-01] `speckeeper mcp` offers `list_domain` and `record_domain` so agents can read and maintain the `domain` document's `Model` YAML without human-approval gates, and returns touched concepts, actors, transitions and their referenced invariant rules in `get_context` and `get_document`, calling no model.
+- [ONT-02] `speckeeper mcp` offers `inspect_concept` (returning one concept or actor by name or alias with its YAML fields, citations and every invariant, transition and rule touching it) and `check_impact` (returning, for given concepts or actors, the referenced invariant rules, transitions and cited source ranges touching them, open disputes and unimplemented work), calling no model.
 
 ## Examples
 
@@ -41,6 +45,8 @@ A coding agent working in any of the developer's projects can read the rules tha
 - [MCP-07] `mark_implemented` with a quote that is not in the cited lines returns an error result naming the reference, and records nothing. A request for an unknown tool is a protocol error.
 - [MCP-08] An agent that is only connected to the server documents a small project from nothing: five documents, cited rules and two decisions, with no spec file touched except by tool calls.
 - [MCP-09] A person picks the prompt `document_project` with the focus "the tags": the agent is told to document the project now, following the playbook, with particular attention to the tags.
+- [ONT-01] An agent calling `get_context` for `src/authoring/rules.ts` receives `Requirement`'s stored versus derived axes and its referenced invariants (`keeper.product#TRUST-02`) together with the file's rules, and can update `Model` via `record_domain`.
+- [ONT-02] Calling `check_impact` with `concepts: ["local_id"]` returns `keeper.format#DOC-03`, the `move` and `allocate` transitions with their cited lines, and any unimplemented rules touching `LocalId`.
 
 ## Tools
 
@@ -68,6 +74,10 @@ The names an agent sees. Each takes an optional `project`, except `list_projects
 | `adopt_edits` | writes | Reconciles spec files that were edited directly (keeper.authoring#ADOPT-01) |
 | `list_decisions` | reads | The recorded decisions and open questions |
 | `record_decisions` | writes | Adds, updates or takes out decisions and open questions (keeper.authoring#DECIDE-01) |
+| `list_domain` | reads | The project's concepts, actors, transitions and referenced invariants (keeper.authoring#ONT-01) |
+| `record_domain` | writes | Creates, updates, renames or removes domain concepts, actors and transitions (keeper.authoring#ONT-01) |
+| `inspect_concept` | reads | One concept or actor by name or alias, with its fields, citations and every rule touching it (keeper.agents#ONT-02) |
+| `check_impact` | reads | For given concepts or actors, the referenced invariant rules, transitions and cited code touching them, disputes and unimplemented work (keeper.agents#ONT-02) |
 | `check_spec` | reads | Errors and notes of `speckeeper check`, and advice (keeper.authoring#ADVICE-01) |
 
 ## Rationale

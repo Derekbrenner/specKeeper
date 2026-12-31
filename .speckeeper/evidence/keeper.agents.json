@@ -372,6 +372,34 @@
         "client": "claude-code 2.1.358",
         "note": "Built features documented at the owner's request"
       }
+    },
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:8b1b0250da5b203b2414a9d5e5f458575bb4597dddc12693ab4aebd478b6dd89",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
+    "ONT-02": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:ebfc074ede1912437f21b779e17d31f9ba3d34b76a5c34826b15212d5fb9964c",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
     }
   }
 }

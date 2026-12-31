@@ -1929,6 +1929,34 @@
         "client": "claude-code 2.1.358",
         "note": "Threshold MIN_RULES_FOR_SUBSECTIONS = 8 (document total). That a description states no requirement is held by the prompt, the number check and a list of requirement words only; a requirement in other words passes. Not measured on the bomberman and web_space traces."
       }
+    },
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:d1107e11dde3f810dde3a2b2004a2cfc459aeb4678c070a014cd46e50d806c93",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
+    },
+    "ONT-02": {
+      "origin": "hand",
+      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "time": "2026-12-31T22:12:51.745Z",
+      "model": null,
+      "digest": "sha256:7270dc788a89ecad062d26044700629cccb94df34019597ea106f30d2573b0a9",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "adopt",
+        "time": "2026-12-31T22:12:51.745Z"
+      }
     }
   }
 }

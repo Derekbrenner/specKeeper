@@ -39,6 +39,8 @@ rule_tags:
   NEW-25: { feature: import }
   NEW-26: { feature: import }
   NEW-27: { feature: subsections }
+  ONT-01: { feature: ontology }
+  ONT-02: { feature: ontology }
 ---
 
 ## Intent
@@ -87,6 +89,8 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-25] An overwriting import keeps a copy of everything it removed on the developer's machine, and one command puts the specification back as it was, whether the import finished or failed; putting back is refused as a whole when a spec file holds anything a person changed since the import.
 - [NEW-26] An import that adds to a specification ends by saying how many rules it added, how many its closing audit merged, reworded, moved or removed, and how many it left as they were.
 - [NEW-27] An import of a mapped feature groups its rules into sub-sections where the feature has distinct parts, and gives each sub-section a description of one or two sentences on what its rules have in common. A feature with only a few rules gets no sub-sections, and a description states no requirement of its own.
+- [ONT-01] `speckeeper context` returns, ahead of the local rules matching the given paths or query, the domain concepts, actors and transitions those files or rules touch together with every invariant rule they reference in its owning document, calling no model.
+- [ONT-02] An import of mapped features writes the project's `domain` document `Model` YAML from verified code findings so feature documents use its canonical concept and actor names, and links `invariants` and `transitions` by address to rules in the documents that own them rather than moving feature rules into the domain document.
 
 ## Examples
 
@@ -131,6 +135,8 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-25] godot is not a Git repository: the import fails after the third document, `speckeeper document --undo` restores the six old documents and their 56 rules byte for byte, and a second undo says there is nothing to undo.
 - [NEW-26] Importing godot again over its 56 rules reports 9 added, 14 corrected by the audit and 42 left as they were.
 - [NEW-27] A bombs feature of 14 rules is written as Placing bombs, Blast shapes and The stair bomb, each with one sentence above its rules. An opponents feature of 3 rules is written as a flat list.
+- [ONT-01] `speckeeper context src/authoring/rules.ts` returns the `Requirement` and `LocalId` concepts from `keeper.domain` and `keeper.format#DOC-03` alongside `keeper.authoring`'s rules.
+- [ONT-02] Importing a shop repository writes `shop.domain`'s `Model` YAML with `Cart`, `Order` and `Customer` citing their schemas and links `invariants` and `transitions` to the rules written in `shop.cart` and `shop.checkout`.
 
 ## Rationale
 The first run decides whether the tool gets a second one. It has to produce something worth reading without asking for review. Mechanical evidence checks remove the worst model failure, a confident rule about code that does not exist.

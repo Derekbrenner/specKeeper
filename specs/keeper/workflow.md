@@ -26,6 +26,7 @@ rule_tags:
   VIEW-03: { feature: plan-view }
   VIEW-04: { feature: plan-view }
   VIEW-05: { feature: plan-view }
+  ONT-01: { feature: ontology }
 ---
 
 ## Intent
@@ -48,6 +49,7 @@ A coding agent can take a request to agreed rules, a reviewed plan and finished 
 - [VIEW-03] The progress of a plan is worked out from the rules it names each time it is shown and is never written in the plan, and the page follows changes while it is open.
 - [VIEW-04] A plan that names a rule which no longer exists, or that cannot be read as a plan, is still listed and shown as text with what is wrong.
 - [VIEW-05] The same list of plans and their progress is available on the command line and to agents, and showing plans changes no file.
+- [ONT-01] The `spec-plan` and `spec-build` skills call `list_domain` and `check_impact` first, maintain concepts, actors, transitions and `invariants` links in the `domain` document via `record_domain` without human-only gates while keeping feature rules in their owning documents, check referenced invariants when reviewing each slice, and keep both skill texts identical across the CLI and MCP.
 
 ## Examples
 - [SKILL-01] A plan written on Monday is built on Tuesday in a new session that is given only the plan's file name.
@@ -66,6 +68,7 @@ A coding agent can take a request to agreed rules, a reviewed plan and finished 
 - [VIEW-03] A subagent marks OVERHEAT-01 implemented: the open page goes from 4 of 12 to 5 of 12 and the plan's file is unchanged.
 - [VIEW-04] A plan names OVERHEAT-01, which was superseded by OVERHEAT-03: the slice says that the rule was replaced and by which. A file without a status is listed with that note.
 - [VIEW-05] `speckeeper plans` lists both plans with their counts, and `speckeeper plans 2026-12-29-overheat` shows its slices.
+- [ONT-01] When planning a new command, `spec-plan` calls `list_domain` and `check_impact`, adds the transition to `app.domain` pointing to the new rule in its owning feature document, and writes the plan slices.
 
 ## Flow
 

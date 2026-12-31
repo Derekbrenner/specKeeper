@@ -29,6 +29,7 @@ rule_tags:
   AUDIT-12: { feature: audit }
   AUDIT-13: { feature: audit }
   AUDIT-14: { feature: audit }
+  ONT-01: { feature: ontology }
 ---
 
 ## Intent
@@ -49,6 +50,7 @@ A developer can have the whole specification read at once and put in order: rule
 - [AUDIT-12] A specification too large for one request is audited in several, with related documents together, and every request carries the list of all documents; the report says that it was split.
 - [AUDIT-13] An audit of a specification that an audit has just put in order and nobody has changed since writes nothing when the model proposes nothing, and says that nothing needed correcting.
 - [AUDIT-14] Observed rules that each state a detail of one capability become one rule that states the capability, and what it no longer says is named in the report as for any merged rule.
+- [ONT-01] `speckeeper audit` keeps rules in the feature documents that own them to preserve stable `doc#ID` addresses, normalizes observed rule wording to the `domain` document's canonical concept and actor names, reconciles the `Model` YAML (`concepts`, `transitions` and `invariants` pointers) with the specification, and updates superseded rule pointers in `Model` to their active successors.
 
 ## Examples
 - [AUDIT-01] In a project of 36 documents and 381 rules, one command reads all of them and ends with the corrected documents in the working tree.
@@ -65,6 +67,7 @@ A developer can have the whole specification read at once and put in order: rule
 - [AUDIT-12] A specification of 3,000 rules is audited in four requests, and the report says so because overlap between two parts can be missed.
 - [AUDIT-13] The second audit in a row finds nothing: no file changes, and the run is recorded as unchanged.
 - [AUDIT-14] Six rules about how a copy glows, is retried and is outlined while it is not saved become one: a copy that could not be saved is clearly marked and tried again. The report names the glow and the outline with the rules that held them.
+- [ONT-01] An audit normalizes three observed rules saying "marker" to `TrustLabel`, links `keeper.format#DOC-03` under `LocalId`'s `invariants` without moving `DOC-03` out of `keeper.format`, and updates a superseded pointer from `DOC-01` to `DOC-16`.
 
 ## Boundaries
 

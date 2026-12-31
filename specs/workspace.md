@@ -20,6 +20,9 @@ rule_tags:
   UI-17: { feature: import }
   UI-18: { feature: subsections }
   UI-19: { feature: sizes }
+  ONT-01: { feature: ontology }
+  ONT-02: { feature: ontology }
+  ONT-03: { feature: ontology }
 ---
 
 ## Intent
@@ -46,6 +49,9 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-17] The import page of a project that has rules offers adding to the specification, chosen at first, and overwriting it; choosing to overwrite shows the warning with the counts, and the run starts only after the developer confirms the removal in a step of its own.
 - [UI-18] The reader shows a document's rules under their sub-section headings, in file order, with each sub-section's prose above its rules, and lists the sub-sections in the document's contents.
 - [UI-19] The reader shows the size of each document and of the whole project, broken down into rules, examples, prose, decisions and the rest, each as a count, characters and estimated tokens, with totals.
+- [ONT-01] The reader offers a World view alongside Documents that displays the project's concepts with their identity, stored state axes, derived properties, relations and cited code, the invariant rules referenced across the specification, and an actor-by-transition matrix drawn from the `Model` YAML.
+- [ONT-02] Opening a concept shows its definition, aliases, code citations, a deterministic state-lifecycle strip drawn from the `Model` YAML `transitions` (marking transitions whose linked rules are disputed), and linked rules in their owning documents grouped into Invariants, Transitions and Mentioning Rules.
+- [ONT-03] Document and rule views render resolved concept and actor mentions as interactive links to their anatomy pages and badge rules referenced as `invariants` or `transitions` in the `Model` YAML, and dispute items in the inbox name the affected concepts and invariant rules.
 
 ## Examples
 
@@ -68,6 +74,9 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-17] On godot's import page the developer picks Start over, reads that 6 documents and 56 rules will be removed, and has to press Remove and import before anything happens. Closing the dialog starts nothing.
 - [UI-18] Opening combat.bombs shows BOMB-01, then the heading Blast shapes with its two sentences and SHAPE-01 to SHAPE-05 beneath it, and the sidebar lists Blast shapes under the document.
 - [UI-19] The overview of a project says 213 rules, about 5,600 tokens of rule text, 5,000 of examples, 1,900 of prose and 1,900 of decisions, about 14,400 in all, and each document's page shows its own line.
+- [ONT-01] Opening World in `speckeeper` shows `Requirement` with stored `label` and derived `status`, the referenced invariant rules from `keeper.product` and `keeper.format`, and the Actor-by-Transition matrix drawn from `keeper.domain`.
+- [ONT-02] Opening `Requirement` draws `observed -> confirmed -> disputed` from `Model` `transitions` and lists its referenced invariants above its transition rules and other rules mentioning `Requirement`.
+- [ONT-03] Clicking `Requirement` inside `MOVE-01` opens `Requirement`'s concept page, `DOC-03` carries an `Invariant` badge from `LocalId`, and a dispute on `DOC-03` names `LocalId` in the inbox.
 
 ## Rationale
 Trust comes from seeing the work. A developer who can watch a run, open the lines behind a rule and approve with one key will review more than one who has to read diffs in a terminal. The workspace reads the same files as the CLI so that neither can drift from the other.

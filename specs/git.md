@@ -14,6 +14,8 @@ paths:
 links:
   - {rel: depends_on, target: keeper.document}
   - {rel: depends_on, target: keeper.privacy}
+rule_tags:
+  ONT-01: { feature: ontology }
 ---
 
 ## Intent
@@ -30,6 +32,7 @@ Specs follow the code as it lands. The developer hears about a change only when 
 - [GIT-07] Keep the last synced commit per branch in `.speckeeper/local/`. Advance it only after all writes succeed. When the checkpoint is not an ancestor of HEAD, report a gap and require `--from` or `--baseline`.
 - [GIT-08] Report binary files, over-budget ranges and provider failures as not analyzed, never as clean. Show estimated cost before a large range and wait for confirmation or `--yes`.
 - [GIT-09] A commit, a commit message or a changed test alone never changes a confirmed rule.
+- [ONT-01] `speckeeper sync` includes among its candidates the invariant and transition rules referenced by concepts or actors that changed files or candidate rules touch, and updates the `domain` document's `Model` YAML automatically when code types, state axes or transitions change, with no human-approval gate.
 
 ## Examples
 
@@ -42,6 +45,7 @@ Specs follow the code as it lands. The developer hears about a change only when 
 - [GIT-07] After a force-push replaces the synced commit, sync reports a gap instead of a clean result.
 - [GIT-08] With the provider unreachable, sync exits with the range marked not analyzed and the checkpoint unchanged.
 - [GIT-09] The fixture patch edits the laser test to expect the delay. LASER-01 stays confirmed and disputed until a human resolves it.
+- [ONT-01] A commit in `src/authoring/` that reuses a spent ID checks `keeper.format#DOC-03` via `LocalId`'s `invariants` link even though `src/documents/` was not edited.
 
 ## Rationale
 The net diff shows what landed. Commit history only shows how it got there. Neither can say whether an unexpected behavior is correct, so that question goes to a human, and only that question.
