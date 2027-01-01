@@ -4,44 +4,345 @@
   "rules": {
     "ONT-01": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:aee1bb08c5166f82769821807813c7353ec584440c4a3cbc05cafea3864ce335",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/web/src/reader/Sidebar.tsx",
+          "lines": [
+            39,
+            39
+          ],
+          "quote": "{tab(formatRoute(WORLD), world, \"layers\", \"World\")}"
+        },
+        {
+          "path": "src/web/src/reader/WorldView.tsx",
+          "lines": [
+            112,
+            112
+          ],
+          "quote": "<Axes state={concept.state} derived={concept.derived} />"
+        },
+        {
+          "path": "src/web/src/reader/WorldView.tsx",
+          "lines": [
+            188,
+            188
+          ],
+          "quote": "{ref ? <RefCard rule={ref} combined={false} />"
+        },
+        {
+          "path": "src/web/src/reader/WorldView.tsx",
+          "lines": [
+            201,
+            201
+          ],
+          "quote": "<AuthorityMatrix domain={domain} />"
+        },
+        {
+          "path": "src/server/snapshot.ts",
+          "lines": [
+            725,
+            725
+          ],
+          "quote": "cells: transitions.map((t) => acting.map((slug) => t.actors.some((x) => x.slug === slug))),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/reader.test.ts",
+          "name": "ONT-01: World shows Requirement with stored label and derived status, its identity, relations and cited code, the invariant rules from keeper.product and keeper.format, and the actor-by-transition matrix from keeper.domain"
+        },
+        {
+          "path": "test/server/reader.test.ts",
+          "name": "ONT-01: a project with no domain model has an empty World that says so, and its documents and rules are as before"
+        },
+        {
+          "path": "test/web/world.test.ts",
+          "name": "ONT-01: a cell of the actor-by-transition matrix is marked exactly where the transition names the actor, and a transition with no actor keeps its row"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T02:46:53.395Z",
+        "client": "claude-code 2.1.358",
+        "note": "Re-cited: the matrix now has a column for each actor and for each concept a transition names under actors (keeper.document#ONT-07)."
       }
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:e04b0ea21ca59e5689551981c423777d50c934d050cbcdeec647785087d1bd48",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/server/snapshot.ts",
+          "lines": [
+            639,
+            641
+          ],
+          "quote": "drawn: axis !== undefined && t.to !== null && t.from.length > 0 && [...t.from, t.to].every((v) => axis.includes(v)),"
+        },
+        {
+          "path": "src/server/snapshot.ts",
+          "lines": [
+            679,
+            679
+          ],
+          "quote": "arrows: own.filter((t) => t.drawn && t.axis === axis).flatMap((t) => t.from.map((from) => ({ transition: t.slug, from, to: t.to!, disputed: t.disputed }))),"
+        },
+        {
+          "path": "src/web/src/reader/ConceptView.tsx",
+          "lines": [
+            248,
+            248
+          ],
+          "quote": "concept.lifecycles.map((l) => <Lifecycle key={l.axis} lifecycle={l} transitions={bySlug} />)"
+        },
+        {
+          "path": "src/web/src/reader/ConceptView.tsx",
+          "lines": [
+            264,
+            293
+          ],
+          "quote": "title=\"Mentioning Rules\""
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/reader.test.ts",
+          "name": "ONT-02: opening Requirement gives its definition, aliases and citations, draws observed -> confirmed -> disputed from the model's transitions with the disputed one marked, and groups its rules into Invariants, Transitions and Mentioning Rules"
+        },
+        {
+          "path": "test/web/world.test.ts",
+          "name": "ONT-02: a lifecycle strip is the model's transitions and nothing else: one arrow for each from of a transition with an axis, a from and a to; any other transition is listed and never drawn, whatever the prose says"
+        },
+        {
+          "path": "test/web/world.test.ts",
+          "name": "ONT-02, ONT-03: a pointer to a reworded rule leads to the rule in force, which carries the badge; the rule in History carries none"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:18:08.840Z",
+        "client": "claude-code 2.1.358",
+        "note": "ConceptView lines 264-293 hold the code citations and the three groups in order: Invariants, Transitions, Mentioning Rules. The tests check the data; the drawn strip was not looked at in a browser."
       }
     },
     "ONT-03": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:c3e928955d10885dd6af071e3313bde8f634d3b143764be16b21095df72ec6ee",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/server/richtext.ts",
+          "lines": [
+            102,
+            102
+          ],
+          "quote": "out.push({ t: \"ref\", ...m.target, text: m.text });"
+        },
+        {
+          "path": "src/web/src/components/RichText.tsx",
+          "lines": [
+            71,
+            71
+          ],
+          "quote": "href={formatRoute(conceptRoute(node.slug ?? node.text))}"
+        },
+        {
+          "path": "src/server/snapshot.ts",
+          "lines": [
+            704,
+            705
+          ],
+          "quote": "invariantOf: inForce ? concepts.filter((c) => c.invariants.some((p) => p.inForce === rule.address)).map(entryRef) : [],"
+        },
+        {
+          "path": "src/web/src/components/RuleCard.tsx",
+          "lines": [
+            71,
+            78
+          ],
+          "quote": "<span className={word}>Invariant</span>"
+        },
+        {
+          "path": "src/server/inbox.ts",
+          "lines": [
+            122,
+            122
+          ],
+          "quote": "domain: decided ? affectedDomain(snapshot, rule) : null,"
+        },
+        {
+          "path": "src/web/src/pages/Inbox.tsx",
+          "lines": [
+            401,
+            401
+          ],
+          "quote": "href={formatRoute(conceptRoute(e.slug))}>{e.name}</a>"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/reader.test.ts",
+          "name": "ONT-03: Requirement inside MOVE-01 is a link to its concept page, DOC-03 carries the Invariant badge from LocalId, REV-01 a Transition badge, and nothing a spec says becomes markup"
+        },
+        {
+          "path": "test/web/world.test.ts",
+          "name": "ONT-03: a mention is a closed ref node that opens the entry's page: by name, alias or [[slug]], never inside code or a link, and a plain word only as the model writes it"
+        },
+        {
+          "path": "test/server/inbox.test.ts",
+          "name": "ONT-03: a dispute on DOC-03 names LocalId and the other invariant of that concept in the inbox, and the model adds nothing to decide"
+        },
+        {
+          "path": "test/web/router.test.ts",
+          "name": "ONT-01, ONT-02: World and the page of a concept or actor each have a link that survives the address bar, inside the project"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:18:08.996Z",
+        "client": "claude-code 2.1.358",
+        "note": "Mentions travel as RichRef nodes of kind concept or actor (PRV-05); the inbox only names affected entries and invariants, with no new item kind."
+      }
+    },
+    "ONT-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-31T22:24:21.998Z",
+      "model": null,
+      "digest": "sha256:0387b78ad95f882c74763562013e8c5da28927bd85f0d00c13337709f569b86b",
+      "sources": [
+        {
+          "path": "src/web/src/reader/Overview.tsx",
+          "lines": [
+            170,
+            170
+          ],
+          "quote": "const label = has ? \"Refresh the domain model…\" : \"Build the domain model…\";"
+        },
+        {
+          "path": "src/web/src/reader/Overview.tsx",
+          "lines": [
+            163,
+            163
+          ],
+          "quote": "const request: StartRunRequest = { command: \"domain\", ...(acceptNoUndo ? { acceptNoUndo: true } : {}) };"
+        },
+        {
+          "path": "src/web/src/reader/Overview.tsx",
+          "lines": [
+            289,
+            289
+          ],
+          "quote": "<DomainButton has={summary.domain.docKey !== null} />"
+        },
+        {
+          "path": "src/web/src/reader/Reader.tsx",
+          "lines": [
+            315,
+            315
+          ],
+          "quote": "<DomainButton has={summary.domain.docKey !== null} bare />"
+        },
+        {
+          "path": "src/server/start.ts",
+          "lines": [
+            520,
+            520
+          ],
+          "quote": "if (body.command === \"domain\") return startDomain(opened, body);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/server/import.test.ts",
+          "name": "ONT-04: the domain model is built from the page from a `domain` start request, which waits once with what it would send and its cost, then runs without another answer; no import runs and no rule changes"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-31T22:24:21.998Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked that adding the domain model to an existing specification can be started from the UI."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:53:14.293Z",
+        "client": "claude-code 2.1.358",
+        "note": "The run waits once on its page with what it would send and the estimate (API.approveRun), then runs in the server. The button itself was built and type-checked but not exercised in a browser."
+      }
+    },
+    "ONT-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T01:47:58.707Z",
+      "model": null,
+      "digest": "sha256:d931c97b691cf63da51e9100a4ae63b66ab29d090359d02942ad14fdf41efc5e",
+      "sources": [
+        {
+          "path": "src/web/src/reader/DocumentView.tsx",
+          "lines": [
+            212,
+            216
+          ],
+          "quote": "doc.kind === \"domain\" && section.name === \"Model\" && model !== null ? ("
+        },
+        {
+          "path": "src/web/src/reader/Reader.tsx",
+          "lines": [
+            354,
+            354
+          ],
+          "quote": "<WorldBody domain={model.data.domain} notes={false} />"
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-01T01:47:58.707Z",
+        "client": "claude-code 2.1.358",
+        "note": "User saw raw YAML in the domain document and asked for it to be rendered with a viewer, as cards."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T01:48:06.975Z",
+        "client": "claude-code 2.1.358",
+        "note": "Checked by eye in a browser on a copy of bomberman on 2026-12-31; no automated test renders the document view."
       }
     },
     "UI-02": {
@@ -1167,6 +1468,60 @@
         "tool": "mcp.mark_implemented",
         "time": "2026-12-30T03:53:19.842Z",
         "client": "claude-code 2.1.358"
+      }
+    },
+    "UI-20": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T02:33:08.263Z",
+      "model": null,
+      "digest": "sha256:b3222d924d9e1d1d4429d6cddc5b35c4c81219cf0ea2bfa256bf69c90f62fa75",
+      "sources": [
+        {
+          "path": "src/projects/track.ts",
+          "lines": [
+            169,
+            184
+          ],
+          "quote": "export function noteProject"
+        },
+        {
+          "path": "src/cli/projects.ts",
+          "lines": [
+            18,
+            36
+          ],
+          "quote": "async function add(folder"
+        },
+        {
+          "path": "src/cli/document.ts",
+          "lines": [
+            257,
+            261
+          ],
+          "quote": "if (!listed && event.type"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/track.test.ts",
+          "name": "UI-20: projects add sets a folder up and lists it, once"
+        },
+        {
+          "path": "test/document.test.ts",
+          "name": "UI-20: an approved import puts the project on the workspace's list, as does copying it; the list is not touched otherwise"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "add",
+        "time": "2027-01-01T02:33:08.263Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2027-01-01T02:37:02.221Z"
       }
     }
   }

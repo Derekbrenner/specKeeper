@@ -1,4 +1,5 @@
 import type { ClaudeConnector } from "../connect/index.ts";
+import type { TrackResult } from "../projects/track.ts";
 
 /** What a command may touch besides the file system. Tests substitute their own. */
 export interface CliIo {
@@ -11,6 +12,8 @@ export interface CliIo {
   readonly env?: NodeJS.ProcessEnv;
   /** Looks at and changes the user's Claude Code setup, which is outside the project. Absent, as in tests: it is left alone. */
   readonly claudeCode?: ClaudeConnector;
+  /** Puts a project on the user's list of tracked projects, which is outside the project. Absent, as in tests: the list is left alone. */
+  readonly track?: (projectRoot: string) => TrackResult;
 }
 
 /** Exit codes shared by every command (REV-06). */

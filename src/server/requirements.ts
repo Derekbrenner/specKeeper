@@ -43,7 +43,7 @@ import { LockHeldError } from "../write/index.ts";
 import type { WriteSummary } from "../write/index.ts";
 import { HttpError, mutation, read, scoped } from "./app.ts";
 import { currentProject, statusInfo } from "./extras.ts";
-import { cleanPath } from "./projects.ts";
+import { cleanPath } from "../projects/track.ts";
 import type { ChosenFolder, ProjectHost } from "./projects.ts";
 import { API } from "./shared/api.ts";
 import {

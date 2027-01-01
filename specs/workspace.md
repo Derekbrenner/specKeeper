@@ -23,6 +23,8 @@ rule_tags:
   ONT-01: { feature: ontology }
   ONT-02: { feature: ontology }
   ONT-03: { feature: ontology }
+  ONT-04: { feature: ontology }
+  ONT-05: { feature: ontology }
 ---
 
 ## Intent
@@ -49,9 +51,12 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [UI-17] The import page of a project that has rules offers adding to the specification, chosen at first, and overwriting it; choosing to overwrite shows the warning with the counts, and the run starts only after the developer confirms the removal in a step of its own.
 - [UI-18] The reader shows a document's rules under their sub-section headings, in file order, with each sub-section's prose above its rules, and lists the sub-sections in the document's contents.
 - [UI-19] The reader shows the size of each document and of the whole project, broken down into rules, examples, prose, decisions and the rest, each as a count, characters and estimated tokens, with totals.
+- [UI-20] A project gets on the list of tracked projects from the command line too. `speckeeper projects add [folder]` sets the folder up as adding it in the browser does, leaving Claude Code alone, and tracks it. `init`, `document`, `describe` and `copy` track the project they set up or write to, once the work is approved; a dry run or a declined run tracks nothing. When the list cannot be read or written these four warn and go on, and a damaged list is left as it is.
 - [ONT-01] The reader offers a World view alongside Documents that displays the project's concepts with their identity, stored state axes, derived properties, relations and cited code, the invariant rules referenced across the specification, and an actor-by-transition matrix drawn from the `Model` YAML.
 - [ONT-02] Opening a concept shows its definition, aliases, code citations, a deterministic state-lifecycle strip drawn from the `Model` YAML `transitions` (marking transitions whose linked rules are disputed), and linked rules in their owning documents grouped into Invariants, Transitions and Mentioning Rules.
 - [ONT-03] Document and rule views render resolved concept and actor mentions as interactive links to their anatomy pages and badge rules referenced as `invariants` or `transitions` in the `Model` YAML, and dispute items in the inbox name the affected concepts and invariant rules.
+- [ONT-04] The overview and the World view of a project that has rules offer a button that starts `speckeeper domain` in the background after showing what would be sent and the estimated cost, labeled as building the domain model when the project has none and as refreshing it otherwise, and needing no further answer.
+- [ONT-05] The reader draws the domain document's `Model` as the same concept cards, actors, invariants and actor-by-transition matrix the World view shows, in place of the YAML, which stays available folded beneath the drawing; a model that cannot be read is shown as written.
 
 ## Examples
 
@@ -77,6 +82,9 @@ A developer can see what the tool is doing, what it changed and what is waiting 
 - [ONT-01] Opening World in `speckeeper` shows `Requirement` with stored `label` and derived `status`, the referenced invariant rules from `keeper.product` and `keeper.format`, and the Actor-by-Transition matrix drawn from `keeper.domain`.
 - [ONT-02] Opening `Requirement` draws `observed -> confirmed -> disputed` from `Model` `transitions` and lists its referenced invariants above its transition rules and other rules mentioning `Requirement`.
 - [ONT-03] Clicking `Requirement` inside `MOVE-01` opens `Requirement`'s concept page, `DOC-03` carries an `Invariant` badge from `LocalId`, and a dispute on `DOC-03` names `LocalId` in the inbox.
+- [ONT-04] On bomberman's overview the developer presses Build the domain model and approves the estimate, closes the tab, and later finds World showing `Bomb`, `Player` and `Arena`; no import ran and no rule changed.
+- [ONT-05] Opening `game.domain` in bomberman shows ten concept cards and the matrix of twelve transitions, with the YAML behind a closed 'The model as written (YAML)' line and no empty Requirements section.
+- [UI-20] In a copy of a tracked repository, `speckeeper document --pick` is approved: the copy appears on the open Projects page as a project of its own while the import is still running, and the original's entry is unchanged.
 
 ## Rationale
 Trust comes from seeing the work. A developer who can watch a run, open the lines behind a rule and approve with one key will review more than one who has to read diffs in a terminal. The workspace reads the same files as the CLI so that neither can drift from the other.

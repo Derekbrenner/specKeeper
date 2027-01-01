@@ -3,7 +3,7 @@ import type { ProjectSummary } from "../../../server/shared/model.ts";
 import { Icon } from "../components/Icons.tsx";
 import type { IconName } from "../components/Icons.tsx";
 import { CountTrio } from "../components/Label.tsx";
-import { formatRoute, targetRoute } from "../router.ts";
+import { OVERVIEW, WORLD, conceptRoute, formatRoute, targetRoute } from "../router.ts";
 import type { Route } from "../router.ts";
 import { subSectionAnchor } from "./subsections.ts";
 
@@ -21,15 +21,85 @@ function Item({ href, active, icon, children, badge }: { href: string; active: b
   );
 }
 
-/** The reader's navigation: overview, needs attention, whole project, then documents by folder. */
+/** The two ways into the specification: by document, or by the concepts of its domain model (ONT-01). */
+function Switch({ world }: { world: boolean }): ReactNode {
+  const tab = (href: string, on: boolean, icon: IconName, label: string): ReactNode => (
+    <a
+      href={href}
+      aria-current={on ? "true" : undefined}
+      className={`flex flex-1 items-center justify-center gap-1.5 rounded-[5px] px-2 py-1 text-sm no-underline outline-none focus-visible:ring-2 focus-visible:ring-accent ${on ? "bg-surface font-semibold text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+    >
+      <Icon name={icon} className="size-4" />
+      {label}
+    </a>
+  );
+  return (
+    <div className="flex gap-0.5 rounded-md border border-line bg-sunken p-0.5" role="group" aria-label="Browse by" data-reader-switch="">
+      {tab(formatRoute(OVERVIEW), !world, "book", "Documents")}
+      {tab(formatRoute(WORLD), world, "layers", "World")}
+    </div>
+  );
+}
+
+/** The navigation of the World view: the model as a whole, then its concepts and actors. */
+function WorldNav({ summary, route }: { summary: ProjectSummary; route: Route }): ReactNode {
+  const { domain } = summary;
+  const current = route.page === "reader" && route.view === "concept" ? route.slug : null;
+  const list = (title: string, type: "concept" | "actor"): ReactNode => {
+    const entries = domain.entries.filter((e) => e.type === type);
+    if (entries.length === 0) return null;
+    return (
+      <div>
+        <p className="mb-1 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-faint">{title}</p>
+        <ul className="space-y-0.5">
+          {entries.map((e) => (
+            <li key={e.slug}>
+              <a
+                href={formatRoute(conceptRoute(e.slug))}
+                aria-current={current === e.slug ? "page" : undefined}
+                className={`block truncate rounded-md px-2.5 py-1.5 text-sm no-underline ${current === e.slug ? "bg-accent-soft font-semibold" : "hover:bg-sunken"}`}
+              >
+                {e.name}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    );
+  };
+  return (
+    <>
+      <div className="space-y-0.5">
+        <Item href={formatRoute(WORLD)} active={route.page === "reader" && route.view === "world"} icon="layers" badge={<span className="text-xs text-muted">{domain.transitions} transitions</span>}>The model</Item>
+      </div>
+      {list("Concepts", "concept")}
+      {list("Actors", "actor")}
+      {domain.entries.length === 0 ? (
+        <p className="px-2.5 text-[13px] leading-relaxed text-muted">{domain.docKey === null ? "This project has no domain model yet." : domain.readable ? "The model names no concepts or actors." : "The model cannot be read."}</p>
+      ) : null}
+    </>
+  );
+}
+
+/** The reader's navigation: the switch between Documents and World, then overview, needs attention, whole project and documents by folder, or the model's concepts and actors. */
 export function Sidebar({ summary, route }: { summary: ProjectSummary; route: Route }): ReactNode {
   const combined = route.page === "reader" && route.view === "all";
   const view = route.page === "reader" ? route.view : null;
+  const world = view === "world" || view === "concept";
   const currentDoc = route.page === "reader" && (route.view === "doc" || route.view === "all") ? route.docKey : null;
   const { attention } = summary;
   const waiting = attention.disputes.length + attention.errors.length;
+  if (world) {
+    return (
+      <nav aria-label="World" className="space-y-5 p-3">
+        <Switch world />
+        <WorldNav summary={summary} route={route} />
+      </nav>
+    );
+  }
   return (
     <nav aria-label="Documents" className="space-y-5 p-3">
+      <Switch world={false} />
       <div className="space-y-0.5">
         <Item href={formatRoute({ page: "reader", view: "overview" })} active={view === "overview"} icon="home">Overview</Item>
         <Item

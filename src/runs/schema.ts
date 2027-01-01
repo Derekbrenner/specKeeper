@@ -211,6 +211,26 @@ export const AuditRecordSchema = z.object({
 });
 export type AuditRecord = z.infer<typeof AuditRecordSchema>;
 
+/** What `speckeeper domain` wrote to the domain model and what it dropped (ONT-05). Nobody approves any of it. */
+export const DomainRecordSchema = z.object({
+  /** The domain document's ID and path; null when nothing was, or would be, written. */
+  document: z.string().nullable(),
+  path: z.string().nullable(),
+  /** The run created the document. */
+  created: z.boolean(),
+  /** The project had a Model, which went along so that its slugs stayed. */
+  refresh: z.boolean(),
+  dryRun: z.boolean(),
+  /** How many requests the rules went out in. */
+  parts: count,
+  /** Entries written, or in a dry run that would be, with what became of each. */
+  entries: z.array(z.object({ type: z.enum(["concept", "actor", "transition"]), slug: z.string(), outcome: z.string() })),
+  /** What the model proposed that was not written, and why: a pointer to a rule that is not there, a quote that is not in the code. */
+  dropped: z.array(z.object({ what: z.string(), reason: z.string() })),
+  notes: z.array(z.string()),
+});
+export type DomainRecord = z.infer<typeof DomainRecordSchema>;
+
 const ending = z.object({
   /** An outcome of `documentCode` or `auditSpec`, or `not-run`. */
   outcome: z.enum(["not-run", "written", "corrected", "unchanged", "empty", "dry-run", "declined", "offline", "paused", "not-analyzed", "failed", "cancelled"]),
@@ -266,6 +286,8 @@ export const RunRecordSchema = z.object({
   agent: RunAgentSchema.optional(),
   /** What an audit found and did. Absent for every other run, and for an audit that did not get that far. */
   audit: AuditRecordSchema.optional(),
+  /** What `speckeeper domain` wrote and dropped. Absent for every other run, and for one that did not get that far. */
+  domain: DomainRecordSchema.optional(),
   /** How an import of mapped features ended. Absent for every other run, and while it is at work. */
   closing: ImportClosingSchema.optional(),
   progress: RunProgressSchema.nullable(),

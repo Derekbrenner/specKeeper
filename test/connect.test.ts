@@ -55,7 +55,7 @@ test("CONNECT-01: init registers the server for the user and links both skills, 
   assert.equal(code, 0);
   assert.equal(err, "");
   assert.deepEqual(u.calls(), [{ args: ["mcp", "add", "--scope", "user", "speckeeper", "--", "node", LAUNCHER, "mcp"], cwd: u.home }]);
-  for (const name of ["spec-plan", "spec-build"]) {
+  for (const name of ["spec-plan", "spec-build", "spec-read"]) {
     assert.match(readFileSync(join(u.home, ".claude/skills", name, "SKILL.md"), "utf8"), new RegExp(`^---\\nname: ${name}\\n`));
     assert.ok(out.includes(`skill ${name}, in ${join(u.home, ".claude/skills", name)}`));
   }
@@ -75,7 +75,7 @@ test("CONNECT-02: init run again adds only what is missing", async () => {
   const half = user();
   put(half.home, { ".claude.json": JSON.stringify({ theme: "dark", mcpServers: { speckeeper: ENTRY } }) });
   const repaired = JSON.parse((await init(dir, half.connector, "--json")).out);
-  assert.deepEqual(states(repaired.claudeCode), ["speckeeper connected", "spec-plan added", "spec-build added"]);
+  assert.deepEqual(states(repaired.claudeCode), ["speckeeper connected", "spec-plan added", "spec-build added", "spec-read added"]);
   assert.deepEqual(half.calls(), []);
 });
 

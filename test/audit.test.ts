@@ -725,3 +725,100 @@ test("AUDIT-08, AUDIT-09: whatever is proposed, no rule, source or test is lost 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// ---------------------------------------------------------------------------
+// The domain model (ONT-01)
+
+const MODEL_OF = (lines: readonly string[]): string => ["## Model", "```yaml", ...lines, "```"].join("\n");
+const KEEPER: readonly Doc[] = [
+  { id: "keeper.domain", kind: "domain", title: "Domain", paths: [], rules: [], after: MODEL_OF([
+    "concepts:", "  trust-label:", "    kind: value", "    name: TrustLabel", "    aliases: [marker]",
+    "  local-id:", "    kind: value", "    name: LocalId", "    invariants:", "      - keeper.format#DOC-01",
+  ]) },
+  { id: "keeper.format", title: "Format", paths: ["src/server/**", "src/assets/**"], rules: [
+    { id: "DOC-03", label: "confirmed", text: "A LocalId that was used is never given again.", src: [["src/server/origin.js", 1]] },
+    { id: "DOC-16", text: "A document has exactly one title.", src: [["src/server/origin.js", 2]] },
+    { id: "MARK-01", text: "A marker says who decided on a rule.", src: [["src/assets/serve.js", 1]] },
+    { id: "MARK-02", label: "confirmed", text: "A marker is never set by a tool.", src: [["src/assets/serve.js", 2]] },
+  ], after: "## History\n- [DOC-01] {superseded DOC-16} A document has a title." },
+  { id: "keeper.review", title: "Review", paths: ["src/live/**"], rules: [
+    { id: "SHOW-01", text: "The review lists each rule with its marker.", src: [["src/live/socket.js", 1]] },
+    { id: "SHOW-02", text: "A rule without a marker counts as confirmed.", src: [["src/live/socket.js", 2]] },
+  ] },
+];
+const modelOf = async (project: Project, id: string) => (await loadSpecSet(project)).byId.get(id)![0]!.model!;
+
+test("ONT-01: an audit gives observed rules the canonical name, links a rule under a concept without moving it, and moves a superseded pointer to the rule in force", async () => {
+  const { dir, project } = await imported(KEEPER);
+  const before = specs(dir);
+  const was = await rulesOf(project);
+  let sent: string[] = [];
+  const model = { concepts: [{ slug: "local-id", kind: "value", invariants: ["keeper.format#DOC-03", "keeper.format#NOPE-01"] }, { slug: "ghost", kind: "entity", name: "Ghost", evidence: [{ path: "src/doors/open.js", lines: [1, 1], quote: "class Ghost" }] }], actors: [], transitions: [] };
+  const report = await auditSpec(project, { env: env({ documents: [], corrections: [], model }) }, { approve: async ({ preview }) => {
+    sent = preview.items.map((i) => i.path);
+    return true;
+  } });
+  assert.equal(report.outcome, "corrected", JSON.stringify([report.reason, report.errors, report.audit]));
+  // The Model went out with the specification, listed before anything was sent, in the one request an audit makes.
+  assert.ok(sent.includes("specs/keeper/domain.md (the domain model)"));
+  assert.equal(report.plan!.requests, 1);
+
+  // Three observed rules said "marker". The confirmed one is a person's and stays as it is (AUDIT-08).
+  const now = await rulesOf(project);
+  assert.deepEqual(["keeper.format#MARK-01", "keeper.review#SHOW-01", "keeper.review#SHOW-02", "keeper.format#MARK-02"].map((a) => now.get(a)!.text), [
+    "A TrustLabel says who decided on a rule.", "The review lists each rule with its TrustLabel.", "A rule without a TrustLabel counts as confirmed.", "A marker is never set by a tool.",
+  ]);
+  for (const address of ["keeper.format#MARK-01", "keeper.review#SHOW-01", "keeper.review#SHOW-02"]) {
+    assert.deepEqual([now.get(address)!.label, now.get(address)!.entry!.digest, now.get(address)!.sources], ["observed", digestText(now.get(address)!.text), was.get(address)!.sources], address);
+  }
+  assert.deepEqual(now.get("keeper.format#MARK-02"), was.get("keeper.format#MARK-02"));
+  assert.deepEqual(report.audit!.suggestions, [{ addresses: ["keeper.format#MARK-02"], suggestion: 'Say TrustLabel instead of "marker"', reason: "keeper.domain names the concept TrustLabel; the rule was left as it is, because it is confirmed" }]);
+
+  // DOC-03 is linked under LocalId and is still keeper.format's, word for word; the pointer to DOC-01 names DOC-16 now.
+  const localId = (await modelOf(project, "keeper.domain")).concepts.find((c) => c.slug === "local-id")!;
+  assert.deepEqual(localId.invariants.map((v) => v.value), ["keeper.format#DOC-16", "keeper.format#DOC-03"]);
+  assert.deepEqual(now.get("keeper.format#DOC-03"), was.get("keeper.format#DOC-03"));
+  assert.deepEqual([...now.keys()].sort(), [...was.keys()].sort());
+  assert.deepEqual((await modelOf(project, "keeper.domain")).concepts.map((c) => c.slug), ["trust-label", "local-id"]);
+  assert.deepEqual(report.audit!.notes, [
+    "keeper.domain: the invariants of LocalId pointed to keeper.format#DOC-01, which was superseded, and names keeper.format#DOC-16, the rule in force, now",
+    "keeper.domain: keeper.format#DOC-03 is linked as an invariant of LocalId; the rule stays in keeper.format",
+    "keeper.domain: concept local-id, pointer to keeper.format#NOPE-01 was not written: no rule in force has that address",
+    "keeper.domain: concept ghost, citation of src/doors/open.js:1-1 was not written: src/doors/open.js is not among the code the material cites",
+    "keeper.domain: concept ghost was not written: none of its citations and pointers holds",
+    '3 observed rules say TrustLabel now where they said "marker", the name keeper.domain gives the concept: keeper.format#MARK-01, keeper.review#SHOW-01, keeper.review#SHOW-02',
+  ]);
+  assert.deepEqual(report.filesWritten.filter((f) => f.endsWith(".md")).sort(), ["specs/keeper/domain.md", "specs/keeper/format.md", "specs/keeper/review.md"]);
+  assert.equal((await run(dir, "check")).code, 0);
+  const record = (await getRun(project, report.runId!))!;
+  assert.deepEqual([record.outcome, record.audit!.notes.length, record.audit!.undo], ["succeeded", 6, true]);
+
+  // A second audit finds nothing left to do, and the first can be undone whole (AUDIT-10).
+  const after = specs(dir);
+  const undone = await undoAudit(project);
+  assert.equal(undone.ok, true, JSON.stringify(undone));
+  assert.deepEqual(specs(dir), before);
+  const again = await auditSpec(project, { yes: true, dryRun: true, env: env({ documents: [], corrections: [], model }) });
+  assert.equal(again.outcome, "dry-run");
+  assert.deepEqual(specs(dir), before);
+  assert.ok(again.diff.includes("+    invariants: [keeper.format#DOC-16, keeper.format#DOC-03]") && again.diff.includes("+- [SHOW-01] {observed} The review lists each rule with its TrustLabel."));
+  assert.notDeepEqual(after, before);
+});
+
+test("ONT-01: the Model's pointers follow a rule an audit merges or removes, in the same group, and no rule goes into the domain document", async () => {
+  const domain: Doc = { id: "app.domain", kind: "domain", title: "Domain", paths: [], rules: [], after: MODEL_OF([
+    "concepts:", "  dev-server:", "    kind: entity", "    name: DevServer", "    invariants:", "      - app.live#LIVE-01", "      - app.png#PNG-01", "      - app.doors#DOOR-02",
+    "  decoder:", "    kind: value", "    invariants:", "      - app.png#PNG-02",
+  ]) };
+  const { dir, project } = await imported([...DOCS, domain]);
+  const before = specs(dir);
+  const report = await audit(project, [MERGE, ...NO_PNG, { kind: "move", rule: "app.doors#DOOR-01", to: "app.domain" }]);
+  assert.equal(report.outcome, "corrected", JSON.stringify([report.reason, report.errors, report.audit?.dropped]));
+  const model = await modelOf(project, "app.domain");
+  assert.deepEqual(model.concepts.map((c) => [c.slug, c.invariants.map((v) => v.value)]), [["dev-server", ["app.server#ORIGIN-01", "app.doors#DOOR-02"]], ["decoder", []]]);
+  assert.deepEqual(report.audit!.dropped.map((d) => [d.kind, d.addresses, d.why]), [["move", ["app.doors#DOOR-01"], "app.domain holds the domain model and no rules: a rule stays in the document that owns it, and the model points to it"]]);
+  assert.ok((await rulesOf(project)).has("app.doors#DOOR-01"));
+  assert.equal((await run(dir, "check")).code, 0);
+  assert.equal((await undoAudit(project)).ok, true);
+  assert.deepEqual(specs(dir), before);
+});

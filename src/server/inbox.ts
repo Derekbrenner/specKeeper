@@ -34,7 +34,7 @@ import {
   ReviewModeResponseSchema,
   TestChecksResponseSchema,
 } from "./shared/model.ts";
-import type { Document, InboxItem, InboxKind, InboxResponse, Review, TestCheck, TestExcerpt, TestFinding, TestChecksResponse, Undo } from "./shared/model.ts";
+import type { Document, DomainEntryRef, InboxItem, InboxKind, InboxResponse, Review, Rule, TestCheck, TestExcerpt, TestFinding, TestChecksResponse, Undo } from "./shared/model.ts";
 import type { Snapshot } from "./snapshot.ts";
 import type { FastifyRequest } from "fastify";
 import type { ProjectHost } from "./projects.ts";
@@ -84,6 +84,7 @@ export function inboxItems(review: ReviewModel, snapshot: Snapshot, pairs: reado
         // The rule itself is not decided on here. A finding is dismissed, or goes when the rule or the test changes.
         actions: { confirm: false, edit: false, reject: false, resolve: false },
         blocked: blockedBy(document),
+        domain: null,
         test,
         testChecks: checksOf(pair.address),
       });
@@ -117,12 +118,48 @@ export function inboxItems(review: ReviewModel, snapshot: Snapshot, pairs: reado
         rewrite: null,
         actions: { confirm: open, edit: open, reject: open, resolve: decided && blocked === null },
         blocked,
+        // What the dispute puts at stake in the domain model (ONT-03). It is named, and nothing is asked about it.
+        domain: decided ? affectedDomain(snapshot, rule) : null,
         test: null,
         testChecks: checksOf(r.address),
       });
     }
   }
   return items;
+}
+
+/**
+ * The concepts and actors a disputed rule is tied to, straight from the
+ * `Model` YAML and the rule's own words, and the other invariant rules of
+ * those concepts: what has to go on holding however the dispute is settled.
+ * Null without a readable model.
+ */
+export function affectedDomain(snapshot: Snapshot, rule: Rule | null): InboxItem["domain"] {
+  const { domain } = snapshot;
+  if (!rule?.domain || domain.document === null || !domain.readable) return null;
+  type Via = NonNullable<InboxItem["domain"]>["entries"][number]["via"][number];
+  const entries = new Map<string, DomainEntryRef & { via: Via[] }>();
+  const tie = (entry: DomainEntryRef, how: Via): void => {
+    const known = entries.get(entry.slug);
+    if (!known) entries.set(entry.slug, { ...entry, via: [how] });
+    else if (!known.via.includes(how)) known.via.push(how);
+  };
+  for (const entry of rule.domain.invariantOf) tie(entry, "invariant");
+  for (const transition of rule.domain.transitionOf) tie(transition.concept, "transition");
+  for (const entry of rule.domain.mentions) tie(entry, "mention");
+
+  const invariants = new Map<string, NonNullable<InboxItem["domain"]>["invariants"][number]>();
+  for (const concept of domain.concepts) {
+    if (!entries.has(concept.slug)) continue;
+    for (const pointer of concept.invariants) {
+      const ref = pointer.inForce === null || pointer.inForce === rule.address ? undefined : domain.rules[pointer.inForce];
+      if (!ref || ref.address === null) continue;
+      const known = invariants.get(ref.address);
+      if (known) known.concepts.push(concept.name);
+      else invariants.set(ref.address, { address: ref.address, docKey: ref.docKey, ruleKey: ref.ruleKey, label: ref.label, concepts: [concept.name] });
+    }
+  }
+  return { entries: [...entries.values()], invariants: [...invariants.values()] };
 }
 
 function wireCheck(pair: TestPair): TestCheck {

@@ -40,6 +40,7 @@ import { API, PROJECT_API_PREFIX } from "./shared/api.ts";
 import {
   DocumentListSchema,
   DocumentResponseSchema,
+  DomainResponseSchema,
   NoopResponseSchema,
   ProjectSummarySchema,
   RULE_LABELS,
@@ -254,6 +255,11 @@ export function buildApp(options: AppOptions): FastifyInstance {
     const document = snapshot.byKey.get(key);
     if (!document) throw new HttpError(404, "not-found", `no document ${key}`);
     return { revision: snapshot.revision, document };
+  });
+
+  read(app, scoped(API.domain), DomainResponseSchema, async (request) => {
+    const snapshot = await (await host.of(request)).workspace.snapshot();
+    return { revision: snapshot.revision, domain: snapshot.domain };
   });
 
   read(app, scoped(API.search), SearchResponseSchema, async (request) => {

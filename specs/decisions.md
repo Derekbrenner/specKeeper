@@ -42,11 +42,11 @@ README draft 0.8 proposed Claude through the Anthropic API. This replaced it dur
 
 ### One workspace for many projects
 
-- **Choice today:** One workspace application serves every tracked project. The list of tracked folders is a user-level registry outside any repository, and a project is added from the browser or by running `serve` in its folder.
-- **Why:** The owner asked for it during the build. The registry holds absolute local paths, which must never be committed, and a request names a project only by its registry ID, so no request can point the server at a folder the developer did not add.
+- **Choice today:** One workspace application serves every tracked project. The list of tracked folders is a user-level registry outside any repository, and a project is added from the browser, by running `serve` in its folder, with `speckeeper projects add`, by an agent with `add_project`, or by the first `init`, `document`, `describe` or `copy` that works on it.
+- **Why:** The owner asked for it during the build. The registry holds absolute local paths, which must never be committed, and a request names a project only by its registry ID, so no page request can point the server at a folder that was not added. Commands and agents add projects too because the owner often copies a repository to try the specification on it, and the copy should show up without a visit to the browser.
 - **Depends on it:** The project list, every project route, the agent server's choice of project, and automatic sync's per-project settings.
-- **Change it in:** src/server/registry.ts and src/server/projects.ts; read-only access for the CLI and the agent server is src/projects/index.ts. The folder is keeper.implementation#HOME-01.
-- **Rules:** keeper.workspace#UI-10, keeper.workspace#UI-11, keeper.agents#MCP-05
+- **Change it in:** src/server/registry.ts and src/server/projects.ts; reading for the CLI and the agent server is src/projects/index.ts, adding is src/projects/track.ts. The folder is keeper.implementation#HOME-01.
+- **Rules:** keeper.workspace#UI-10, keeper.workspace#UI-11, keeper.workspace#UI-20, keeper.agents#MCP-11, keeper.agents#MCP-12
 
 ### Where the workspace's secret lives
 
@@ -62,7 +62,7 @@ README draft 0.8 proposed Claude through the Anthropic API. This replaced it dur
 - **Why:** The owner's choice: adding it at the developer's request is the developer's decision. The audit of 2026-12-28 recommended writing it as observed instead, because the tool cannot check that the developer asked; the owner kept it confirmed and relies on the record of origin.
 - **Depends on it:** The meaning of the confirmed label, the origin filter, and the agent tool descriptions that say when to use it.
 - **Change it in:** `addRequirement` in src/requirements/actions.ts and the `add_requirement` tool in src/mcp/tools.ts.
-- **Rules:** keeper.product#TRUST-02, keeper.requirements#REQ-05, keeper.requirements#REQ-06, keeper.agents#MCP-04
+- **Rules:** keeper.product#TRUST-02, keeper.requirements#REQ-05, keeper.requirements#REQ-06, keeper.agents#MCP-10
 
 ### Implementation status is derived, and tests are never run
 
@@ -254,6 +254,38 @@ It must contain:
 - **Change it in:** src/documents/, src/authoring/, src/context/, src/guide/playbook.md, .claude/skills/, src/model/, src/mcp/, and src/web/src/reader/.
 - **Rules:** keeper.format#DOC-16, keeper.format#ONT-01, keeper.format#ONT-02, keeper.format#ONT-03, keeper.document#ONT-01, keeper.document#ONT-02, keeper.git#ONT-01, keeper.audit#ONT-01, keeper.authoring#ONT-01, keeper.authoring#ONT-02, keeper.authoring#ONT-03, keeper.agents#ONT-01, keeper.agents#ONT-02, keeper.workflow#ONT-01, keeper.workspace#ONT-01, keeper.workspace#ONT-02, keeper.workspace#ONT-03
 
+### Import writes the domain model after the feature documents
+
+- **Choice today:** An import of mapped features writes each feature document first, then sends one domain request over the finished rules and the domain findings, then rewords rules that use an alias.
+- **Why:** Writing the model first means reading every feature before writing any, which loses whole documents and paid-for reads when an import is stopped; writing it last also lets the model point at real rule addresses.
+- **Depends on it:** Naming consistency across feature documents comes from the mechanical rewording and the closing audit, not from the writing prompt.
+- **Change it in:** documentCode in src/pipeline/document.ts
+- **Rules:** keeper.document#ONT-02
+
+### How rule text binds to concept names
+
+- **Choice today:** A concept's or actor's name binds in any letter case and in its regular plural; a one-word alias binds only exactly as declared; [[Name]] always binds; inline code never does.
+- **Why:** In the bomberman trial of 2026-12-31 the model named concepts Player, Bomb and Match while the rules wrote player 115 times, and the earlier exact-case rule bound almost nothing. Aliases stay strict because an audit rewords them.
+- **Depends on it:** Links in the reader, the rules listed as mentioning a concept, impact queries and alias advice. A concept named with an everyday word such as Set binds wherever that word is written.
+- **Change it in:** findMentions in src/documents/domain.ts
+- **Rules:** keeper.format#ONT-03
+
+### What sync treats as touched in the domain model
+
+- **Choice today:** A concept or transition is touched only when a changed hunk reaches code the model cites for it; linked rules from other documents go out in one extra request; an entry that a confirmed or disputed rule governs is never removed or given other endpoints by sync.
+- **Why:** In the bomberman trial a one-line change asked all six documents (six requests) because the hub concept player counted as touched by name, and sync removed a transition whose confirmed rule it had just disputed, which the audit then put back.
+- **Depends on it:** The number of requests a sync sends and whether a disputed transition stays visible in the reader.
+- **Change it in:** the domain parts of src/pipeline/sync.ts and keepGoverned in src/model/domain.ts
+- **Rules:** keeper.git#ONT-01
+
+### The domain model has no approval step
+
+- **Choice today:** Concepts, actors and transitions carry no label and wait for nobody; agents and commands write them freely and every entry is checked mechanically (names, references, rule addresses, cited quotes).
+- **Why:** The product does not create work for people; a person may look, but nothing waits for one.
+- **Depends on it:** record_domain, speckeeper domain, import, sync and audit all write the model without a confirmation.
+- **Change it in:** recordDomain in src/authoring/domain.ts
+- **Rules:** keeper.format#ONT-02, keeper.authoring#ONT-01
+
 ## Open questions
 
 ### Uncommitted spec edits and a person's own commands
@@ -271,7 +303,7 @@ It must contain:
 ### Workspace actions with no CLI command
 
 - **Question:** Should every workspace action have a CLI command, or should the rule name the exceptions?
-- **Today:** Automatic sync's settings, cancelling another run, and adding or dropping a tracked project exist in the workspace only.
+- **Today:** Automatic sync's settings, cancelling another run, and dropping a tracked project exist in the workspace only.
 - **Rules:** keeper.workspace#UI-01, keeper.workspace#UI-11
 
 ### A rewrite as before and after text in the inbox
@@ -398,3 +430,15 @@ It must contain:
 - **Question:** When the audit merges one document into another, should the absorbed document's sub-section headings and descriptions be carried over?
 - **Today:** They go with the deleted file; its rules land in the target after the last rule with their prefix, or at the end. The audit is told that sub-sections exist but is not shown which one a rule stands in.
 - **Rules:** keeper.document#NEW-27, keeper.format#DOC-15
+
+### Wording of the sync rule for the domain model
+
+- **Question:** keeper.git#ONT-01 says sync follows concepts or actors that changed files or candidate rules touch. Should it be reworded to what the code now does: only concepts and transitions whose own cited code changed?
+- **Today:** Sync counts a concept or transition as touched only when a changed hunk reaches code the model cites for it. A rule that merely names a concept, and an actor (which cites no code), trigger nothing. The rule's example still holds.
+- **Rules:** keeper.git#ONT-01
+
+### Audit undo and the domain model
+
+- **Question:** Should an audit's changes to the domain model and its rewording to canonical names be planned with its other corrections, so they are in the undo copy before they are written?
+- **Today:** They are added to the undo copy after they are written; if the process is killed in between, audit --undo refuses those files as changed.
+- **Rules:** keeper.audit#AUDIT-10, keeper.audit#ONT-01

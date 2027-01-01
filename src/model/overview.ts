@@ -181,10 +181,11 @@ export function checkedReason(why: OverviewResponse["decisions"][number]["why"],
 }
 
 const QUESTIONS: Readonly<Record<string, string>> = {
+  domain: "What are the things it keeps called, which states can they be in, and which rules always hold for them?",
   implementation: "What exactly does today's version use?",
   decision: "Which choices shaped it and why, and what is undecided?",
 };
-const NEEDED: Readonly<Record<string, string>> = { implementation: "Only to match it exactly", decision: "Read first" };
+const NEEDED: Readonly<Record<string, string>> = { domain: "Read first", implementation: "Only to match it exactly", decision: "Read first" };
 const cell = (text: string): string => flat(text).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 /** Text that starts no heading, list or quote where a paragraph is meant. */
 const paragraph = (text: string): string => flat(text).replace(/^(?:[#>+*-]+\s+)+/, "");

@@ -11,6 +11,7 @@ import { contextCommand } from "./context.ts";
 import { copyCommand } from "./copy.ts";
 import { describeCommand } from "./describe.ts";
 import { documentCommand } from "./document.ts";
+import { domainCommand } from "./domain.ts";
 import { extractCommand } from "./extract.ts";
 import { guideCommand } from "./guide.ts";
 import { implementCommand } from "./implement.ts";
@@ -37,8 +38,10 @@ import { statusCommand } from "./status.ts";
 import { syncCommand } from "./sync.ts";
 import { tagCommand } from "./tag.ts";
 import { upkeepCommand } from "./upkeep.ts";
+import { worldCommand } from "./world.ts";
 import { serveCommand } from "../server/command.ts";
 import { claudeConnector } from "../connect/index.ts";
+import { noteProject } from "../projects/track.ts";
 import { viewCommand } from "../viewer/command.ts";
 
 /** Add a command here to make it available. */
@@ -48,6 +51,7 @@ export const COMMANDS: readonly Command[] = [
   describeCommand,
   documentCommand,
   auditCommand,
+  domainCommand,
   extractCommand,
   newCommand,
   checkCommand,
@@ -63,6 +67,7 @@ export const COMMANDS: readonly Command[] = [
   resolveCommand,
   sessionCommand,
   contextCommand,
+  worldCommand,
   bookCommand,
   requirementsCommand,
   addCommand,
@@ -111,6 +116,7 @@ const processIo: CliIo = {
   stdout: (text) => void process.stdout.write(text),
   stderr: (text) => void process.stderr.write(text),
   claudeCode: claudeConnector(),
+  track: noteProject,
   ...(process.stdin.isTTY && process.stderr.isTTY ? { ask: askOnTerminal } : {}),
 };
 

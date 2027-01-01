@@ -3,13 +3,15 @@
  * documented project and is missing. The second part is advice, never an
  * error: a project may have reasons, and a person decides.
  */
-import { activeRules, examplesFor, formatAddress, loadSpecSet, parseAddress, resolveAddress, tagsFor } from "../documents/index.ts";
+import { pointerInForce } from "../context/index.ts";
+import { activeRules, aliasDrift, examplesFor, findMentions, formatAddress, loadSpecSet, parseAddress, resolveAddress, tagsFor, unreachableStates } from "../documents/index.ts";
 import type { SpecDocument, SpecSet } from "../documents/index.ts";
 import { isRuleSection } from "../edits/index.ts";
 import { inspectEvidence, loadEvidence } from "../evidence/index.ts";
 import type { EvidenceMap } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
-import { inspectTags } from "../requirements/index.ts";
+import { checkCode, inspectTags, readWorkingTree } from "../requirements/index.ts";
+import type { SourceReader } from "../requirements/index.ts";
 import { REFINES } from "./common.ts";
 import { DECISIONS_HEADING, QUESTIONS_HEADING, decisionsOf } from "./decisions.ts";
 
@@ -24,7 +26,14 @@ export type AdviceCode =
   | "unknown-rule-named"
   | "documentation-only"
   | "observed-without-citation"
-  | "no-rebuild-test";
+  | "no-rebuild-test"
+  // The domain model (ONT-02)
+  | "no-domain-document"
+  | "alias-in-rule"
+  | "unreachable-state"
+  | "transition-without-actor"
+  | "superseded-model-rule"
+  | "domain-source-stale";
 
 export interface Advice {
   readonly code: AdviceCode;
@@ -66,7 +75,11 @@ function prose(doc: SpecDocument): string {
   return doc.sections.filter((s) => !isRuleSection(s.name)).map((s) => Buffer.from(doc.bytes.subarray(s.headingSpan.end, s.span.end)).toString("utf8")).join("\n");
 }
 
-export function adviseSet(set: SpecSet, evidence: EvidenceMap): Advice[] {
+/**
+ * `readSource` gives cited files as they are now, so that code cited for the
+ * domain model which is gone is named; without it no file is compared.
+ */
+export function adviseSet(set: SpecSet, evidence: EvidenceMap, readSource: SourceReader | null = null): Advice[] {
   const advice: Advice[] = [];
   const say = (code: AdviceCode, subject: string | null, message: string): void => void advice.push({ code, subject, message });
   const documents = set.documents.filter((d) => d.id !== null && d.meta !== null && set.byId.get(d.id)!.length === 1);
@@ -111,6 +124,8 @@ export function adviseSet(set: SpecSet, evidence: EvidenceMap): Advice[] {
     }
   }
 
+  adviseDomain(set, evidence, readSource, documents, say);
+
   const record = decisionsOf(set);
   if (record.decisions.length === 0) {
     say("no-decisions", record.document, `no decision is recorded${record.document === null ? ": the project has no document of kind decision" : ""}. Record the few choices a rebuilder would otherwise have to rediscover (engines or models, shipped content, setup and run, platform), one entry each, with record_decisions`);
@@ -129,6 +144,68 @@ export function adviseSet(set: SpecSet, evidence: EvidenceMap): Advice[] {
   return advice;
 }
 
+/**
+ * Advice about the domain model (ONT-02). None of it is an error and none
+ * waits for a person: an agent acts on it with `record_domain` or by
+ * rewording a rule.
+ *
+ * - Behavior rules and no document of kind `domain` to name what they are about.
+ * - A rule that writes an alias where the concept or actor has a canonical name.
+ * - A stored state value no transition leads to.
+ * - Transitions that name nobody who causes them, all in one piece of advice (ONT-07).
+ * - An `invariants` or `rules` pointer to a rule that was reworded, when the
+ *   rule that took its place is in force.
+ * - Code cited for a concept or a transition that is no longer there, as a
+ *   rule's citation goes stale.
+ */
+function adviseDomain(set: SpecSet, evidence: EvidenceMap, readSource: SourceReader | null, documents: readonly SpecDocument[], say: (code: AdviceCode, subject: string | null, message: string) => void): void {
+  const domain = set.domain;
+  if (!set.documents.some((d) => d.meta?.kind === "domain")) {
+    const behavior = documents.filter((d) => d.meta!.kind === "behavior" && activeRules(d).length > 0);
+    if (behavior.length > 0) {
+      say("no-domain-document", null, `${behavior.length === 1 ? "1 behavior document has" : `${behavior.length} behavior documents have`} rules and no document is of kind domain: name the concepts the rules are about, their stored state, the actors and the transitions once, with record_domain, so that every rule uses the same words`);
+    }
+    return;
+  }
+  const id = domain?.document.id ?? null;
+  if (!domain || id === null) return;
+
+  for (const doc of documents) {
+    for (const rule of activeRules(doc)) {
+      if (rule.id === null) continue;
+      for (const { mention, canonical } of aliasDrift(findMentions(rule.text, domain.vocabulary).mentions)) {
+        say("alias-in-rule", formatAddress(doc.id!, rule.id), `the rule writes "${mention.text}", an alias of ${mention.entry.type} ${canonical}; write ${canonical}, the canonical name in ${id}`);
+      }
+    }
+  }
+  for (const { concept, axis, values } of unreachableStates(domain.model)) {
+    const names = values.map((v) => `\`${v.value}\``).join(", ");
+    say("unreachable-state", `${id}: ${concept.slug}.${axis.name}`, `concept ${concept.slug} declares ${names} on \`${axis.name}\` and no transition leads there: record the transition that reaches ${values.length === 1 ? "it" : "them"}, or take the ${values.length === 1 ? "value" : "values"} out, with record_domain`);
+  }
+  const causeless = domain.model.transitions.filter((t) => t.actors.length === 0).map((t) => t.slug);
+  if (causeless.length > 0) {
+    say("transition-without-actor", id, `${causeless.length === 1 ? "transition" : "transitions"} ${causeless.join(", ")} ${causeless.length === 1 ? "names" : "name"} nobody under \`actors\`: name whoever the governing rule says does it, an actor or a concept that itself acts, with record_domain`);
+  }
+  const repoint = (owner: string, field: string, address: string): void => {
+    const inForce = pointerInForce(set, address);
+    if (inForce !== null && inForce !== address) say("superseded-model-rule", `${id}: ${owner}`, `\`${field}\` of ${owner} names ${address}, which was superseded; ${inForce} is in force in its place. Point to ${inForce} with record_domain`);
+  };
+  for (const concept of domain.model.concepts) for (const ref of concept.invariants) repoint(`concept ${concept.slug}`, "invariants", ref.value);
+  for (const transition of domain.model.transitions) for (const ref of transition.rules) repoint(`transition ${transition.slug}`, "rules", ref.value);
+
+  const parsed = evidence.get(id);
+  const cited = parsed?.ok ? parsed.file.domain : undefined;
+  if (!cited || readSource === null) return;
+  const stale = (owner: string, sources: readonly { path: string; lines: [number, number]; quote?: string | undefined }[]): void => {
+    for (const source of sources) {
+      const checked = checkCode(source, readSource);
+      if (checked.state === "missing") say("domain-source-stale", `${id}: ${owner}`, `the code cited for ${owner} is gone: ${source.path}:${source.lines[0]}-${source.lines[1]} no longer holds the cited ${source.quote === undefined ? "lines" : "quote"}. Cite it again with record_domain`);
+    }
+  };
+  for (const concept of domain.model.concepts) stale(`concept ${concept.slug}`, cited.concepts[concept.slug]?.sources ?? []);
+  for (const transition of domain.model.transitions) stale(`transition ${transition.slug}`, cited.transitions[transition.slug]?.sources ?? []);
+}
+
 /** `check` and the advice together, from the files as they are. Reads only. */
 export async function checkProject(project: Project): Promise<ProjectCheck> {
   const set = await loadSpecSet(project);
@@ -136,7 +213,11 @@ export async function checkProject(project: Project): Promise<ProjectCheck> {
   const diagnostics = [...set.diagnostics, ...inspectEvidence(set, evidence), ...inspectTags(set, project.tagDimensions ?? [])]
     .map(({ severity, code, message, path, line }) => ({ severity, code, message, path, line }))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line));
-  const advice = adviseSet(set, evidence);
+  // Only the files the domain model cites are read, to see whether its citations still hold (ONT-02).
+  const domainId = set.domain?.document.id ?? null;
+  const domainEvidence = domainId === null ? undefined : evidence.get(domainId);
+  const cited = domainEvidence?.ok && domainEvidence.file.domain ? [...Object.values(domainEvidence.file.domain.concepts), ...Object.values(domainEvidence.file.domain.transitions)].flatMap((e) => e.sources.map((s) => s.path)) : [];
+  const advice = adviseSet(set, evidence, cited.length === 0 ? null : await readWorkingTree(project, cited));
   const errors = diagnostics.filter((d) => d.severity === "error").length;
   const record = decisionsOf(set);
   return {

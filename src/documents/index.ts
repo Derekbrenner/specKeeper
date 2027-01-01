@@ -49,6 +49,7 @@ export {
   findSection,
   findSubSection,
   parseDocument,
+  ruleInForce,
   staleTagIds,
   subSectionKey,
   tagsFor,
@@ -67,8 +68,52 @@ export {
 } from "./tags.ts";
 export type { FrontMatterTags, RuleTagEntry, TagEntry, Tags } from "./tags.ts";
 
+export {
+  CARDINALITIES,
+  CONCEPT_KINDS,
+  MODEL_SECTION,
+  ModelSchema,
+  PROPERTY_NAME_PATTERN,
+  SLUG_PATTERN,
+  actingEntries,
+  aliasDrift,
+  buildVocabulary,
+  checkModel,
+  findMentions,
+  isFormOf,
+  isPlainWord,
+  readModel,
+  resolveName,
+  unreachableStates,
+  vocabularyKey,
+} from "./domain.ts";
+export type {
+  Actor,
+  AliasDrift,
+  Cardinality,
+  Concept,
+  ConceptKind,
+  DomainModel,
+  Located,
+  Mention,
+  Mentions,
+  ModelBlock,
+  ModelData,
+  ModelProblem,
+  ModelRead,
+  ModelSectionInput,
+  ModelValue,
+  Relation,
+  StateAxis,
+  Transition,
+  UnknownReference,
+  Vocabulary,
+  VocabularyEntry,
+  VocabularyTerm,
+} from "./domain.ts";
+
 export { buildSpecSet, resolveAddress } from "./set.ts";
-export type { Resolution, SpecSet } from "./set.ts";
+export type { Resolution, SetDomain, SpecSet } from "./set.ts";
 
 export { GENERATED_MARKER, isGeneratedBook, renderBook } from "./book.ts";
 export type { Book, BookEntry } from "./book.ts";

@@ -37,6 +37,8 @@ export const API = {
   documents: "/api/documents",
   /** GET ?key=: one document. */
   document: "/api/document",
+  /** GET: the domain model as the World view draws it: concepts, actors, transitions, lifecycles and the actor-by-transition matrix. */
+  domain: "/api/domain",
   /** GET ?q=&labels=&limit=: search rules. */
   search: "/api/search",
   /** GET: server-sent events of this project. */

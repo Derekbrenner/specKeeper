@@ -2,12 +2,13 @@
  * Draws rich-text nodes from the wire model as elements. Text from a spec
  * file reaches the page only as React text children, never as HTML, so markup
  * written in a spec cannot run (PRV-05). Links go to rules and documents of
- * this project, or to http, https and mailto addresses in a new tab.
+ * this project, to the page of a concept or actor the text names (ONT-03), or
+ * to http, https and mailto addresses in a new tab.
  */
 import { createContext, useContext } from "react";
 import type { ReactNode } from "react";
 import type { Rich, RichBlock, RichInline } from "../../../server/shared/model.ts";
-import { formatRoute, targetRoute } from "../router.ts";
+import { conceptRoute, formatRoute, targetRoute } from "../router.ts";
 
 /** Where references open and which words to highlight. */
 export interface RichContext {
@@ -61,6 +62,19 @@ function Inline({ node }: { node: RichInline }): ReactNode {
         );
       }
       if (plain) return <span className="font-medium">{marked(node.text, terms)}</span>;
+      if (node.kind === "concept" || node.kind === "actor") {
+        // A name of the domain model: a chip that opens the entry's page. Its shape, not its colour, tells it from a rule link.
+        return (
+          <a
+            data-mention={node.kind}
+            className="rounded-[4px] border border-line-strong bg-surface px-1 py-px text-ink no-underline decoration-dotted underline-offset-2 hover:border-accent hover:text-accent hover:underline outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            href={formatRoute(conceptRoute(node.slug ?? node.text))}
+            title={node.title}
+          >
+            {marked(node.text, terms)}
+          </a>
+        );
+      }
       return (
         <a className="ref" href={formatRoute(targetRoute(combined, node.docKey, node.ruleKey))} title={node.title}>
           {marked(node.text, terms)}

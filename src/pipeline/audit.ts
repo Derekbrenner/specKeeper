@@ -31,7 +31,10 @@ import { auditDocs, intentOf, planAudit } from "./audit-plan.ts";
 import type { AuditDoc, AuditGroup, AuditPlanned, AuditRule, AuditSpec } from "./audit-plan.ts";
 import { completeRecord, copyForUndo, loadUndoCopy, restoreFiles, saveUndoCopy, undoableAudit } from "./audit-undo.ts";
 import type { UndoCopy } from "./audit-undo.ts";
-import { OFFLINE_REASON, isCancel } from "./document.ts";
+import { OFFLINE_REASON, isCancel, wordingChanges, writeModel } from "./document.ts";
+import { pointerInForce } from "../context/index.ts";
+import { citesInMaterial, verifyDomain } from "../model/domain.ts";
+import type { DomainResponse } from "../model/schema.ts";
 
 /**
  * What one request may hold of the specification, in UTF-8 bytes: about
@@ -247,7 +250,10 @@ function joinAnswers(answers: readonly { readonly response: AuditResponse; reado
       return outside.length === 0;
     });
   });
-  return { answer: { documents: answers.flatMap((a) => a.response.documents), corrections }, unread };
+  // What the parts say about the domain model is one proposal: every entry is checked on its own afterwards (ONT-01).
+  const models = answers.flatMap((a) => (a.response.model ? [a.response.model] : []));
+  const model: DomainResponse | undefined = models.length === 0 ? undefined : { concepts: models.flatMap((m) => m.concepts), actors: models.flatMap((m) => m.actors), transitions: models.flatMap((m) => m.transitions) };
+  return { answer: { documents: answers.flatMap((a) => a.response.documents), corrections, ...(model ? { model } : {}) }, unread };
 }
 
 // ---------------------------------------------------------------------------
@@ -487,8 +493,15 @@ export async function auditSpec(project: Project, options: AuditOptions = {}, ho
       const parts = splitForAudit(documents, options.budgetBytes ?? AUDIT_BUDGET_BYTES);
       const outline = documents.map((d) => ({ id: d.id, kind: d.kind, title: d.title, paths: d.paths, rules: d.rules.length }));
       const questions = decisionsOf(loaded.set).questions.map((q) => ({ title: q.title, rules: [...q.rules] }));
+      // The Model goes along as written, so that the answer can reconcile it with the rules (ONT-01). It is in the preview like everything sent.
+      const home = loaded.set.domain?.document;
+      const modelItem = home?.id != null && home.modelBlock ? outboundItem({ path: `${home.path} (the domain model)`, kind: "hunk", text: home.modelBlock.yaml }, model.redactor) : null;
       const requests = parts.map((part, i): PreparedRequest<AuditResponse> =>
-        model.prepare(auditRequest, { documents: part, outline, questions, part: [i + 1, parts.length], items: itemsOf(part, loaded, model) } satisfies AuditInput),
+        model.prepare(auditRequest, {
+          documents: part, outline, questions, part: [i + 1, parts.length],
+          items: [...itemsOf(part, loaded, model), ...(modelItem ? [modelItem] : [])],
+          ...(modelItem ? { domain: { id: home!.id!, yaml: modelItem.text } } : {}),
+        } satisfies AuditInput),
       );
       plan = { documents: documents.map((d) => d.id), rules: documents.reduce((n, d) => n + d.rules.length, 0), requests: requests.length };
       const earlier = options.run ? run.record.preview : null;
@@ -536,7 +549,112 @@ export async function auditSpec(project: Project, options: AuditOptions = {}, ho
       const { answer, unread } = joinAnswers(answers, loaded);
       const planned = planAudit(answer, await specFor(project, exclude, loaded, answer, run.record.model ?? model.model, time, options.allowDirty === true));
       const intended = planned.groups.flatMap((g) => g.files.map((f) => unifiedDiff(f.path, f.base, f.next))).join("");
-      const keep = (groups: readonly AuditGroup[], more: Partial<AuditRecord> & { undone?: Outcome["undone"] }): void => {
+      /**
+       * Keeps the domain model true to the specification as the corrections left it (ONT-01). Rules stay where they
+       * are: a pointer to a superseded rule is moved to the rule in force, what the answer proposes for the Model is
+       * checked entry by entry and written through `recordDomain`, and observed rules in the tool's own words that call
+       * a concept by an alias get its canonical name. A rule a person confirmed, disputed or worded is never touched
+       * (AUDIT-08). The files as they were join the copy kept for undo (AUDIT-10). Nobody is asked.
+       */
+      const upkeep = async (moved: readonly { readonly from: string; readonly to: string }[], dry: boolean, mine: boolean): Promise<{ notes: string[]; suggestions: AuditRecord["suggestions"]; files: string[]; diff: string }> => {
+        const done = { notes: [] as string[], suggestions: [] as AuditRecord["suggestions"][number][], files: [] as string[], diff: "" };
+        const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
+        const domain = set.domain;
+        const id = domain?.document.id ?? null;
+        if (!domain || id === null) return done;
+        const stamp = clock().toISOString();
+        const onDisk = (path: string): Uint8Array | null => readIfExists(join(project.projectRoot, path));
+        const specPaths = new Set(set.documents.map((d) => d.path));
+        const paths = [...new Set(set.documents.flatMap((d) => (d.id === null ? [d.path] : [d.path, evidencePath(d.id)])))];
+        const base = new Map(paths.map((path) => [path, onDisk(path)]));
+        const fileOf = (path: string, next: Uint8Array | null) => ({ path, area: specPaths.has(path) ? ("spec" as const) : ("state" as const), base: base.get(path) ?? null, middle: null, next });
+        // Before the first write: it also notes who wrote each file last.
+        const pre = dry ? null : copyForUndo(project, run.id, stamp, paths.map((path) => fileOf(path, null)));
+
+        // 1. What the answer proposes, with addresses as they are after the corrections, checked against the rules in force and the lines that were sent.
+        const to = new Map(moved.map((m) => [m.from, m.to]));
+        const now = (address: string): string => to.get(address) ?? address;
+        const proposed: DomainResponse = answer.model
+          ? { ...answer.model, concepts: answer.model.concepts.map((c) => ({ ...c, ...(c.invariants ? { invariants: c.invariants.map(now) } : {}) })), transitions: answer.model.transitions.map((t) => ({ ...t, ...(t.rules ? { rules: t.rules.map(now) } : {}) })) }
+          : { concepts: [], actors: [], transitions: [] };
+        const addresses = new Set(set.documents.flatMap((d) => (d.id === null || set.byId.get(d.id)!.length !== 1 ? [] : activeRules(d).flatMap((r) => (r.id === null ? [] : [`${d.id}#${r.id}`])))));
+        const sent = [...loaded.rules.values()].flatMap((r) => (r.entry?.sources ?? []).filter((src) => !loaded.withheld.has(src.path)));
+        const checked = verifyDomain(proposed, { addresses, current: domain.model, cite: citesInMaterial(sent) });
+
+        // 2. Pointers to superseded rules go to the rule in force, in what is written and in what stays.
+        /** What is said once it is known that the entry was written. */
+        const said: { entry: string; note: string }[] = [];
+        const inForce = (pointers: readonly string[], entry: string, owner: string): string[] => [...new Set(pointers.map((p) => {
+          const rule = pointerInForce(set, p);
+          if (rule === null || rule === p) return p;
+          said.push({ entry, note: `${id}: ${owner} pointed to ${p}, which was superseded, and names ${rule}, the rule in force, now` });
+          return rule;
+        }))];
+        const differs = (a: readonly string[], b: readonly string[]): boolean => a.length !== b.length || a.some((v, i) => v !== b[i]);
+        const concepts = [...checked.concepts];
+        for (const c of domain.model.concepts) {
+          const had = c.invariants.map((v) => v.value);
+          const at = concepts.findIndex((k) => k.slug === c.slug);
+          const next = inForce(at >= 0 && concepts[at]!.invariants ? concepts[at]!.invariants! : had, `concept ${c.slug}`, `the invariants of ${c.name}`);
+          for (const added of next.filter((a) => !had.includes(a) && !had.some((h) => pointerInForce(set, h) === a))) said.push({ entry: `concept ${c.slug}`, note: `${id}: ${added} is linked as an invariant of ${c.name}; the rule stays in ${added.slice(0, added.indexOf("#"))}` });
+          if (!differs(next, had)) continue;
+          if (at >= 0) concepts[at] = { ...concepts[at]!, invariants: next };
+          else concepts.push({ slug: c.slug, kind: c.kind, invariants: next });
+        }
+        const transitions = [...checked.transitions];
+        for (const t of domain.model.transitions) {
+          const had = t.rules.map((v) => v.value);
+          const at = transitions.findIndex((k) => k.slug === t.slug);
+          const next = inForce(at >= 0 && transitions[at]!.rules ? transitions[at]!.rules! : had, `transition ${t.slug}`, `transition ${t.slug}`);
+          for (const added of next.filter((a) => !had.includes(a) && !had.some((h) => pointerInForce(set, h) === a))) said.push({ entry: `transition ${t.slug}`, note: `${id}: ${added} is linked as a rule of transition ${t.slug}; the rule stays in ${added.slice(0, added.indexOf("#"))}` });
+          if (!differs(next, had)) continue;
+          if (at >= 0) transitions[at] = { ...transitions[at]!, rules: next };
+          else transitions.push({ slug: t.slug, concept: t.concept.value, rules: next });
+        }
+        const writing = { run, dryRun: dry, yes: true, allowDirty: options.allowDirty === true, ownWritesAreClean: true, now: clock };
+        const wrote = await writeModel(project, { concepts, actors: checked.actors, transitions }, writing);
+        const dropped = [...checked.dropped, ...wrote.dropped];
+        run.rejectEvidence(dropped.map((d) => ({ rule: `the domain model, ${d.what}`, reason: d.reason })));
+        const refused = new Set(wrote.dropped.map((d) => d.what));
+        done.notes.push(...said.filter((n) => !refused.has(n.entry)).map((n) => n.note), ...dropped.map((d) => `${id}: ${d.what} was not written: ${d.reason}`));
+
+        // 3. Canonical names in observed rules, by the Model as it is now.
+        const [after, evidenceAfter] = dry ? [set, evidence] : await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
+        const wording = wordingChanges(after, evidenceAfter);
+        const applied = wording.changes.length === 0 ? null
+          : dry ? await run.wouldApply({ documents: wording.changes }, { allowDirty: options.allowDirty === true })
+          : await run.apply({ documents: wording.changes }, { yes: true, allowDirty: options.allowDirty === true, ownWritesAreClean: true, ...(options.observe ? { observe: options.observe } : {}) });
+        const rewritten = new Set(applied?.rules.rewritten ?? []);
+        const byName = new Map<string, string[]>();
+        for (const r of wording.reworded) if (rewritten.has(r.address)) for (const p of r.replaced) byName.set(`${p.canonical}\n${p.alias}`, [...(byName.get(`${p.canonical}\n${p.alias}`) ?? []), r.address]);
+        for (const [key, rules] of byName) {
+          const [canonical, alias] = key.split("\n");
+          done.notes.push(`${rules.length} observed ${rules.length === 1 ? "rule says" : "rules say"} ${canonical} now where ${rules.length === 1 ? "it" : "they"} said "${alias}", the name ${id} gives the concept: ${rules.join(", ")}`);
+        }
+        for (const skipped of applied?.rules.skipped ?? []) done.notes.push(`${skipped.documentId}#${skipped.ruleId} was not reworded: ${skipped.message}`);
+        for (const skipped of applied?.filesSkipped ?? []) done.notes.push(`the rules of ${skipped.path} were not reworded: ${skipped.message}`);
+        done.suggestions.push(...wording.left.map((l) => ({ addresses: [l.address], suggestion: `Say ${l.canonical} instead of "${l.alias}"`, reason: `${id} names the concept ${l.canonical}; the rule was left as it is, because ${l.why}` })));
+
+        if (dry) {
+          done.diff = [...wrote.writes.map((w) => w.diff), applied?.diff ?? ""].join("");
+          return done;
+        }
+        done.files = paths.filter((path) => !same(base.get(path) ?? null, onDisk(path)));
+        done.diff = done.files.map((path) => unifiedDiff(path, base.get(path) ?? null, onDisk(path))).join("");
+        if (done.files.length > 0) {
+          // The copy for undo covers these files too: as they were before this audit, and as it leaves them.
+          const post = copyForUndo(project, run.id, stamp, done.files.map((path) => fileOf(path, onDisk(path))));
+          const kept = new Map((mine ? (loadUndoCopy(project)?.files ?? []) : []).map((f) => [f.path, f]));
+          for (const f of post.files) {
+            const had = kept.get(f.path);
+            const own = pre!.files.find((o) => o.path === f.path)!;
+            kept.set(f.path, had ? { ...had, after: f.after } : { ...f, own: own.own, ownRules: own.ownRules });
+          }
+          saveUndoCopy(project, { schema: 1, run: run.id, time: mine ? (loadUndoCopy(project)?.time ?? stamp) : stamp, state: "done", files: [...kept.values()] } satisfies UndoCopy);
+        }
+        return done;
+      };
+      const keep = (groups: readonly AuditGroup[], more: Partial<AuditRecord> & { undone?: Outcome["undone"]; domain?: { notes: string[]; suggestions: AuditRecord["suggestions"] } }): void => {
         const { undone = [], ...rest } = more;
         audit = recordOf(planned, groups, { parts: parts.length, dryRun: options.dryRun === true, before: sizeOfSpec(loaded.set), unread, ...rest });
         unrecorded.set(run, { audit, undone });
@@ -544,13 +662,22 @@ export async function auditSpec(project: Project, options: AuditOptions = {}, ho
 
       if (options.dryRun) {
         frozen = null;
-        diff = intended;
-        keep(planned.groups, { after: planned.after });
+        const kept = await upkeep([], true, false);
+        diff = intended + kept.diff;
+        keep(planned.groups, { after: planned.after, domain: kept });
         return end("dry-run", "dry run: nothing was written");
       }
       if (planned.groups.length === 0) {
         frozen = null;
-        keep([], { after: sizeOfSpec(loaded.set) });
+        const kept = await upkeep([], false, false);
+        if (kept.files.length > 0) {
+          written = kept.files;
+          diff = kept.diff;
+          keep([], { after: sizeOfSpec(await loadSpecSet(project)), undo: true, domain: kept });
+          if (failure !== null) run.error(`part of the specification could not be audited: ${failure}`);
+          return end("corrected");
+        }
+        keep([], { after: sizeOfSpec(loaded.set), domain: kept });
         const nothing = audit!.dropped.length === 0 && audit!.suggestions.length === 0;
         run.documents(...loaded.docs.map((d) => ({ path: d.path, id: d.id, state: "unchanged" as const })));
         if (failure !== null) return end("not-analyzed", `part of the specification could not be audited: ${failure}`);
@@ -575,8 +702,14 @@ export async function auditSpec(project: Project, options: AuditOptions = {}, ho
       run.moved(pairs.filter((p, i) => pairs.findIndex((o) => o.from === p.from) === i));
       keep(wrote.done, { after: sizeOfSpec(await loadSpecSet(project)), dropped: wrote.dropped, undo: wrote.undo, undone: wrote.undone });
       if (wrote.stopped !== null) throw wrote.stopped;
+      const kept = await upkeep(pairs, false, wrote.undo);
+      if (kept.files.length > 0) {
+        written = [...new Set([...written, ...kept.files])];
+        diff += kept.diff;
+      }
+      keep(wrote.done, { after: sizeOfSpec(await loadSpecSet(project)), dropped: wrote.dropped, undo: wrote.undo || kept.files.length > 0, undone: wrote.undone, domain: kept });
       if (failure !== null) run.error(`part of the specification could not be audited: ${failure}`);
-      if (wrote.done.length === 0) return end("unchanged", "unchanged: no correction could be written; see what was dropped");
+      if (wrote.done.length === 0 && kept.files.length === 0) return end("unchanged", "unchanged: no correction could be written; see what was dropped");
       end("corrected");
     } catch (e) {
       if (!isCancel(run, e)) throw e;
@@ -634,7 +767,7 @@ export async function auditSpec(project: Project, options: AuditOptions = {}, ho
 function recordOf(
   planned: AuditPlanned,
   groups: readonly AuditGroup[],
-  { unread, dropped = [], undo = false, ...rest }: Pick<AuditRecord, "parts" | "dryRun" | "before"> & Partial<AuditRecord> & { readonly unread: AuditRecord["dropped"] },
+  { unread, dropped = [], undo = false, domain, ...rest }: Pick<AuditRecord, "parts" | "dryRun" | "before"> & Partial<AuditRecord> & { readonly unread: AuditRecord["dropped"]; readonly domain?: { readonly notes: readonly string[]; readonly suggestions: AuditRecord["suggestions"] } | undefined },
 ): AuditRecord {
   const whole = groups.length === planned.groups.length;
   return {
@@ -643,9 +776,9 @@ function recordOf(
     corrections: groups.flatMap((g) => g.corrections),
     dropped: [...unread, ...planned.dropped, ...dropped],
     questions: [...planned.known, ...groups.flatMap((g) => g.questions)],
-    suggestions: [...planned.suggestions],
-    // Notes speak of the whole plan; of a part of it they could be wrong.
-    notes: whole ? [...planned.notes] : [],
+    suggestions: [...planned.suggestions, ...(domain?.suggestions ?? [])],
+    // Notes speak of the whole plan; of a part of it they could be wrong. What was done for the domain model was done.
+    notes: [...(whole ? planned.notes : []), ...(domain?.notes ?? [])],
     undo,
   };
 }

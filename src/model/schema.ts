@@ -7,7 +7,7 @@
  * that per rule, so that one bad citation costs one rule (NEW-04).
  */
 import { z } from "zod";
-import { DOCUMENT_ID_PATTERN, DOCUMENT_KINDS } from "../documents/index.ts";
+import { CARDINALITIES, CONCEPT_KINDS, DOCUMENT_ID_PATTERN, DOCUMENT_KINDS } from "../documents/index.ts";
 import { ItemTextSchema, NewRuleIdSchema, PrefixSchema } from "../edits/index.ts";
 import { RelativePathSchema, relativePathProblem } from "../project/index.ts";
 
@@ -75,16 +75,17 @@ const leftOut = z
 export const DocumentResponseSchema = z.strictObject({ documents: z.array(ProposedDocumentSchema).max(LIMITS.documents), left_out: leftOut.optional() });
 
 /**
- * What a finding is about (NEW-14): `behavior` anybody could observe, or
+ * What a finding is about (NEW-14): `behavior` anybody could observe,
  * `implementation`, an exact value needed to run, configure or connect to the
- * product.
+ * product, or `domain`, what the code defines of the things the product keeps:
+ * a type, its states, who acts and what changes state (ONT-02).
  */
-export const FINDING_LEVELS = ["behavior", "implementation"] as const;
+export const FINDING_LEVELS = ["behavior", "implementation", "domain"] as const;
 
 /** Something the code does, as one reading request found it (NEW-15). Raw material for rules, not a rule. */
 export const CodeFindingSchema = z.strictObject({
   statement: oneLine.describe("One thing the code does that a person using the product would notice, or one value needed to run, configure or connect to it, in one sentence"),
-  level: z.enum(FINDING_LEVELS).describe("behavior, controls included; or implementation for an exact value needed to run, configure or connect to the product, such as a port, a setting name or a file location"),
+  level: z.enum(FINDING_LEVELS).describe("behavior, controls included; or implementation for an exact value needed to run, configure or connect to the product, such as a port, a setting name or a file location; or domain for a kind of thing the product keeps, its states, who acts on it or a change of state, citing the type, schema or table that defines it"),
   evidence,
   tests,
   confirm_hint: oneLine.nullable().describe("Why this looks like a decision a person should confirm; null when nothing stands out"),
@@ -175,8 +176,74 @@ export const FindingSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
-/** The answer to a sync request. */
-export const SyncResponseSchema = z.strictObject({ findings: z.array(FindingSchema).max(LIMITS.findings) });
+// ---------------------------------------------------------------------------
+// The domain model (ONT-02). What `model/domain.ts` asks for and checks; here so that a sync answer can carry it too.
+// ---------------------------------------------------------------------------
+
+const termLine = z.string().trim().min(1).max(200).regex(SINGLE_LINE, { error: "must be a single line" });
+const domainWords = z.string().trim().min(1).max(LIMITS.text);
+/** Not held to the pattern here: a wrong slug costs its entry, not the answer. */
+const entrySlug = z.string().min(1).max(100).describe("Lower-case key such as trust-label: letters, digits, '-' and '_', starting with a letter");
+const ruleAddress = z.string().min(1).max(300).describe("The address of a rule exactly as given in the material, such as shop.cart#LIMIT-01");
+const MAX_DOMAIN_ENTRIES = 200;
+const MAX_DOMAIN_VALUES = 100;
+const stateAxis = z.strictObject({ name: termLine.describe("The property's name, such as status: one word of letters, digits, '-' and '_'"), values: z.array(termLine).max(MAX_DOMAIN_VALUES).describe("The values it can hold; for stored state the first is the one an instance starts in") });
+
+export const ProposedConceptSchema = z.strictObject({
+  slug: entrySlug,
+  kind: z.enum(CONCEPT_KINDS).describe("entity: it has an identity and a life of its own. value: it is told apart by what it holds only"),
+  name: termLine.nullable().optional().describe("The one name rule text uses for it"),
+  aliases: z.array(termLine).max(MAX_DOMAIN_VALUES).optional().describe("Other names for exactly the same thing; never a kind, part, state or example of it"),
+  identity: domainWords.nullable().optional().describe("What tells one instance from another, in words"),
+  summary: domainWords.nullable().optional().describe("What it is, in one or two sentences"),
+  state: z.array(stateAxis).max(MAX_DOMAIN_VALUES).optional().describe("State the code stores that changes over an instance's life, one entry per axis; never a kind that is fixed"),
+  derived: z.array(stateAxis).max(MAX_DOMAIN_VALUES).optional().describe("Properties the code works out from other data and does not store"),
+  relations: z.array(z.strictObject({ name: termLine.describe("One word of letters, digits, '-' and '_', such as placed_by; no phrase with spaces"), to: entrySlug, cardinality: z.enum(CARDINALITIES).nullable().optional() })).max(MAX_DOMAIN_VALUES).optional(),
+  invariants: z.array(ruleAddress).max(MAX_DOMAIN_VALUES).optional().describe("Addresses of the few given rules that must hold whichever feature changes it; not every rule that mentions it"),
+  evidence: evidence.optional().describe("The code that defines it: its type, schema or table"),
+});
+
+export const ProposedActorSchema = z.strictObject({
+  slug: entrySlug,
+  name: termLine.nullable().optional(),
+  aliases: z.array(termLine).max(MAX_DOMAIN_VALUES).optional(),
+  summary: domainWords.nullable().optional(),
+});
+
+export const ProposedTransitionSchema = z.strictObject({
+  slug: entrySlug,
+  concept: entrySlug.describe("The slug of the concept that changes"),
+  axis: termLine.nullable().optional().describe("The state axis of that concept it moves along"),
+  from: z.array(termLine).max(MAX_DOMAIN_VALUES).optional().describe("The values it starts from; empty when it creates the instance"),
+  to: termLine.nullable().optional(),
+  actors: z.array(entrySlug).max(MAX_DOMAIN_VALUES).optional().describe("Slugs of whoever the governing rule names as the doer: actors, and concepts that themselves act"),
+  touches: z.array(entrySlug).max(MAX_DOMAIN_VALUES).optional().describe("Slugs of other concepts it reads or changes"),
+  rules: z.array(ruleAddress).max(MAX_DOMAIN_VALUES).optional().describe("Addresses of the given rules that govern it"),
+  check: termLine.nullable().optional().describe("The identifier of the check in the code that guards it"),
+  summary: domainWords.nullable().optional(),
+  evidence: evidence.optional().describe("The code that carries it out"),
+});
+
+const removedEntry = z.strictObject({ type: z.enum(["concept", "actor", "transition"]), slug: entrySlug });
+
+/** The answer to a domain request, and the part of a sync or audit answer that is about the Model. */
+export const DomainResponseSchema = z.strictObject({
+  concepts: z.array(ProposedConceptSchema).max(MAX_DOMAIN_ENTRIES),
+  actors: z.array(ProposedActorSchema).max(MAX_DOMAIN_ENTRIES),
+  transitions: z.array(ProposedTransitionSchema).max(MAX_DOMAIN_ENTRIES),
+  /** Sync only: entries of the Model whose code the change took away. */
+  removed: z.array(removedEntry).max(MAX_DOMAIN_ENTRIES).optional().describe("Entries of the given model whose code is gone; leave out when there is none"),
+});
+export type ProposedConcept = z.infer<typeof ProposedConceptSchema>;
+export type ProposedActor = z.infer<typeof ProposedActorSchema>;
+export type ProposedTransition = z.infer<typeof ProposedTransitionSchema>;
+export type DomainResponse = z.infer<typeof DomainResponseSchema>;
+
+/** The answer to a sync request. `domain` is what the change did to the domain model, when the request carried one (ONT-01). */
+export const SyncResponseSchema = z.strictObject({
+  findings: z.array(FindingSchema).max(LIMITS.findings),
+  domain: DomainResponseSchema.optional().describe("What the change did to the given domain model; leave out when the request gives none or the change does not touch it"),
+});
 
 export type ProposedEvidence = z.infer<typeof ProposedEvidenceSchema>;
 export type ProposedTest = z.infer<typeof ProposedTestSchema>;

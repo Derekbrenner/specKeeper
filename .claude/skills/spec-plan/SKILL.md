@@ -17,6 +17,8 @@ SpecKeeper's MCP tools are named `mcp__speckeeper__<tool>`. If they are deferred
 
 ## 1. Read what is there
 
+- `list_domain` first: the concepts, actors and transitions the spec is written about, and the canonical names to use in rules. `load_world` is how to read the model into your context: with no argument an outline of all of it, with `focus` the part the request touches. The `spec-read` skill says how to read the rest: the part a task touches, then single rules.
+- `check_impact` with the concepts and actors the request is about: the invariants that must go on holding, the transitions and code involved, open disputes and unimplemented work around them.
 - `list_documents`, then `get_document` for those the request touches.
 - `get_context` with the paths you expect to change: the rules that already cover them.
 - `list_requirements`: some of the work may be on the list already.
@@ -35,12 +37,15 @@ Then save:
 | A new rule the user asked for or agreed to | `add_requirements`, basis `request`, each with a concrete example and a `feature` tag |
 | A new document for a new feature area | `write_document` first, with the `paths` it will cover |
 | A changed confirmed rule, once the user agreed to the change | edit the sentence in the spec file, then `adopt_edits` |
+| A new or changed concept, state value, actor or transition | `record_domain`, after the rules it points to are saved: name them by address in `invariants` or in the transition's `rules` |
 | A choice that shapes the work, and why | `record_decisions`, `decisions` |
 | Something nobody has decided, including your own ideas | `record_decisions`, `questions` |
 
 A rule is one sentence about one observable behavior, in the present tense. Leave out file and function names: those belong in the plan. Never record a guess as a rule. Only the user can confirm an observed rule, settle a dispute or remove a rule.
 
-Finish with `check_spec` and fix its errors.
+Keep the domain model current yourself: it carries no labels and waits for nobody's approval, and `record_domain` refuses only a model that does not validate. Feature rules stay in the feature documents that own them; the domain document only points to them. When the project has no domain model yet, `record_domain` creates it with the first entry: record what this change is about.
+
+Finish with `check_spec` and fix its errors, and what it advises about the domain model.
 
 ## 3. Read the work list again
 
@@ -82,6 +87,7 @@ Two or three sentences.
 - SpecKeeper reads the plan to show its progress. Keep these as they are in the template: the `Status:` and `Written:` lines, the `## Slices` heading, a numbered `###` heading per slice, and a `- Rules:` line with full addresses separated by commas. The status is draft, approved or done.
 - Name rules by address. Do not copy their text or note their status: both go out of date, and the spec has them.
 - Every rule on the work list for this change is in exactly one slice or under "Rules left out".
+- Name in a slice's approach the invariants from `check_impact` that it could break.
 - A slice leaves the project working and its rules citable. Put shared types and interfaces in an early slice.
 - Two slices can run side by side only when they share no file. Compare the lists, including tests, registries and index files.
 - Mark a slice for a subagent when it is large enough that its detail would crowd out the rest. Small ones are done inline.

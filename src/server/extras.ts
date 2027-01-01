@@ -12,6 +12,8 @@
  * was purged leaves them empty and null: the rule stays, its history goes.
  */
 import { resolve } from "node:path";
+import { describeDomain } from "../authoring/index.ts";
+import type { DomainListing } from "../authoring/index.ts";
 import { formatAddress } from "../documents/index.ts";
 import type { SpecDocument, SpecItem, SpecLocation, SpecSet } from "../documents/index.ts";
 import { UNKNOWN_REVISION } from "../git/index.ts";
@@ -71,7 +73,15 @@ export interface Extras {
   readonly review: ReviewModel | null;
   /** Why `review` is null, in words for the page. */
   readonly problem: string | null;
+  /**
+   * The domain model with the code it cites compared with the working tree, and the cited lines by
+   * `domainExcerptKey`. Left out when they could not be read: the snapshot then shows the model without cited code.
+   */
+  readonly domain?: { readonly listing: DomainListing; readonly excerpts: ReadonlyMap<string, SourceExcerpt> };
 }
+
+/** The key of the lines cited for a concept or a transition of the domain model: its kind, slug and place among the entry's sources. */
+export const domainExcerptKey = (kind: "concepts" | "transitions", slug: string, index: number): string => `${kind}:${slug}#${index}`;
 
 export const NO_EXTRAS: Extras = {
   ruleProvenance: () => ({ evidence: null, dispute: null, runs: null, implementation: null }),
@@ -174,6 +184,28 @@ export async function loadExtras(location: SpecLocation, set: SpecSet, history: 
     problem ??= `the implementation status could not be worked out: ${message(e)}`;
   }
 
+  // The domain model's cited code (ONT-02), read and compared as a rule's is.
+  let domain: Extras["domain"];
+  try {
+    const id = set.domain?.document.id ?? null;
+    const parsed = id === null ? undefined : evidence.get(id);
+    const cited = parsed?.ok ? parsed.file.domain : undefined;
+    const wantedDomain: { key: string; commit: string; source: SourceReference }[] = [];
+    for (const kind of ["concepts", "transitions"] as const) {
+      for (const [slug, entry] of Object.entries(cited?.[kind] ?? {})) entry.sources.forEach((source, i) => wantedDomain.push({ key: domainExcerptKey(kind, slug, i), commit: entry.commit, source }));
+    }
+    const listing = describeDomain(set, evidence, await readWorkingTree(project, wantedDomain.map((w) => w.source.path)));
+    const lines = await readCitedLines(project, wantedDomain.map((w) => ({ commit: w.commit, ...w.source })));
+    const domainExcerpts = new Map<string, SourceExcerpt>();
+    wantedDomain.forEach((w, i) => {
+      const read = lines[i];
+      if (read) domainExcerpts.set(w.key, excerptOf(w.source, read));
+    });
+    domain = { listing, excerpts: domainExcerpts };
+  } catch (e) {
+    problem ??= `the code the domain model cites could not be read: ${message(e)}`;
+  }
+
   const disputed = new Map([...review.disputes, ...review.regressions].map((r) => [r.address, r]));
   const refs = (list: readonly { readonly address: string }[], ref: (address: string) => RuleRef | null): RuleRef[] =>
     list.flatMap((r) => ref(r.address) ?? []);
@@ -187,6 +219,7 @@ export async function loadExtras(location: SpecLocation, set: SpecSet, history: 
     project: () => ({ uncoveredPaths: review.uncoveredPaths, reviewMode: review.reviewMode, lastSyncedCommit: review.lastSyncedCommit }),
     review,
     problem,
+    ...(domain ? { domain } : {}),
   };
 }
 

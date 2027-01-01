@@ -22,7 +22,7 @@ import { findClaude, outsidePath } from "../model/claude.ts";
 import { LAUNCHER, shellWord } from "../server/static.ts";
 
 export const SERVER_NAME = "speckeeper";
-export const SKILLS = ["spec-plan", "spec-build"] as const;
+export const SKILLS = ["spec-plan", "spec-build", "spec-read"] as const;
 const SKILLS_SOURCE = join(LAUNCHER, "..", "..", ".claude", "skills");
 const ADD_TIMEOUT_MS = 30_000;
 

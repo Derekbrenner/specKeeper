@@ -36,7 +36,7 @@ import { TestFindingView } from "../components/TestChecks.tsx";
 import { Address, CopyButton } from "../components/RuleCard.tsx";
 import { navigate, useCopy, useResource } from "../hooks.ts";
 import { LABELS } from "../labels.ts";
-import { formatRoute, runRoute, targetRoute } from "../router.ts";
+import { conceptRoute, formatRoute, runRoute, targetRoute } from "../router.ts";
 import type { Route } from "../router.ts";
 import { asked } from "../runs/format.ts";
 import { useLiveRuns } from "../runs/live.ts";
@@ -379,6 +379,42 @@ interface CardProps {
   readonly onDismissNotice: (id: string) => void;
 }
 
+const VIA: Record<NonNullable<InboxItem["domain"]>["entries"][number]["via"][number], string> = {
+  invariant: "names this rule as an invariant",
+  transition: "has a transition this rule governs",
+  mention: "is named in this rule",
+};
+
+/**
+ * What a dispute puts at stake in the domain model (ONT-03): the concepts and
+ * actors the rule is tied to, and the other invariants of those concepts. It
+ * only names them, each as a link; there is nothing to decide about them here.
+ */
+function AffectedDomain({ domain }: { domain: NonNullable<InboxItem["domain"]> }): ReactNode {
+  return (
+    <div className="mt-2.5 space-y-1 border-l border-line-strong pl-3 text-sm leading-relaxed" data-item-domain="">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">In the domain model</p>
+      <ul className="space-y-0.5">
+        {domain.entries.map((e) => (
+          <li key={e.slug} data-affected={e.slug}>
+            <span className="text-muted">{e.type === "concept" ? "Concept" : "Actor"}</span>{" "}
+            <a className="ref font-semibold" href={formatRoute(conceptRoute(e.slug))}>{e.name}</a>{" "}
+            <span className="text-muted">{e.via.map((v) => VIA[v]).join(", and ")}</span>
+          </li>
+        ))}
+      </ul>
+      {domain.invariants.length > 0 ? (
+        <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <span className="text-muted">Invariants that go on holding</span>
+          {domain.invariants.map((r) => (
+            <a key={r.address} className="ref font-mono text-[13px]" href={formatRoute(targetRoute(false, r.docKey, r.ruleKey))} title={`${LABELS[r.label].word}; invariant of ${r.concepts.join(", ")}`}>{r.address}</a>
+          ))}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function ItemCard(props: CardProps): ReactNode {
   const { item, active, selected, busy, enabled, form, notice } = props;
   const { rule } = item;
@@ -446,6 +482,8 @@ function ItemCard(props: CardProps): ReactNode {
           ) : (
             <p className="mt-2 text-[13px] text-muted">No example.</p>
           )}
+
+          {item.domain !== null && item.domain.entries.length > 0 ? <AffectedDomain domain={item.domain} /> : null}
 
           {item.runId !== null ? (
             <p className="mt-2 text-xs text-muted" data-item-run={item.runId}>

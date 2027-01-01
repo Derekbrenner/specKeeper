@@ -20,11 +20,12 @@
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { decisionsOf, recordDecisions, writeDocument } from "../authoring/index.ts";
-import type { AuthoringOptions } from "../authoring/index.ts";
-import { activeRules, examplesFor, findSection, formatAddress, loadSpecSet, parseAddress } from "../documents/index.ts";
-import type { SpecDocument, SpecSet } from "../documents/index.ts";
-import { loadEvidence, readInside } from "../evidence/index.ts";
+import { RecordDomainSchema, decisionsOf, recordDecisions, recordDomain, writeDocument } from "../authoring/index.ts";
+import type { AuthoringOptions, RecordDomainInput } from "../authoring/index.ts";
+import { MAX_DOMAIN_ENTRIES } from "../authoring/schema.ts";
+import { activeRules, examplesFor, findSection, formatAddress, loadSpecSet, parseAddress, resolveName, vocabularyKey } from "../documents/index.ts";
+import type { SetDomain, SpecDocument, SpecSet } from "../documents/index.ts";
+import { digestText, loadEvidence, readInside } from "../evidence/index.ts";
 import type { EvidenceFile, EvidenceMap } from "../evidence/index.ts";
 import { UNKNOWN_REVISION, fileStates, openRepository, readBlobs } from "../git/index.ts";
 import {
@@ -32,9 +33,12 @@ import {
   NOT_RECORDED,
   auditRequest,
   blockedPaths,
+  canonicalWording,
   checkedReason,
+  checksFor,
   composeRules,
   documentRequest,
+  domainRequest,
   estimate,
   explainUnreadable,
   fitRules,
@@ -46,11 +50,13 @@ import {
   readingRequest,
   sendInRun,
   verifyDocumentResponse,
+  verifyDomain,
   verifyReading,
   writingRequest,
 } from "../model/index.ts";
-import type { CheckedFinding, ComposedRule, DocumentResponse, DroppedTest, FeatureLine, KnownRule, Model, ModelAnswer, OutboundItem, OverviewDocument, OverviewResponse, OverviewRule, PreparedRequest, ReadingResponse, SourceMap, VerifiedRule, WritingInput, WritingResponse } from "../model/index.ts";
-// Not from the index: the grouping of rules into sub-sections (NEW-27) is exported by these two files only.
+import type { CheckedFinding, ComposedRule, DocumentResponse, DomainFinding, DomainInput, DomainResponse, DroppedDomain, DroppedTest, VerifiedDomain, FeatureLine, KnownRule, Model, ModelAnswer, OutboundItem, OverviewDocument, OverviewResponse, OverviewRule, PreparedRequest, ReadingResponse, SourceMap, VerifiedRule, WritingInput, WritingResponse } from "../model/index.ts";
+// Not from the index: the grouping of rules into sub-sections (NEW-27) is exported by these two files only, and where a quote is by the domain model's.
+import { quoteLines } from "../model/domain.ts";
 import type { WrittenGroup } from "../model/schema.ts";
 import { groupRules } from "../model/verify.ts";
 import type { Placement } from "../model/verify.ts";
@@ -62,7 +68,7 @@ import { RunCancelledError, withRun } from "../runs/index.ts";
 import type { AuditRecord, ImportClosing, ImportStep, OutboundPreview, Run, RunDocument, RunRecord, RunTrigger, RunUsage } from "../runs/index.ts";
 import { PathRejectedError, acquireLock, checkWritePath } from "../write/index.ts";
 import type { ChangeStep, DocumentChange, EvidenceDraft, EvidenceRejection, WriteSummary } from "../write/index.ts";
-import { documentPathFor } from "../requirements/index.ts";
+import { checkCode, documentPathFor, readWorkingTree } from "../requirements/index.ts";
 import { AUDIT_BUDGET_BYTES, auditSpec, completeAudit, refuseInterrupted } from "./audit.ts";
 import { completeRecord } from "./audit-undo.ts";
 import { normalizeRuleText, sortProposals } from "./match.ts";
@@ -328,6 +334,7 @@ const README = /^readme(?:\.(?:md|markdown|mdown|txt))?$/i;
 /** The preview's items for what is sent after reading and nobody can list yet. */
 export const WRITING_ITEM = "what is found in the files, for writing each document (estimated size)";
 export const OVERVIEW_ITEM = "rules found by this run, for the product document and the decisions (estimated size)";
+export const DOMAIN_ITEM = "the rules written with the lines they cite and what is found about types and states, for the domain model (estimated size)";
 export const AUDIT_ITEM = "the whole specification with the lines it cites, for the closing audit (estimated size)";
 /** What the request for the product document may hold of the rules, in bytes. */
 const OVERVIEW_BUDGET_BYTES = 300_000;
@@ -338,7 +345,7 @@ const OVERVIEW_BUDGET_BYTES = 300_000;
  * those are exact values, and what each takes in a request, in bytes. The
  * model is told none of these numbers (NEW-20).
  */
-const ESTIMATED = { rules: 10, findings: 25, values: 5, finding: 450, toldRule: 200, overviewRule: 300, auditRule: 800, auditDocument: 400 } as const;
+const ESTIMATED = { rules: 10, findings: 25, values: 5, finding: 450, toldRule: 200, overviewRule: 300, auditRule: 800, auditDocument: 400, domainRule: 500, domainFindings: 5 } as const;
 
 const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 const requestBytes = ({ request }: PreparedRequest<unknown>): number => Buffer.byteLength(request.system + request.prompt + JSON.stringify(request.jsonSchema));
@@ -411,7 +418,7 @@ function namespaceOf(set: SpecSet): string {
 }
 
 /** Names the project's own documents have, which a feature of the same name must not take. */
-const RESERVED = new Set(["product", "architecture", "implementation", "decisions"]);
+const RESERVED = new Set(["product", "architecture", "implementation", "decisions", "domain"]);
 
 /** A feature's name as part of an ID and a file name. */
 function slugOf(name: string): string {
@@ -500,6 +507,357 @@ export function mergeWrites(parts: readonly WriteSummary[], revision: string, dr
     evidenceRepaired: each((s) => s.evidenceRepaired),
     diff: done.map((s) => s.diff).join(""),
   };
+}
+
+// ---------------------------------------------------------------------------
+// The domain model (ONT-02): shared by `document`, `sync`, `audit` and `speckeeper domain`
+// ---------------------------------------------------------------------------
+
+/** What a domain request may hold of the rules and their cited lines, in bytes. */
+export const DOMAIN_BUDGET_BYTES = 600_000;
+const DOMAIN_CITES = 3;
+const DOMAIN_QUOTE = 400;
+/**
+ * Kinds whose rules the Model does not point to: decisions are no rules, and
+ * the Model is no rule of itself. The product document stays in: its rules are
+ * the ones that hold across features, which is what an invariant is.
+ */
+const NOT_POINTED_TO = new Set(["decision", "domain"]);
+
+/**
+ * What a domain request is made from, for the specification as it is on
+ * disk: every rule in force with up to three of the lines it cites, and the
+ * Model there is. `findings` are what an import read about types and states;
+ * `speckeeper domain` has none. Over the budget, documents lose their cited
+ * lines from the last one backwards, and `withoutCites` names them.
+ */
+export function domainInputOf(set: SpecSet, evidence: EvidenceMap, findings: readonly DomainFinding[] = [], budget: number = DOMAIN_BUDGET_BYTES): { readonly input: DomainInput; readonly withoutCites: string[] } {
+  const documents = set.documents.flatMap((d) => {
+    if (d.id === null || d.meta === null || NOT_POINTED_TO.has(d.meta.kind) || set.byId.get(d.id)!.length !== 1) return [];
+    const entries = evidenceOf(evidence, d.id)?.rules ?? {};
+    const rules = activeRules(d).flatMap((r) => (r.id === null ? [] : [{
+      address: formatAddress(d.id!, r.id),
+      text: r.text,
+      cites: (entries[r.id]?.sources ?? []).filter((c) => c.quote !== undefined).slice(0, DOMAIN_CITES).map((c) => ({ ...c, quote: c.quote!.slice(0, DOMAIN_QUOTE) })),
+    }]));
+    return rules.length === 0 ? [] : [{ id: d.id, kind: d.meta.kind as string, title: d.meta.title, rules }];
+  });
+  const size = (d: (typeof documents)[number]): number => d.rules.reduce((n, r) => n + r.text.length + r.cites.reduce((m, c) => m + c.quote.length + c.path.length + 20, 0), 0);
+  let total = documents.reduce((n, d) => n + size(d), 0);
+  const withoutCites: string[] = [];
+  for (let i = documents.length - 1; i >= 0 && total > budget; i -= 1) {
+    const bare = { ...documents[i]!, rules: documents[i]!.rules.map((r) => ({ ...r, cites: [] })) };
+    total -= size(documents[i]!) - size(bare);
+    documents[i] = bare;
+    withoutCites.push(bare.id);
+  }
+  return { input: { documents, findings, existing: set.domain?.document.modelBlock?.yaml ?? null }, withoutCites };
+}
+
+export interface ModelWritten {
+  /** The domain document, when there is or would be one. */
+  readonly document: string | null;
+  readonly path: string | null;
+  readonly created: boolean;
+  /** Entries that were written, or in a dry run would be, with what became of each. */
+  readonly entries: readonly { readonly type: "concept" | "actor" | "transition"; readonly slug: string; readonly outcome: string }[];
+  /** Entries the write refused, each with the reason. The others went ahead. */
+  readonly dropped: readonly DroppedDomain[];
+  readonly notes: readonly string[];
+  /** Every write made, for the caller's summary. */
+  readonly writes: readonly WriteSummary[];
+}
+
+type EntryType = "concept" | "actor" | "transition";
+/** An entry on its way into the Model, or the removal of one. What the write reports is taken out of `fields` until it holds. */
+interface Draft {
+  readonly type: EntryType;
+  readonly slug: string;
+  readonly remove: boolean;
+  readonly fields: Record<string, unknown>;
+}
+/** Something to take out of a draft: one item of a list, one key of a mapping, a whole field or, without `field`, the draft itself. */
+interface Cut {
+  readonly draft: Draft;
+  readonly field?: string;
+  readonly item?: string | number;
+  readonly reason: string;
+}
+type Citation = { path: string; lines: [number, number]; quote: string };
+
+const SECTIONS_OF = { concept: "concepts", actor: "actors", transition: "transitions" } as const;
+const labelOf = (d: Draft): string => `${d.type} ${d.slug}${d.remove ? ", removal" : ""}`;
+const listOf = (d: Draft, field: string): readonly unknown[] => (Array.isArray(d.fields[field]) ? (d.fields[field] as unknown[]) : []);
+const placeOf = (c: Citation): string => `${c.path}:${c.lines[0]}-${c.lines[1]}`;
+
+/** How a dropped part is named in a report, in the words `verifyDomain` uses. */
+function partLabel({ draft, field, item }: Cut): string {
+  if (field === undefined) return labelOf(draft);
+  const value = typeof item === "number" ? listOf(draft, field)[item] : (item ?? draft.fields[field]);
+  const named: Record<string, string> = { relations: "relation", state: "state axis", derived: "derived property", invariants: "pointer to", rules: "pointer to", actors: "actor", touches: "touched concept", axis: "axis" };
+  const part = item === undefined && field !== "axis" && field !== "to" && field !== "name" ? field
+    : field === "sources" ? `citation of ${placeOf(value as Citation)}`
+    : field === "aliases" || field === "name" ? `${field === "name" ? "name" : "alias"} ${JSON.stringify(value)}`
+    : field === "from" || field === "to" ? `state value ${JSON.stringify(value)}`
+    : `${named[field] ?? field} ${String(value)}`;
+  return `${labelOf(draft)}, ${part}`;
+}
+
+/** What `RecordDomainSchema` finds wrong with the drafts, as the parts to take out. `sections` holds them in the order they were given. */
+function cutsOfIssues(issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[], sections: Readonly<Record<string, readonly Draft[]>>): Cut[] {
+  return issues.flatMap(({ path, message }): Cut[] => {
+    const drafts = sections[String(path[0])] ?? [];
+    // More entries than one write takes: the last ones by slug, whatever their order.
+    if (path.length < 2) return [...drafts].sort((a, b) => (a.slug < b.slug ? -1 : 1)).slice(MAX_DOMAIN_ENTRIES).map((draft) => ({ draft, reason: `one write takes at most ${MAX_DOMAIN_ENTRIES} entries of a kind` }));
+    const draft = drafts[Number(path[1])]!;
+    const [field, item] = [path[2], path[3]];
+    if (typeof field !== "string" || !(field in draft.fields) || field === "kind" || field === "concept") return [{ draft, reason: message }];
+    return [{ draft, field, ...(typeof item === "string" || typeof item === "number" ? { item } : {}), reason: message }];
+  });
+}
+
+/**
+ * The parts of the drafts one problem of `recordDomain` is about; empty when
+ * it names none of them, such as an error the Model had before. `had` is the
+ * Model as it is on disk.
+ */
+function cutsOfProblem(problem: string, drafts: ReadonlyMap<string, Draft>, had: SetDomain | null): Cut[] {
+  const cut = (draft: Draft | undefined, field: string, at: string | number | undefined, reason: string): Cut[] => {
+    if (!draft) return [];
+    const there = typeof at === "number" ? at >= 0 && at < listOf(draft, field).length : field in draft.fields && (at === undefined || Object.hasOwn(draft.fields[field] as object, at));
+    // The part comes from the entry as the Model has it: the draft cannot be written onto that.
+    return there ? [{ draft, field, ...(at === undefined ? {} : { item: at }), reason }] : [{ draft, reason }];
+  };
+  const removal = (type: EntryType, slug: string, reason: string): Cut[] => {
+    const draft = drafts.get(`${type} ${slug}, removal`);
+    return draft ? [{ draft, reason }] : [];
+  };
+
+  const about = /^(concept|actor|transition) ([a-z][a-z0-9_-]*): (.*)$/s.exec(problem);
+  if (about) {
+    const draft = drafts.get(`${about[1]} ${about[2]}`);
+    if (!draft) return [];
+    const reason = about[3]!;
+    const cited = (listOf(draft, "sources") as Citation[]).flatMap((c, item) => (reason.startsWith(`${placeOf(c)}: `) ? [{ draft, field: "sources", item, reason: reason.slice(placeOf(c).length + 2) }] : []));
+    return cited.length > 0 ? cited : [{ draft, reason }];
+  }
+
+  const reason = problem.replace(/^(?:.*? )?line \d+: /s, "");
+  const relation = /^relation ([a-z][a-z0-9_-]*)\.(\S+) names concept `([^`]*)`/.exec(reason);
+  if (relation) {
+    const draft = drafts.get(`concept ${relation[1]}`);
+    return draft && Object.hasOwn((draft.fields["relations"] as object | undefined) ?? {}, relation[2]!) ? cut(draft, "relations", relation[2]!, reason) : [...removal("concept", relation[3]!, reason), ...removal("actor", relation[3]!, reason)];
+  }
+  const pointer = /^(?:invariant of (concept)|(transition)) ([a-z][a-z0-9_-]*) points to (.+?), /.exec(reason);
+  if (pointer) {
+    const field = pointer[1] ? "invariants" : "rules";
+    const draft = drafts.get(`${pointer[1] ?? pointer[2]} ${pointer[3]}`);
+    const item = draft ? listOf(draft, field).indexOf(pointer[4]!) : -1;
+    return draft && item >= 0 ? [{ draft, field, item, reason }] : [];
+  }
+  const stateless = /^transition ([a-z][a-z0-9_-]*) gives a state value and no `axis`/.exec(reason);
+  if (stateless) {
+    const draft = drafts.get(`transition ${stateless[1]}`);
+    return draft ? ["from", "to"].filter((f) => f in draft.fields).flatMap((f) => cut(draft, f, undefined, reason)) : [];
+  }
+  const named = /^transition ([a-z][a-z0-9_-]*) names (concept|actor|axis|state) `(.*?)`(?:, which axis `([^`]*)` of concept (\S+))?/.exec(reason);
+  if (named) {
+    const [, slug, what, value, axis, concept] = named;
+    const draft = drafts.get(`transition ${slug}`);
+    if (what === "concept" || what === "actor") {
+      if (!draft || (draft.fields["concept"] !== value && ![...listOf(draft, "touches"), ...listOf(draft, "actors")].includes(value))) return removal(what, value!, reason);
+      if (what === "concept" && draft.fields["concept"] === value) return [{ draft, reason }];
+      const field = what === "actor" ? "actors" : "touches";
+      return cut(draft, field, listOf(draft, field).indexOf(value), reason);
+    }
+    if (what === "axis") return draft ? (["axis", "from", "to"].some((f) => f in draft.fields) ? ["axis", "from", "to"].filter((f) => f in draft.fields).flatMap((f) => cut(draft, f, undefined, reason)) : [{ draft, reason }]) : [];
+    const places = draft ? [...(listOf(draft, "from").includes(value) ? cut(draft, "from", listOf(draft, "from").indexOf(value), reason) : []), ...(draft.fields["to"] === value ? cut(draft, "to", undefined, reason) : [])] : [];
+    if (places.length > 0) return places;
+    // The transition is as the Model has it, and the values its concept would get leave its own out.
+    const owner = drafts.get(`concept ${concept}`);
+    return owner && Object.hasOwn((owner.fields["state"] as object | undefined) ?? {}, axis!) ? cut(owner, "state", axis!, reason) : draft ? [{ draft, reason }] : [];
+  }
+  const twice = /^(slug|name|alias) "(.*)" of (concept|actor) ([a-z][a-z0-9_-]*) is already the (slug|name|alias) of (concept|actor) ([a-z][a-z0-9_-]*) \(/.exec(reason);
+  if (twice) {
+    // Of the two claims, one the Model does not have yet gives way: an alias before a name before a slug, then the later slug.
+    const claims = [[twice[1]!, twice[3]!, twice[4]!], [twice[5]!, twice[6]!, twice[7]!]] as const;
+    const key = vocabularyKey(twice[2]!);
+    const [first] = claims.flatMap(([as, type, slug]) => {
+      const draft = drafts.get(`${type} ${slug}`);
+      const old = [...(had?.model.concepts ?? []), ...(had?.model.actors ?? [])].find((e) => e.type === type && e.slug === slug);
+      if (!draft) return [];
+      if (as === "slug") return old ? [] : [{ rank: 2, slug, type, cut: { draft } as Omit<Cut, "reason"> }];
+      if (as === "name") return "name" in draft.fields && old?.declaredName?.value !== draft.fields["name"] ? [{ rank: 1, slug, type, cut: { draft, field: "name" } }] : [];
+      const item = listOf(draft, "aliases").findIndex((a) => vocabularyKey(String(a)) === key);
+      return item >= 0 && !old?.aliases.some((a) => vocabularyKey(a.value) === key) ? [{ rank: 0, slug, type, cut: { draft, field: "aliases", item } }] : [];
+    }).sort((a, b) => a.rank - b.rank || (a.slug < b.slug ? 1 : a.slug > b.slug ? -1 : a.type < b.type ? -1 : 1));
+    return first ? [{ ...first.cut, reason }] : [];
+  }
+  const unnamed = /mentions \[\[(.+?)\]\], which is not a concept or actor/.exec(reason);
+  const entry = unnamed && had ? resolveName(had.vocabulary, unnamed[1]!)?.entry : undefined;
+  if (entry) {
+    // A rule names it: it stays, under the name it has.
+    const gone = removal(entry.type, entry.slug, reason);
+    const draft = drafts.get(`${entry.type} ${entry.slug}`);
+    return gone.length > 0 ? gone : draft && "name" in draft.fields ? cut(draft, "name", undefined, reason) : [];
+  }
+  return [];
+}
+
+/** The drafts with the lines of each citation where its quote is in the code now: what a rule cited may have moved since. */
+async function citedWhereTheyAre(project: Project, drafts: readonly Draft[]): Promise<Draft[]> {
+  const readSource = await readWorkingTree(project, drafts.flatMap((d) => (listOf(d, "sources") as Citation[]).map((c) => c.path)));
+  return drafts.map((d) => {
+    if (!("sources" in d.fields)) return d;
+    const sources = new Map<string, Citation>();
+    for (const c of listOf(d, "sources") as Citation[]) {
+      const file = readSource(c.path);
+      const lines = file.ok && checkCode(c, readSource).state === "moved" ? quoteLines(file.text, c.quote, c.lines[0]) : null;
+      const now = lines === null ? c : { ...c, lines };
+      sources.set(JSON.stringify([now.path, now.lines, now.quote]), now);
+    }
+    return { ...d, fields: { ...d.fields, sources: [...sources.values()] } };
+  });
+}
+
+/**
+ * Writes checked entries to the `Model` through `recordDomain`, the one
+ * writer the Model has. That validates the whole model and checks every
+ * citation against the code. When it refuses, what its problems name is
+ * taken out and named in `dropped`: a citation, a pointer, a relation, a
+ * state value, or an entry that is itself wrong, with what refers to it.
+ * Then all that is left is tried again, until it is written or nothing is
+ * left, so entries may refer to each other in any order. Nobody is asked:
+ * the Model has no labels and no gate. Pass `options.run` to make the write
+ * part of a run.
+ */
+export async function writeModel(project: Project, kept: Pick<VerifiedDomain, "concepts" | "actors" | "transitions"> & { readonly removed?: VerifiedDomain["removed"] }, options: AuthoringOptions = {}): Promise<ModelWritten> {
+  const out = { document: null as string | null, path: null as string | null, created: false, entries: [] as { type: EntryType; slug: string; outcome: string }[], dropped: [] as DroppedDomain[], notes: [] as string[], writes: [] as WriteSummary[] };
+  const draftOf = (type: EntryType) => ({ slug, ...fields }: { readonly slug: string }): Draft => ({ type, slug, remove: false, fields });
+  const given = [
+    ...(await citedWhereTheyAre(project, [...kept.concepts.map(draftOf("concept")), ...kept.actors.map(draftOf("actor")), ...kept.transitions.map(draftOf("transition"))])),
+    ...(kept.removed ?? []).map((r): Draft => ({ type: r.type, slug: r.slug, remove: true, fields: { remove: true } })),
+  ];
+  if (given.length === 0) return out;
+  const drafts = new Map(given.map((d) => [labelOf(d), d]));
+  const had = (await loadSpecSet(project)).domain;
+  const isNew = (type: EntryType, slug: string): boolean => !(had?.model[SECTIONS_OF[type]] ?? []).some((e) => e.slug === slug);
+
+  /** Takes the parts out of the drafts, and after them every reference to an entry that will not be there. */
+  const take = (first: readonly Cut[]): void => {
+    for (let cuts = first; cuts.length > 0; ) {
+      const gone = new Set<string>();
+      const leave = (draft: Draft, reason: string): void => {
+        if (!drafts.delete(labelOf(draft))) return;
+        out.dropped.push({ what: labelOf(draft), reason });
+        if (!draft.remove && isNew(draft.type, draft.slug)) gone.add(`${draft.type} ${draft.slug}`);
+      };
+      for (const draft of new Set(cuts.map((c) => c.draft))) {
+        const mine = cuts.filter((c) => c.draft === draft);
+        const whole = mine.find((c) => c.field === undefined);
+        if (whole) {
+          leave(draft, whole.reason);
+          continue;
+        }
+        const fields = { ...draft.fields };
+        for (const field of new Set(mine.map((c) => c.field!))) {
+          const parts = new Map<string | number | undefined, Cut>();
+          for (const c of mine) if (c.field === field && !parts.has(c.item)) parts.set(c.item, c);
+          for (const c of parts.values()) out.dropped.push({ what: partLabel(c), reason: c.reason });
+          const value = fields[field];
+          const left = parts.has(undefined) ? [] : Array.isArray(value) ? value.filter((_, i) => !parts.has(i)) : Object.fromEntries(Object.entries(value as object).filter(([k]) => !parts.has(k)));
+          // Left out, not emptied: an empty list would take out what the Model has.
+          if (Object.keys(left).length === 0) delete fields[field];
+          else fields[field] = left;
+        }
+        if (draft.type === "transition" && "axis" in fields && !("from" in fields) && !("to" in fields)) delete fields["axis"];
+        const next: Draft = { ...draft, fields };
+        drafts.set(labelOf(draft), next);
+        const stood = mine.some((c) => c.field === "sources" || c.field === "invariants" || c.field === "rules");
+        if (stood && isNew(draft.type, draft.slug) && !["sources", "invariants", "rules"].some((f) => f in fields)) leave(next, "none of its citations and pointers holds");
+      }
+      cuts = [...drafts.values()].flatMap((draft): Cut[] => {
+        const lost = (type: EntryType, slug: unknown): boolean => gone.has(`${type} ${String(slug)}`);
+        const because = (type: EntryType, slug: unknown): string => `${type} ${String(slug)} was dropped`;
+        if (draft.type === "transition" && lost("concept", draft.fields["concept"])) return [{ draft, reason: because("concept", draft.fields["concept"]) }];
+        return [
+          ...Object.entries((draft.fields["relations"] as Record<string, { to: string }> | undefined) ?? {}).flatMap(([item, r]) => (lost("concept", r.to) ? [{ draft, field: "relations", item, reason: because("concept", r.to) }] : [])),
+          ...listOf(draft, "touches").flatMap((slug, item) => (lost("concept", slug) ? [{ draft, field: "touches", item, reason: because("concept", slug) }] : [])),
+          ...listOf(draft, "actors").flatMap((slug, item) => (lost("actor", slug) ? [{ draft, field: "actors", item, reason: because("actor", slug) }] : [])),
+        ];
+      });
+    }
+  };
+
+  // Every round takes something out, so it ends.
+  while (drafts.size > 0) {
+    const of = (type: EntryType): Draft[] => [...drafts.values()].filter((d) => d.type === type);
+    const sections = { concepts: of("concept"), actors: of("actor"), transitions: of("transition") };
+    const input = Object.fromEntries(Object.entries(sections).flatMap(([name, list]) => (list.length > 0 ? [[name, list.map((d) => ({ slug: d.slug, ...d.fields }))]] : [])));
+    const shape = RecordDomainSchema.safeParse(input);
+    if (!shape.success) {
+      const wrong = cutsOfIssues(shape.error.issues, sections);
+      take(wrong.length > 0 ? wrong : [...drafts.values()].map((draft) => ({ draft, reason: shape.error.message })));
+      continue;
+    }
+    const report = await recordDomain(project, input as RecordDomainInput, options);
+    const unwritable = report.write.filesSkipped.length > 0 || report.write.outcome === "declined";
+    if (report.ok || unwritable) out.writes.push(report.write);
+    if (report.ok) {
+      out.document = report.document;
+      out.path = report.path;
+      out.created = report.documentCreated;
+      out.entries.push(...report.results.map((r) => ({ type: r.type, slug: r.renamedTo ?? r.slug, outcome: r.outcome })));
+      out.notes.push(...report.notes);
+      break;
+    }
+    const cuts = unwritable ? [] : report.problems.flatMap((p) => cutsOfProblem(p, drafts, had));
+    if (cuts.length > 0) {
+      take(cuts);
+      continue;
+    }
+    // Nothing that is proposed is named. A removal may still be the cause; without one the document cannot be written at all.
+    const reason = report.message ?? "the domain document could not be written";
+    const removals = unwritable ? [] : [...drafts.values()].filter((d) => d.remove);
+    take((removals.length > 0 ? removals : [...drafts.values()]).map((draft) => ({ draft, reason })));
+  }
+  return out;
+}
+
+/**
+ * Rewrites of observed rules, in the tool's own wording, that call a concept
+ * or an actor by an alias where the Model declares a canonical name (ONT-02
+ * of `document`, ONT-01 of `audit`). A rule a person confirmed, disputed or
+ * worded is never touched: those come back in `left`, to be suggested. Only
+ * rules for which `only` holds are looked at. Pure.
+ */
+export function wordingChanges(set: SpecSet, evidence: EvidenceMap, only: (address: string) => boolean = () => true): { readonly changes: DocumentChange[]; readonly reworded: { readonly address: string; readonly from: string; readonly to: string; readonly replaced: readonly { readonly alias: string; readonly canonical: string }[] }[]; readonly left: { readonly address: string; readonly alias: string; readonly canonical: string; readonly why: string }[] } {
+  const changes: DocumentChange[] = [];
+  const reworded: { address: string; from: string; to: string; replaced: readonly { alias: string; canonical: string }[] }[] = [];
+  const left: { address: string; alias: string; canonical: string; why: string }[] = [];
+  const vocabulary = set.domain?.vocabulary;
+  if (!vocabulary) return { changes, reworded, left };
+  for (const d of set.documents) {
+    if (d.id === null || d.meta === null || set.byId.get(d.id)!.length !== 1) continue;
+    const entries = evidenceOf(evidence, d.id)?.rules ?? {};
+    const steps: ChangeStep[] = [];
+    for (const r of activeRules(d)) {
+      if (r.id === null || !only(formatAddress(d.id, r.id))) continue;
+      const fixed = canonicalWording(r.text, vocabulary);
+      if (fixed === null) continue;
+      const address = formatAddress(d.id, r.id);
+      const entry = entries[r.id];
+      const why = r.label !== "observed" ? `it is ${r.label}` : entry === undefined || entry.digest !== digestText(r.text) ? "it was worded by a person" : !d.writable || set.readOnlyPaths.has(d.path) ? "its document cannot be written to" : null;
+      if (why !== null) {
+        left.push(...fixed.replaced.map((p) => ({ address, ...p, why })));
+        continue;
+      }
+      steps.push({ operation: { op: "rewrite", id: r.id, text: fixed.text, expectLabel: "observed" }, expectText: r.text, evidence: { ...entry!, digest: digestText(fixed.text) } as EvidenceDraft });
+      reworded.push({ address, from: r.text, to: fixed.text, replaced: fixed.replaced });
+    }
+    if (steps.length > 0) changes.push({ path: d.path, steps });
+  }
+  return { changes, reworded, left };
 }
 
 /**
@@ -742,10 +1100,14 @@ export async function documentCode(project: Project, options: DocumentOptions = 
         const reads = prepared.map((p) => p.reads.length);
         const found = [...reads.map((n) => n * (ESTIMATED.findings - ESTIMATED.values)), reads.reduce((n, m) => n + m, 0) * ESTIMATED.values].map((n) => n * ESTIMATED.finding);
         const told = requests.map((_, i) => each.slice(0, i).reduce((n, r) => n + r, 0) * ESTIMATED.toldRule);
-        const writing = estimate(requests.map((r, i) => requestBytes(r) + found[i]! + told[i]!), model.model);
-        const recorded = model.preview(requests).items.filter((i) => i.path.startsWith("rules of ") && (i.bytes ?? 0) > 0);
-        writingItems = [...new Map(recorded.map((i) => [i.path, i])).values(), sized(WRITING_ITEM, [...found, ...told].reduce((n, b) => n + b, 0))];
-        steps.push({ name: "writing", basis: `about ${ESTIMATED.findings} findings from each request that reads files, a guess until they are read`, requests: requests.length, estimatedTokens: writing.inputTokens, estimatedCostUsd: writing.costUsd, actual: null });
+        // One more request writes the domain model (ONT-02) from the rules there are by then and what was found about types and
+        // states. No source file is sent again for it. It counts with the writing: the run record has no step of its own for it.
+        const domainNow = model.prepare(domainRequest, domainInputOf(set, evidence).input);
+        const domainBytes = expected * ESTIMATED.domainRule + reads.reduce((n, m) => n + m, 0) * ESTIMATED.domainFindings * ESTIMATED.finding;
+        const writing = estimate([...requests.map((r, i) => requestBytes(r) + found[i]! + told[i]!), requestBytes(domainNow) + domainBytes], model.model);
+        const recorded = model.preview([...requests, domainNow]).items.filter((i) => (i.path.startsWith("rules of ") || i.path === "the domain model there is") && (i.bytes ?? 0) > 0);
+        writingItems = [...new Map(recorded.map((i) => [i.path, i])).values(), sized(WRITING_ITEM, [...found, ...told].reduce((n, b) => n + b, 0)), sized(DOMAIN_ITEM, domainBytes)];
+        steps.push({ name: "writing", basis: `about ${ESTIMATED.findings} findings from each request that reads files, a guess until they are read; the last request writes the domain model`, requests: requests.length + 1, estimatedTokens: writing.inputTokens, estimatedCostUsd: writing.costUsd, actual: null });
         if (!overviewDone(set)) {
           const { request } = overviewOf(set, evidence, []);
           const bytes = Math.min(OVERVIEW_BUDGET_BYTES, expected * ESTIMATED.overviewRule);
@@ -1102,6 +1464,8 @@ export async function documentCode(project: Project, options: DocumentOptions = 
 
       /** Exact values found in any feature, for the implementation document (NEW-14). */
       const values: CheckedFinding[] = [];
+      /** What any feature's code defines of the things the product keeps, for the domain model (ONT-02). */
+      const domainFound: CheckedFinding[] = [];
       /** Of all findings; reported for those a written rule rests on. */
       const droppedTests: DroppedTest[] = [];
       const droppedFrom = (rules: readonly ComposedRule[], findings: readonly CheckedFinding[]): DroppedTest[] => {
@@ -1109,7 +1473,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
         return droppedTests.filter((t) => used.has(t.rule));
       };
       /** The writing requests made, for the figures that take the estimate's place. */
-      const written: PreparedRequest<WritingResponse>[] = [];
+      const written: PreparedRequest<WritingResponse | DomainResponse>[] = [];
       /** Asks for a document's rules and gives them their citations (NEW-21). A string says why there are none to use. */
       const askForRules = async (about: PlannedDocument | null, findings: readonly CheckedFinding[], id: string, got: Got): Promise<{ readonly rules: ComposedRule[]; readonly groups: readonly WrittenGroup[]; readonly intent: string; readonly model: string } | string> => {
         const request = writingOf(about, findings);
@@ -1171,6 +1535,7 @@ export async function documentCode(project: Project, options: DocumentOptions = 
           droppedTests.push(...verified.droppedTests);
           behavior.push(...verified.findings.filter((f) => f.level === "behavior"));
           values.push(...verified.findings.filter((f) => f.level === "implementation"));
+          domainFound.push(...verified.findings.filter((f) => f.level === "domain"));
         }
         task.collect({ findings: behavior.length });
         const unread = answers.filter((a) => a === null || a instanceof ModelError).length;
@@ -1267,6 +1632,55 @@ export async function documentCode(project: Project, options: DocumentOptions = 
       if (implementation !== null && values.length > 0) {
         if (unavailable) run.notAnalyzed(implementation.path, `${findingsOf(values.length)} with exact values were not written, because the model could not be asked`);
         else await documentValues(implementation);
+      }
+      /**
+       * The domain model (ONT-02), once the features have their rules: one request over the rules as written, each with
+       * the lines it cites, and what the reading requests found about types and states. Everything it proposes is
+       * checked by a program and written through `recordDomain`; what does not hold is dropped and reported, and nobody
+       * is asked. Rules this run wrote that call a concept by an alias are then given its canonical name.
+       */
+      const describeDomain = async (): Promise<void> => {
+        run.throwIfCancelled();
+        const [now, evidenceNow] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
+        const findings = domainFound.map((f) => ({ statement: f.statement, cites: f.sources }));
+        const { input, withoutCites } = domainInputOf(now, evidenceNow, findings);
+        if (input.documents.length === 0 && findings.length === 0) return;
+        step("Writing the domain model", { detail: `from ${rulesOf(input.documents.reduce((n, d) => n + d.rules.length, 0))} and ${findingsOf(findings.length)}`, done: prepared.length, total: prepared.length });
+        const what = "the domain model";
+        if (withoutCites.length > 0) run.notAnalyzed(what, `the rules of ${withoutCites.join(", ")} were sent without the lines they cite, because the request would have been too large`);
+        const request = model.prepare(domainRequest, input);
+        written.push(request);
+        let answer: ModelAnswer<DomainResponse>;
+        try {
+          answer = await sendInRun(run, model, request);
+        } catch (e) {
+          if (!(e instanceof ModelError) || e.kind === "cancelled") throw e;
+          run.notAnalyzed(what, e.message);
+          partly.push(`the domain model was not written: ${e.message}`);
+          return;
+        }
+        const verified = verifyDomain(answer.response, checksFor(input, now.domain?.model ?? null));
+        const writing: AuthoringOptions = { run, dryRun, yes: options.yes === true, allowDirty, ownWritesAreClean: true, ...(options.now ? { now: options.now } : {}), ...(hooks.confirmWrite ? { confirm: hooks.confirmWrite } : {}) };
+        const model_ = await writeModel(project, verified, writing);
+        writes.push(...model_.writes);
+        // Named with the run like a rule whose evidence did not hold (ONT-05): the rest went ahead.
+        run.rejectEvidence([...verified.dropped, ...model_.dropped].map((d) => ({ rule: `${what}, ${d.what}`, reason: d.reason })));
+        if (dryRun || model_.entries.length === 0) return;
+
+        // Feature documents use the Model's canonical names: only rules this run wrote, which are the tool's own words.
+        const mine = new Set(writes.flatMap((w) => w.rules.added));
+        const [after, evidenceAfter] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
+        const { changes } = wordingChanges(after, evidenceAfter, (address) => mine.has(address));
+        if (changes.length > 0) writes.push(await run.apply({ documents: changes }, { yes: options.yes === true, allowDirty, ownWritesAreClean: true, ...(hooks.confirmWrite ? { confirm: hooks.confirmWrite } : {}) }));
+      };
+      if (features && !unavailable) {
+        try {
+          await describeDomain();
+        } catch (e) {
+          if (isCancel(run, e)) throw e;
+          run.error(errorText(e), "the domain model");
+          partly.push(`writing the domain model failed: ${errorText(e)}`);
+        }
       }
       if (features) {
         const { items, estimatedTokens, estimatedCostUsd } = model.preview(written);

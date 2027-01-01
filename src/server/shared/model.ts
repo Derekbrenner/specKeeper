@@ -45,17 +45,22 @@ export type LabelCounts = z.infer<typeof LabelCountsSchema>;
 // ---------------------------------------------------------------------------
 // Rich text: Markdown from a spec file as a closed set of nodes.
 
-/** A resolved reference to a rule or document of this project. */
+/** A resolved reference to a rule or document of this project, or a mention of a concept or actor of its domain model. */
 export const RichRefSchema = z.object({
   t: z.literal("ref"),
-  /** `missing-rule`: the document exists and the rule does not. */
-  kind: z.enum(["rule", "document", "missing-rule"]),
+  /**
+   * `missing-rule`: the document exists and the rule does not. `concept` and `actor`: the text names an entry of the
+   * `Model` YAML (ONT-03); `docKey` is then the domain document and `slug` the entry, whose page is the `concept` route.
+   */
+  kind: z.enum(["rule", "document", "missing-rule", "concept", "actor"]),
   docKey: z.string(),
   ruleKey: z.string().nullable(),
-  /** The text as written, e.g. `keeper.document#NEW-04`. */
+  /** The text as written, e.g. `keeper.document#NEW-04`; for `[[Name]]` the name without its brackets. */
   text: z.string(),
-  /** Title of the target document. */
+  /** Title of the target document; for a concept or actor, what it is and its canonical name. */
   title: z.string(),
+  /** Only for `concept` and `actor`: the entry's slug in the model. */
+  slug: z.string().optional(),
 });
 export type RichRef = z.infer<typeof RichRefSchema>;
 
@@ -442,6 +447,21 @@ export type StatusInfo = z.infer<typeof StatusInfoSchema>;
 // ---------------------------------------------------------------------------
 // Rules and documents
 
+/** A concept or an actor of the domain model, by its slug and canonical name. Its page is the `concept` route. */
+export const DomainEntryRefSchema = z.object({ type: z.enum(["concept", "actor"]), slug: z.string(), name: z.string() });
+export type DomainEntryRef = z.infer<typeof DomainEntryRefSchema>;
+
+/** How a rule is tied to the domain model (ONT-03). Read from the `Model` YAML and the rule's own words; nothing is inferred. */
+export const RuleDomainSchema = z.object({
+  /** Concepts that name the rule under `invariants`: it carries an Invariant badge. */
+  invariantOf: z.array(DomainEntryRefSchema),
+  /** Transitions that name the rule under `rules`, each with the concept it changes: it carries a Transition badge. */
+  transitionOf: z.array(z.object({ slug: z.string(), concept: DomainEntryRefSchema })),
+  /** Concepts and actors the rule's text or examples mention, in the order they first occur. */
+  mentions: z.array(DomainEntryRefSchema),
+});
+export type RuleDomain = z.infer<typeof RuleDomainSchema>;
+
 export const ExampleSchema = z.object({
   text: z.string(),
   rich: RichSchema,
@@ -492,6 +512,8 @@ export const RuleSchema = z.object({
    * changes what the label says (REV-05).
    */
   implementation: ImplementationSchema.nullable(),
+  /** Its place in the domain model. Null when the project has no readable `Model`. */
+  domain: RuleDomainSchema.nullable(),
 });
 export type Rule = z.infer<typeof RuleSchema>;
 
@@ -603,6 +625,169 @@ export const RuleRefSchema = z.object({
 });
 export type RuleRef = z.infer<typeof RuleRefSchema>;
 
+// ---------------------------------------------------------------------------
+// The domain model (ONT-01 to ONT-03): the `Model` YAML of the project's one
+// document of kind `domain`, as the World view and a concept's page draw it.
+// Every field comes from the YAML's structured entries, the evidence file and
+// the rules as written. The model is agent-managed and checked mechanically:
+// nothing here has a label of its own or waits for anybody.
+
+/** A rule address as the model writes it, under a concept's `invariants` or a transition's `rules`. */
+export const DomainPointerSchema = z.object({
+  address: z.string(),
+  /** `superseded`: the rule was reworded and `inForce` took its place. `missing`: no rule in force has the address. */
+  state: z.enum(["in-force", "superseded", "missing"]),
+  /** The address of the rule in force, a key of `Domain.rules`. Null for `missing`. */
+  inForce: z.string().nullable(),
+});
+export type DomainPointer = z.infer<typeof DomainPointerSchema>;
+
+/** Code cited for a concept or a transition: the lines as a rule's citation has them, and how they compare with the file now. */
+export const DomainSourceSchema = SourceCitationSchema.extend({
+  /** `moved`: the quote is in the file at other lines (`now`). `missing`: the file or the quote is gone. `unchecked`: nothing was compared. */
+  state: z.enum(CITATION_STATES),
+  now: lineRange.nullable(),
+});
+export type DomainSource = z.infer<typeof DomainSourceSchema>;
+
+/** A stored state axis or a derived property, with its values in the order the model gives them. */
+export const DomainAxisSchema = z.object({ name: z.string(), values: z.array(z.string()) });
+export type DomainAxis = z.infer<typeof DomainAxisSchema>;
+
+const namedSlug = z.object({ slug: z.string(), name: z.string() });
+
+/**
+ * The lifecycle of one stored state axis (ONT-02). `states` are the axis's
+ * values in file order, the first being the one an instance starts in. An
+ * arrow is one `from` value of a transition that names this axis, a `from`
+ * and a `to`; nothing else is ever drawn.
+ */
+export const DomainLifecycleSchema = z.object({
+  axis: z.string(),
+  states: z.array(z.object({ value: z.string(), initial: z.boolean() })),
+  arrows: z.array(z.object({ transition: z.string(), from: z.string(), to: z.string(), /** A rule the transition names is disputed. */ disputed: z.boolean() })),
+});
+export type DomainLifecycle = z.infer<typeof DomainLifecycleSchema>;
+
+export const DomainConceptSchema = z.object({
+  type: z.literal("concept"),
+  slug: z.string(),
+  /** The canonical name: `name` as declared, otherwise the slug. */
+  name: z.string(),
+  kind: z.enum(["entity", "value"]),
+  aliases: z.array(z.string()),
+  /** What tells one instance from another, in the model's words. */
+  identity: z.string().nullable(),
+  /** Its definition. */
+  summary: z.string().nullable(),
+  /** Its line in the domain document. */
+  line: z.int().min(1),
+  /** Stored state axes. */
+  state: z.array(DomainAxisSchema),
+  /** Properties worked out from other data. */
+  derived: z.array(DomainAxisSchema),
+  relations: z.array(z.object({ name: z.string(), to: namedSlug, cardinality: z.enum(["one", "many"]), summary: z.string().nullable() })),
+  /** Relations of other concepts that lead here. */
+  relatedFrom: z.array(z.object({ slug: z.string(), name: z.string(), relation: z.string() })),
+  sources: z.array(DomainSourceSchema),
+  /** The commit the cited lines were read at. Null when nothing is cited or the commit is unknown. */
+  commit: z.string().nullable(),
+  /** A cited file or quote is gone. */
+  stale: z.boolean(),
+  /** The rules it names under `invariants`, in the model's order. */
+  invariants: z.array(DomainPointerSchema),
+  /** One strip for each stored state axis. */
+  lifecycles: z.array(DomainLifecycleSchema),
+  /** Slugs of the transitions that change it, in the model's order. */
+  transitions: z.array(z.string()),
+  /** Of those, the ones no strip draws: without an axis, a `from` or a `to`. They are listed, never drawn. */
+  listed: z.array(z.string()),
+  /** Slugs of the transitions of other concepts that name it under `touches`. */
+  touchedBy: z.array(z.string()),
+  /** Addresses in force of the rules those transitions name, once each: the Transitions group. */
+  transitionRules: z.array(z.string()),
+  /** Addresses of the other rules in force whose text or examples mention it, in reading order: the Mentioning Rules group. */
+  mentionedIn: z.array(z.string()),
+});
+export type DomainConcept = z.infer<typeof DomainConceptSchema>;
+
+export const DomainActorSchema = z.object({
+  type: z.literal("actor"),
+  slug: z.string(),
+  name: z.string(),
+  aliases: z.array(z.string()),
+  summary: z.string().nullable(),
+  line: z.int().min(1),
+  /** Slugs of the transitions it can cause. */
+  transitions: z.array(z.string()),
+  transitionRules: z.array(z.string()),
+  mentionedIn: z.array(z.string()),
+});
+export type DomainActor = z.infer<typeof DomainActorSchema>;
+
+export const DomainTransitionSchema = z.object({
+  slug: z.string(),
+  /** The concept that changes. */
+  concept: namedSlug,
+  axis: z.string().nullable(),
+  /** Empty when the model names no starting value. */
+  from: z.array(z.string()),
+  to: z.string().nullable(),
+  actors: z.array(namedSlug),
+  touches: z.array(namedSlug),
+  rules: z.array(DomainPointerSchema),
+  /** The identifier of the check in the code that guards it. */
+  check: z.string().nullable(),
+  summary: z.string().nullable(),
+  line: z.int().min(1),
+  sources: z.array(DomainSourceSchema),
+  commit: z.string().nullable(),
+  stale: z.boolean(),
+  /** A rule it names is disputed. */
+  disputed: z.boolean(),
+  /** A lifecycle strip draws it: it names an axis its concept stores, a `from` and a `to`. Otherwise it is only listed. */
+  drawn: z.boolean(),
+});
+export type DomainTransition = z.infer<typeof DomainTransitionSchema>;
+
+export const DomainSchema = z.object({
+  /** The document of kind `domain`. Null when the project has none: there is then no model, and every list is empty. */
+  document: z.object({ docKey: z.string(), id: z.string().nullable(), title: z.string(), path: z.string() }).nullable(),
+  /** False when there is a domain document and its `Model` cannot be read; `diagnostics` and `notes` say why. */
+  readable: z.boolean(),
+  concepts: z.array(DomainConceptSchema),
+  actors: z.array(DomainActorSchema),
+  transitions: z.array(DomainTransitionSchema),
+  /** Every rule a concept names under `invariants`, once each, in the order first named, with the concepts that name it. */
+  invariants: z.array(DomainPointerSchema.extend({ concepts: z.array(namedSlug) })),
+  /**
+   * Who can cause what, straight from each transition's `actors`: `cells[t][a]` is true when
+   * `transitions[t]` names `actors[a]`. Both lists are slugs in the model's order.
+   */
+  matrix: z.object({ actors: z.array(z.string()), transitions: z.array(z.string()), cells: z.array(z.array(z.boolean())) }),
+  /** The rules the model points to and the rules that mention an entry, each once, by address in force, in their owning documents. */
+  rules: z.record(z.string(), RuleRefSchema),
+  /** What `check` says about the model. */
+  diagnostics: z.array(DiagnosticSchema),
+  notes: z.array(z.string()),
+});
+export type Domain = z.infer<typeof DomainSchema>;
+
+/** `GET /api/domain`. */
+export const DomainResponseSchema = z.object({ revision: z.string(), domain: DomainSchema });
+export type DomainResponse = z.infer<typeof DomainResponseSchema>;
+
+/** What the navigation needs of the domain model. */
+export const DomainIndexSchema = z.object({
+  /** The domain document's key. Null when the project has none. */
+  docKey: z.string().nullable(),
+  readable: z.boolean(),
+  /** Concepts, then actors, in the model's order. */
+  entries: z.array(DomainEntryRefSchema),
+  transitions: z.int().min(0),
+});
+export type DomainIndex = z.infer<typeof DomainIndexSchema>;
+
 export const AttentionSchema = z.object({
   /** Open disputes in reading order. Always shown first. Known regressions are in `regressions` when that list exists. */
   disputes: z.array(RuleRefSchema),
@@ -642,6 +827,8 @@ export const ProjectSummarySchema = z.object({
   /** Document keys in reading order for the combined view: product intent first, then by path (DOC-10). */
   order: z.array(z.string()),
   attention: AttentionSchema,
+  /** The domain model's entries, for the World navigation (ONT-01). The whole model is `GET /api/domain`. */
+  domain: DomainIndexSchema,
   /** RESERVED (gate 2, UI-07): code paths no document covers. Null until sync has looked. */
   uncoveredPaths: z.array(z.string()).nullable(),
   /** From project.toml (REV-08). Null only when project.toml cannot be read. */
@@ -932,6 +1119,18 @@ export const InboxItemSchema = z.object({
   actions: z.object({ confirm: z.boolean(), edit: z.boolean(), reject: z.boolean(), resolve: z.boolean() }),
   /** Why nothing can be done to it, when that is so. */
   blocked: z.string().nullable(),
+  /**
+   * For a dispute or a known regression in a project with a domain model (ONT-03): the concepts and actors the
+   * rule is tied to, each with how (the concept names it as an invariant, a transition on it names the rule, the
+   * rule's words mention it), and the other invariant rules of those concepts. Null for every other kind, and
+   * without a model. It informs; nothing is asked about it.
+   */
+  domain: z
+    .object({
+      entries: z.array(DomainEntryRefSchema.extend({ via: z.array(z.enum(["invariant", "transition", "mention"])) })),
+      invariants: z.array(z.object({ address: z.string(), docKey: z.string(), ruleKey: z.string(), label: RuleLabelSchema, concepts: z.array(z.string()) })),
+    })
+    .nullable(),
   /** For `test-check`: the finding. Null for every other kind. */
   test: TestFindingSchema.nullable(),
   /** How each test the rule cites compares with it. */
@@ -1380,6 +1579,18 @@ export const StartRunRequestSchema = z.discriminatedUnion("command", [
     /** Also write to spec files a person has changed and not committed. */
     allowDirty: z.boolean().optional(),
     /** Required to write in a folder without Git (APP-04). The audit keeps its own copy for undo all the same. */
+    acceptNoUndo: z.boolean().optional(),
+  }),
+  /**
+   * `speckeeper domain [--dry-run] [--model <name>]` (ONT-04 of the workspace): writes or refreshes the domain model
+   * from the rules there are and the lines they cite. Like an audit it waits once, with what it would send and the
+   * estimated cost; nothing it writes waits for an answer.
+   */
+  z.object({
+    command: z.literal("domain"),
+    dryRun: z.boolean().optional(),
+    model: z.string().min(1).max(100).optional(),
+    /** Required to write in a folder without Git (APP-04). */
     acceptNoUndo: z.boolean().optional(),
   }),
   /** `speckeeper sync [--from <commit> | --baseline] [--dry-run] [--model <name>] [--allow-dirty]`. */

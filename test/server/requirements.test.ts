@@ -677,7 +677,7 @@ test("UI-05: the activity view offers the commands that have runs, the new ones 
   assert.ok(access.tools.some((x) => x.name === "list_projects" && !x.writes), "the tool that lists the projects is described too");
   // Every tool the MCP server offers, and which of them write: the page describes the server as it is.
   assert.deepEqual(access.tools.map((x) => x.name), TOOLS.map((x) => x.name));
-  assert.deepEqual(access.tools.filter((x) => x.writes).map((x) => x.name), ["add_requirement", "tag_requirements", "mark_implemented", "write_document", "add_requirements", "move_requirements", "remove_document", "record_decisions", "adopt_edits"]);
+  assert.deepEqual(access.tools.filter((x) => x.writes).map((x) => x.name), ["add_requirement", "tag_requirements", "mark_implemented", "write_document", "add_requirements", "move_requirements", "remove_document", "record_decisions", "record_domain", "adopt_edits", "add_project"]);
   assert.ok(access.tools.some((x) => x.name === "list_requirements" && !x.writes));
   assert.ok(access.cannot.length > 0 && access.cannot.every((c) => /^No tool /.test(c)));
   assert.deepEqual(access.runs.map((r) => [r.command, r.outcome]), [["mcp.add_requirement", "succeeded"]]);

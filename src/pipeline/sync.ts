@@ -13,9 +13,11 @@
  * to HEAD only when every document that had to be asked was answered and
  * every write succeeded. See `SyncReport.checkpoint`.
  */
-import { activeRules, examplesFor, isBarePrefix, loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
+import { pointerInForce } from "../context/index.ts";
+import { activeRules, examplesFor, formatAddress, isBarePrefix, loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
 import type { SpecDocument } from "../documents/index.ts";
 import { loadEvidence } from "../evidence/index.ts";
+import type { SourceReference } from "../evidence/index.ts";
 import {
   changedFiles,
   commitFiles,
@@ -31,16 +33,17 @@ import {
   resolveCommit,
   UNKNOWN_REVISION,
 } from "../git/index.ts";
-import { DEFAULT_MAX_RULES, ModelError, blockedPaths, citedPaths, explainUnreadable, openModel, outboundItem, readSources, sendInRun, syncRequest, verifySyncResponse } from "../model/index.ts";
+import { DEFAULT_MAX_RULES, ModelError, blockedPaths, checkEvidence, citedPaths, citesInFiles, explainUnreadable, openModel, outboundItem, readSources, sendInRun, syncRequest, verifyDomain, verifySyncResponse } from "../model/index.ts";
 import type { DroppedTest, KnownRule, Model, OutboundItem, PreparedRequest, SourceFile, SourceMap, SyncResponse } from "../model/index.ts";
+import { keepGoverned, quoteLines } from "../model/domain.ts";
 import { DEFAULT_EXCLUDE, STATE_DIR, matchesAnyGlob } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
 import { DETACHED_BRANCH, readSyncFile, syncStart, writeBranchState } from "../review/sync-state.ts";
 import { RunCancelledError, withRun } from "../runs/index.ts";
 import type { OutboundPreview, Run, RunDocument, RunRecord, RunTrigger, RunUsage } from "../runs/index.ts";
 import type { DocumentChange, EvidenceRejection, WriteSummary } from "../write/index.ts";
-import { OFFLINE_REASON, evidenceOf, isCancel, mergeWrites, readRaw } from "./document.ts";
-import { splitHunks } from "./hunks.ts";
+import { OFFLINE_REASON, evidenceOf, isCancel, mergeWrites, readRaw, writeModel } from "./document.ts";
+import { hunkTouches, splitHunks } from "./hunks.ts";
 import type { MatchedProposal, SuppressedProposal } from "./match.ts";
 import { decideOutcomes } from "./outcomes.ts";
 import type { DisputeNote, Outcomes } from "./outcomes.ts";
@@ -110,7 +113,7 @@ export interface SyncPlan {
     readonly context: readonly string[];
     /** Rules the model is asked about. */
     readonly candidates: number;
-    /** Rules asked about because a commit message or the changed code names them. */
+    /** Rules asked about because a commit message or the changed code names them, or because the domain model links them to a concept or transition whose cited code changed (ONT-01). */
     readonly mentioned: readonly string[];
     /** Why nothing is sent for it; null when something is. The checkpoint then stays where it is. */
     readonly skipped: string | null;
@@ -165,7 +168,7 @@ export interface SyncDocumentResult {
   readonly updated: readonly DisputeNote[];
   /** Disputes and known regressions cleared because the behavior is back. */
   readonly restored: Outcomes["restored"];
-  /** Rules the model reported as still describing the code. */
+  /** Rules the model reported as still describing the code, and those asked about only because of a link of the domain model that it did not report on. */
   readonly unchanged: readonly string[];
   /** Requirements that cited no code, now implemented by lines this range wrote. */
   readonly implemented: readonly string[];
@@ -241,8 +244,17 @@ interface Selected {
   readonly mentioned: Set<string>;
 }
 
+/** What a request asks about one document. */
+interface Part {
+  readonly document: SpecDocument;
+  readonly candidates: readonly KnownRule[];
+}
+
+/** One request: about one document, or about the rules of several that only the domain model links to the change. */
 interface Prepared {
-  readonly selected: Selected;
+  readonly parts: readonly Part[];
+  /** The selection behind a request about one document; null for the request about linked rules (ONT-01). */
+  readonly selected: Selected | null;
   readonly files: readonly string[];
   readonly hunks: readonly OutboundItem[];
   readonly candidates: readonly KnownRule[];
@@ -254,6 +266,8 @@ const below = (root: string, file: string): boolean => file === root || file.sta
 const ADDRESS = /[a-z][a-z0-9_.-]*#[A-Z][A-Z0-9_-]*/g;
 /** Diffs read to look for rule addresses in code no document covers. Beyond this only covered files are read. */
 const MAX_SCANNED_FILES = 500;
+/** How many rules one sync asks about only because the domain model links them to what changed (ONT-01). */
+const MAX_LINKED_RULES = 30;
 const MAX_HINT_COMMITS = 30;
 const MAX_MESSAGE_CHARS = 2000;
 
@@ -475,10 +489,66 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
         for (const { document, id } of rules) mention(document, id, files);
       }
 
+      // Rules the domain model links to what changed are asked about too, wherever their document's code is (ONT-01).
+      // Only code the Model cites decides: a transition or a concept is touched when a changed hunk reaches into it. From a
+      // touched transition come its rules and the invariants of its concept, from a touched concept its invariants and the
+      // rules of the transitions on it, and no step further, so that a concept everything is about cannot turn a small
+      // change into an audit.
+      const domain = set.domain;
+      const linked = new Map<string, Set<string>>();
+      if (domain) {
+        const cited = evidenceOf(evidence, domain.document.id!)?.domain;
+        const entries = [...Object.values(cited?.concepts ?? {}), ...Object.values(cited?.transitions ?? {})];
+        const citedFiles = [...new Set(entries.flatMap((e) => e.sources.map((src) => src.path)))].filter((f) => diffs.has(f));
+        const [then, now] = await Promise.all([readSources(source, from, citedFiles, model.redactor), readSources(source, head, citedFiles, model.redactor)]);
+        const hunksOf = new Map(citedFiles.map((f) => [f, splitHunks(diffs.get(f)!)]));
+        const place = (tree: SourceMap, src: SourceReference): readonly [number, number] | null => {
+          const file = tree.get(src.path);
+          return file?.ok && src.quote !== undefined ? quoteLines(file.item.text, src.quote, src.lines[0]) : null;
+        };
+        /** The quote says where the code is; the recorded lines may be from an older commit. */
+        const isTouched = (src: SourceReference): boolean => {
+          const hunks = hunksOf.get(src.path) ?? [];
+          if (hunks.length === 0) return false;
+          const before = place(then, src);
+          const after = before === null ? place(now, src) : null;
+          return hunks.some((h) => (after !== null ? hunkTouches(h, "after", after) : hunkTouches(h, "before", before ?? src.lines)));
+        };
+        const touchedFiles = (sources: readonly SourceReference[] | undefined): string[] => [...new Set((sources ?? []).filter(isTouched).map((src) => src.path))];
+        const link = (refs: readonly { readonly value: string }[], files: readonly string[]): void => {
+          for (const ref of refs) {
+            const address = pointerInForce(set, ref.value);
+            if (address === null) continue;
+            const { documentId, localId } = parseAddress(address)!;
+            const had = selection.get(set.byId.get(documentId)![0]!.path);
+            if (had && (had.byPaths || had.mentioned.has(localId!))) continue;
+            const known = linked.get(address) ?? new Set<string>();
+            for (const f of files) known.add(f);
+            linked.set(address, known);
+          }
+        };
+        // Transitions first: when the limit cuts, what is nearest to the change stays.
+        for (const t of domain.model.transitions) {
+          const files = touchedFiles(cited?.transitions[t.slug]?.sources);
+          if (files.length === 0) continue;
+          link(t.rules, files);
+          link(domain.model.concepts.find((c) => c.slug === t.concept.value)?.invariants ?? [], files);
+        }
+        for (const c of domain.model.concepts) {
+          const files = touchedFiles(cited?.concepts[c.slug]?.sources);
+          if (files.length === 0) continue;
+          link(c.invariants, files);
+          for (const t of domain.model.transitions) if (t.concept.value === c.slug) link(t.rules, files);
+        }
+        const over = [...linked.keys()].slice(MAX_LINKED_RULES);
+        for (const address of over) linked.delete(address);
+        if (over.length > 0) run.notAnalyzed("rules the domain model links to what changed", `${over.length} more than the ${MAX_LINKED_RULES} one sync asks about on that ground were not asked about: ${over.join(", ")}`);
+      }
+
       // What goes to the model, per document: the diff of its changed files, then those files whole while they fit.
       step("Reading files", { total: analyzable.length });
       const selected = [...selection.values()].sort((a, b) => (a.document.path < b.document.path ? -1 : 1));
-      const wanted = [...new Set(selected.flatMap((s) => [...s.files]))].filter((f) => diffs.has(f));
+      const wanted = [...new Set([...selected.flatMap((s) => [...s.files]), ...[...linked.values()].flatMap((files) => [...files])])].filter((f) => diffs.has(f));
       const after = await readSources(source, head, wanted.filter((f) => status.get(f) !== "deleted"), model.redactor);
       const unreadable = new Set<string>();
       for (const [path, file] of after) {
@@ -487,30 +557,38 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
         run.notAnalyzed(path, `${explainUnreadable(file.reason)}, so its change was not analyzed`);
       }
       const hunkItems = new Map(wanted.filter((f) => !unreadable.has(f)).map((f) => [f, outboundItem({ path: f, kind: "hunk", text: diffs.get(f)! }, model.redactor)]));
-      const dirty = await fileStates(repository, selected.map((s) => s.document.path));
+      const dirty = await fileStates(repository, [...new Set([...selected.map((s) => s.document.path), ...[...linked.keys()].map((a) => set.byId.get(parseAddress(a)!.documentId)![0]!.path)])]);
+      const eligibleOf = (document: SpecDocument) => activeRules(document).filter((r) => r.id !== null && !isBarePrefix(r.id) && document.rules.filter((x) => x.id === r.id).length === 1);
+      const known = (document: SpecDocument, rules: ReturnType<typeof eligibleOf>): KnownRule[] => rules.map((r) => ({ doc: document.id!, id: r.id!, text: r.text, examples: examplesFor(document, r).map((e) => e.text) }));
+      const isUncommitted = (document: SpecDocument): boolean => (dirty.get(document.path) ?? "clean") !== "clean";
+      const unwritable = (document: SpecDocument): string | null =>
+        set.readOnlyPaths.has(document.path) || !document.writable
+          ? "the document has errors and cannot be written to; run `speckeeper check`"
+          : isUncommitted(document) && !options.allowDirty
+            ? "the document has uncommitted changes; commit it or pass --allow-dirty"
+            : null;
 
+      const modelYaml = domain?.document.modelBlock?.yaml ?? null;
       const prepared: Prepared[] = [];
       const shown: SyncPlan["documents"][number][] = [];
       for (const s of selected) {
         const { document } = s;
         const files = [...s.files].filter((f) => hunkItems.has(f)).sort();
         if (files.length === 0) continue;
-        const eligible = activeRules(document).filter((r) => r.id !== null && !isBarePrefix(r.id) && document.rules.filter((x) => x.id === r.id).length === 1);
+        const eligible = eligibleOf(document);
         const asked = s.byPaths ? eligible : eligible.filter((r) => s.mentioned.has(r.id!));
-        const candidates: KnownRule[] = asked.map((r) => ({ doc: document.id!, id: r.id!, text: r.text, examples: examplesFor(document, r).map((e) => e.text) }));
+        const candidates = known(document, asked);
         if (candidates.length === 0 && !s.owns) continue;
-        const uncommitted = (dirty.get(document.path) ?? "clean") !== "clean";
         // Tests first, then interfaces, as `document` sends them.
         const hunks = selectFiles(files.map((f) => hunkItems.get(f)!), Number.MAX_SAFE_INTEGER).sent;
         const size = hunks.reduce((n, h) => n + h.bytes, 0);
+        const blockedBy = unwritable(document);
         const skipped =
-          set.readOnlyPaths.has(document.path) || !document.writable
-            ? "the document has errors and cannot be written to; run `speckeeper check`"
-            : uncommitted && !options.allowDirty
-              ? "the document has uncommitted changes; commit it or pass --allow-dirty"
-              : size > budget
-                ? `the change to the code it covers is ${size} bytes, more than the ${budget} one request holds; run \`speckeeper document\` on that code and then \`speckeeper sync --baseline\``
-                : null;
+          blockedBy !== null
+            ? blockedBy
+            : size > budget
+              ? `the change to the code it covers is ${size} bytes, more than the ${budget} one request holds; run \`speckeeper document\` on that code and then \`speckeeper sync --baseline\``
+              : null;
         const whole = files.flatMap((f) => {
           const file: SourceFile | undefined = after.get(f);
           return file?.ok ? [file.item] : [];
@@ -524,8 +602,10 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
             candidates,
             documents: s.owns ? [{ id: document.id!, title: document.meta!.title, paths: document.meta!.paths ?? [] }] : [],
             commits: hints,
+            // Only where the document's own code changed: that is where a type, a state or a transition can have.
+            ...(modelYaml !== null && s.byPaths ? { domain: modelYaml } : {}),
           });
-          prepared.push({ selected: s, files, hunks, candidates, request });
+          prepared.push({ parts: [{ document, candidates }], selected: s, files, hunks, candidates, request });
         }
         shown.push({
           id: document.id!,
@@ -536,9 +616,52 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
           candidates: candidates.length,
           mentioned: [...s.mentioned].sort(),
           skipped,
-          uncommitted,
+          uncommitted: isUncommitted(document),
         });
         results.push(emptyResult(document.id!, document.path, skipped === null ? "pending" : "skipped", skipped, skipped === null ? files.length : 0));
+      }
+      // The linked rules go out together in one more request: only whether each still holds, given the change to the code
+      // the Model cites (ONT-01). The code of their documents did not change, so what cannot be asked is said and holds
+      // nothing up.
+      const linkedTo = new Map<SpecDocument, { ids: Set<string>; files: Set<string> }>();
+      for (const [address, files] of linked) {
+        const { documentId, localId } = parseAddress(address)!;
+        const document = set.byId.get(documentId)![0]!;
+        const usable = [...files].filter((f) => hunkItems.has(f));
+        if (usable.length === 0 || !eligibleOf(document).some((r) => r.id === localId)) continue;
+        const had = linkedTo.get(document) ?? { ids: new Set<string>(), files: new Set<string>() };
+        had.ids.add(localId!);
+        for (const f of usable) had.files.add(f);
+        linkedTo.set(document, had);
+      }
+      const notChecked = (document: SpecDocument, why: string): void => {
+        linkedTo.delete(document);
+        run.notAnalyzed(document.id!, `its rules that the domain model links to what changed were not checked: ${why}`);
+      };
+      for (const document of [...linkedTo.keys()]) {
+        const why = unwritable(document) ?? shown.find((d) => d.path === document.path)?.skipped ?? null;
+        if (why !== null) notChecked(document, why);
+      }
+      const linkedFiles = [...new Set([...linkedTo.values()].flatMap((l) => [...l.files]))].sort();
+      const linkedHunks = selectFiles(linkedFiles.map((f) => hunkItems.get(f)!), Number.MAX_SAFE_INTEGER).sent;
+      const linkedSize = linkedHunks.reduce((n, h) => n + h.bytes, 0);
+      if (linkedSize > budget) for (const document of [...linkedTo.keys()]) notChecked(document, `the change is ${linkedSize} bytes, more than the ${budget} one request holds`);
+      if (linkedTo.size > 0) {
+        const parts = [...linkedTo].sort(([a], [b]) => (a.path < b.path ? -1 : 1)).map(([document, l]): Part => ({ document, candidates: known(document, eligibleOf(document).filter((r) => l.ids.has(r.id!))) }));
+        const candidates = parts.flatMap((p) => p.candidates);
+        prepared.push({ parts, selected: null, files: linkedFiles, hunks: linkedHunks, candidates, request: model.prepare(syncRequest, { hunks: linkedHunks, files: [], candidates, documents: [], commits: [], linkedOnly: true }) });
+        for (const p of parts) {
+          const { ids, files } = linkedTo.get(p.document)!;
+          const at = shown.findIndex((d) => d.path === p.document.path);
+          const had = shown[at];
+          if (had) {
+            // Here for a rule named in the change as well, which has a request of its own.
+            shown[at] = { ...had, files: [...new Set([...had.files, ...files])], candidates: had.candidates + p.candidates.length, mentioned: [...new Set([...had.mentioned, ...ids])].sort() };
+            continue;
+          }
+          shown.push({ id: p.document.id!, path: p.document.path, title: p.document.meta!.title, files: [...files].sort(), context: [], candidates: p.candidates.length, mentioned: [...ids].sort(), skipped: null, uncommitted: isUncommitted(p.document) });
+          results.push(emptyResult(p.document.id!, p.document.path, "pending", null, files.size));
+        }
       }
       const held = shown.filter((d) => d.skipped !== null);
       run.notAnalyzedAll(held.map((d) => ({ what: d.id, reason: d.skipped! })));
@@ -609,20 +732,82 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
         if (!answer) return end("declined", "what would be sent was not approved");
       }
 
-      // One request, one check and one write per document, so that stopping between two leaves whole documents (UI-06).
-      let unanswered = 0;
-      const total = prepared.length;
+      /**
+       * Writes what an answer says the change did to the `Model`. An entry may cite the files of its request as they are
+       * after the change and point to the rules that request was about; an entry is taken out only when none of the code
+       * recorded for it is there any more. An entry that points to a confirmed or disputed rule stays as it is: that rule says
+       * what should be, and only a citation of code that is gone is dropped from it. What does not hold is dropped and named, and the rest is written.
+       */
+      const updateModel = async (proposed: NonNullable<SyncResponse["domain"]>, p: Prepared, afterOf: SourceMap): Promise<void> => {
+        const [now, evidenceNow] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
+        if (!now.domain) return;
+        const verified = verifyDomain(proposed, { addresses: new Set(p.candidates.map((c) => formatAddress(c.doc, c.id))), current: now.domain.model, cite: citesInFiles(afterOf), notAmong: "it is not one of the rules this request was about" });
+        const { kept: checked, held } = keepGoverned(verified, now.domain.model, (pointers) => {
+          for (const pointer of pointers) {
+            const inForce = pointerInForce(now, pointer);
+            const { documentId, localId } = parseAddress(inForce ?? "") ?? {};
+            const rule = documentId === undefined ? undefined : activeRules(now.byId.get(documentId)![0]!).find((r) => r.id === localId);
+            if (rule?.label === "confirmed" || rule?.label === "disputed") return { address: inForce!, label: rule.label };
+          }
+          return null;
+        });
+        const dropped = [...checked.dropped];
+        const recorded = evidenceOf(evidenceNow, now.domain.document.id!)?.domain;
+        const gone: typeof checked.removed = [];
+        for (const r of checked.removed) {
+          const sources = r.type === "actor" ? [] : ((r.type === "concept" ? recorded?.concepts[r.slug] : recorded?.transitions[r.slug])?.sources ?? []);
+          const what = `${r.type} ${r.slug}, removal`;
+          if (sources.length === 0) {
+            dropped.push({ what, reason: "no code is recorded for it, so a program cannot tell that it is gone" });
+            continue;
+          }
+          const files = await readSources(source, head, [...new Set(sources.map((src) => src.path))], model.redactor);
+          const still = sources.find((src) => src.quote !== undefined && !("code" in checkEvidence(files, { path: src.path, lines: [src.lines[0], src.lines[1]], quote: src.quote })));
+          if (still) dropped.push({ what, reason: `the code recorded for it is still at ${still.path}:${still.lines[0]}-${still.lines[1]}` });
+          else gone.push(r);
+        }
+        const concepts = [...checked.concepts];
+        const transitions = [...checked.transitions];
+        for (const h of held) {
+          const sources = (h.type === "concept" ? recorded?.concepts[h.slug] : h.type === "transition" ? recorded?.transitions[h.slug] : undefined)?.sources ?? [];
+          const files = await readSources(source, head, sources.map((src) => src.path), model.redactor);
+          const cite = citesInFiles(files);
+          const lost = sources.filter((src) => src.quote !== undefined && typeof cite({ path: src.path, lines: [src.lines[0], src.lines[1]], quote: src.quote }) === "string");
+          const left = sources.flatMap((src) => (src.quote === undefined || lost.includes(src) ? [] : [{ path: src.path, lines: [src.lines[0], src.lines[1]] as [number, number], quote: src.quote }]));
+          const concept = now.domain.model.concepts.find((c) => c.slug === h.slug);
+          const transition = now.domain.model.transitions.find((t) => t.slug === h.slug);
+          const cuts = lost.length > 0;
+          if (cuts && h.type === "concept" && concept && !concepts.some((c) => c.slug === h.slug)) concepts.push({ slug: h.slug, kind: concept.kind, sources: left });
+          if (cuts && h.type === "transition" && transition && !transitions.some((t) => t.slug === h.slug)) transitions.push({ slug: h.slug, concept: transition.concept.value, sources: left });
+          dropped.push({ what: h.what, reason: cuts ? `${h.reason}; only its citation of ${lost.map((src) => `${src.path}:${src.lines[0]}-${src.lines[1]}`).join(", ")}, which no longer holds, was dropped` : h.reason });
+        }
+        const wrote = await writeModel(project, { ...checked, concepts, transitions, removed: gone }, { run, dryRun, yes: true, allowDirty: options.allowDirty === true });
+        writes.push(...wrote.writes);
+        run.rejectEvidence([...dropped, ...wrote.dropped].map((d) => ({ rule: `the domain model, ${d.what}`, reason: d.reason })));
+      };
+
+      // One request and check at a time and one write per document, so that stopping between two leaves whole documents (UI-06).
+      const unanswered = new Set<string>();
+      const order = shown.filter((d) => d.skipped === null).map((d) => d.path);
+      const total = order.length;
       for (const [index, p] of prepared.entries()) {
         run.throwIfCancelled();
-        const { document } = p.selected;
-        const id = document.id!;
-        const path = document.path;
-        step("Syncing", { detail: id, done: index, total });
-        run.documents({ path, state: "running" });
-        emit({ type: "document", index, total, document: update(path, { state: "running" }) });
-        const settled = (docState: RunDocument["state"], message: string | null, more: Partial<SyncDocumentResult> = {}): void => {
-          run.documents({ path, state: docState, message });
-          emit({ type: "document", index, total, document: update(path, { state: docState, message, ...more }) });
+        const prior = new Map(p.parts.map(({ document: { path } }) => [path, results.find((r) => r.path === path)!]));
+        const say = (path: string, change: Partial<SyncDocumentResult>): void => emit({ type: "document", index: order.indexOf(path), total, document: update(path, change) });
+        step("Syncing", { detail: p.parts.map(({ document }) => document.id!).join(", "), done: order.indexOf(p.parts[0]!.document.path), total });
+        for (const { document } of p.parts) {
+          run.documents({ path: document.path, state: "running" });
+          say(document.path, { state: "running" });
+        }
+        const settle = (path: string, docState: RunDocument["state"], message: string | null, more: Partial<SyncDocumentResult> = {}): void => {
+          const had = prior.get(path)!;
+          // A document with a request of its own before this one keeps what that found.
+          const again = had.state !== "pending";
+          const keeps = again && had.state !== "unchanged" && (docState === "unchanged" || docState === "written");
+          const lists = again ? Object.fromEntries(Object.entries(more).map(([name, value]) => [name, Array.isArray(value) ? [...(had[name as keyof SyncDocumentResult] as unknown[]), ...value] : value])) : more;
+          const ended = keeps ? { state: had.state, message: had.message } : { state: docState, message };
+          run.documents({ path, ...ended });
+          say(path, { ...ended, ...lists });
         };
 
         let answer;
@@ -630,13 +815,18 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
           answer = await sendInRun(run, model, p.request);
         } catch (e) {
           if (!(e instanceof ModelError) || e.kind === "cancelled") throw e;
-          run.notAnalyzed(id, e.message);
-          settled("not-analyzed", e.message);
-          unanswered += 1;
+          for (const { document } of p.parts) {
+            const id = document.id!;
+            run.notAnalyzed(id, e.message);
+            settle(document.path, "not-analyzed", e.message);
+            unanswered.add(document.path);
+          }
           // A provider that is not there will not be there for the next document either.
           if (e.kind === "unavailable" || e.kind === "offline") {
-            for (const rest of prepared.slice(index + 1)) update(rest.selected.document.path, { state: "not-analyzed", message: "the model could not be asked" });
-            unanswered += total - index - 1;
+            for (const { document } of prepared.slice(index + 1).flatMap((rest) => rest.parts)) {
+              update(document.path, { state: "not-analyzed", message: "the model could not be asked" });
+              unanswered.add(document.path);
+            }
             break;
           }
           continue;
@@ -644,70 +834,81 @@ export async function syncCommits(project: Project, options: SyncOptions = {}, h
 
         // Evidence is checked against the changed files of this request (GIT-04): removed behavior against the tree before.
         const afterOf: SourceMap = new Map(p.files.map((f): [string, SourceFile] => [f, after.get(f) ?? { ok: false, reason: "not-found" }]));
+        // New behavior belongs to the document whose code changed, which is asked by itself: here it was not asked for.
+        if (p.selected === null) answer = { ...answer, response: { ...answer.response, findings: answer.response.findings.filter((f) => f.kind !== "behavior_new") } };
         const removedFrom = citedPaths(answer.response).before.filter((f) => p.files.includes(f));
         const beforeOf = removedFrom.length > 0 ? await readSources(source, from, removedFrom, model.redactor) : new Map<string, SourceFile>();
-        const verified = verifySyncResponse(answer.response, { after: afterOf, before: beforeOf, candidates: p.candidates.map((c) => ({ doc: c.doc, id: c.id })), documents: p.selected.owns ? [id] : [] });
-        const rejected = verified.rejected.map(({ rule, reason: why }) => ({ rule, reason: why }));
-        run.rejectEvidence(rejected);
-        if (verified.unreported.length > 0) {
-          run.notAnalyzed(id, `the model did not report on ${verified.unreported.length} of ${p.candidates.length} ${p.candidates.length === 1 ? "rule" : "rules"}: ${verified.unreported.map((a) => a.slice(a.indexOf("#") + 1)).join(", ")}`);
+        const verified = verifySyncResponse(answer.response, { after: afterOf, before: beforeOf, candidates: p.candidates.map((c) => ({ doc: c.doc, id: c.id })), documents: p.selected?.owns ? [p.selected.document.id!] : [] });
+        run.rejectEvidence(verified.rejected.map(({ rule, reason: why }) => ({ rule, reason: why })));
+        if (p.selected !== null && verified.unreported.length > 0) {
+          run.notAnalyzed(p.selected.document.id!, `the model did not report on ${verified.unreported.length} of ${p.candidates.length} ${p.candidates.length === 1 ? "rule" : "rules"}: ${verified.unreported.map((a) => a.slice(a.indexOf("#") + 1)).join(", ")}`);
         }
 
-        const file = evidenceOf(evidence, id);
-        const rejectedPaths = [...new Set((file?.rejected ?? []).flatMap((r) => r.sources.map((src) => src.path)))];
-        const raw = rejectedPaths.length > 0 ? await readRaw(source, head, rejectedPaths) : new Map<string, string>();
-        const attributed = new Map<string, string>();
-        const outcomes = await decideOutcomes(document, file, verified.findings.filter((f) => f.doc === id), {
-          commit: head,
-          time,
-          model: answer.model,
-          hunks: new Map(p.hunks.map((h) => [h.path, splitHunks(h.text)])),
-          after: (at) => {
-            const found = afterOf.get(at);
-            return found?.ok ? found.item.text : null;
-          },
-          source: (at) => raw.get(at) ?? null,
-          commitOf: async (at) => {
-            if (!attributed.has(at)) attributed.set(at, (await lastCommitTouching(repository, from, head, at)) ?? head);
-            return attributed.get(at)!;
-          },
-          maxRules,
-        });
-        if (outcomes.overLimit.length > 0) run.notAnalyzed(id, `${outcomes.overLimit.length} more new ${outcomes.overLimit.length === 1 ? "rule was" : "rules were"} reported than the ${maxRules} one run adds to a document`);
-        const found: Partial<SyncDocumentResult> = {
-          restored: outcomes.restored, unchanged: outcomes.unchanged, implemented: outcomes.implemented, unreported: verified.unreported, leftAlone: outcomes.leftAlone, suppressed: outcomes.suppressed,
-          matched: outcomes.matched, held: outcomes.held, overLimit: outcomes.overLimit, rejected, droppedTests: verified.droppedTests,
-        };
-        if (outcomes.steps.length === 0 && Object.keys(outcomes.evidence).length === 0) {
-          settled("unchanged", null, found);
-          continue;
-        }
+        // What the change did to the domain model (ONT-01): checked like everything else and written at once, with nobody asked.
+        if (answer.response.domain && modelYaml !== null && p.selected?.byPaths) await updateModel(answer.response.domain, p, afterOf);
 
-        const change: DocumentChange = { path, steps: outcomes.steps, evidence: outcomes.evidence };
-        const summary = dryRun
-          ? await run.wouldApply({ documents: [change] }, { allowDirty: options.allowDirty === true })
-          : await run.apply({ documents: [change] }, { allowDirty: options.allowDirty === true });
-        writes.push(summary);
-        const did = { ...found, rewritten: summary.rules.rewritten, retired: summary.rules.retired, added: summary.rules.added };
-        const raised = new Set(summary.rules.disputed);
-        const skippedFile = summary.filesSkipped.find((f) => f.path === path) ?? summary.filesSkipped[0];
-        if (skippedFile) {
-          if (skippedFile.reason !== "uncommitted-changes" && dryRun) run.error(skippedFile.message, path);
-          settled(skippedFile.reason === "uncommitted-changes" ? "skipped" : "failed", skippedFile.message, found);
-        } else {
-          const more = { ...did, disputed: outcomes.disputed.filter((d) => raised.has(d.address)), updated: outcomes.updated };
-          const wrote = summary.filesWritten.length > 0;
-          settled(dryRun || !wrote ? "unchanged" : "written", dryRun && wrote ? "dry run: nothing was written" : null, more);
+        for (const { document, candidates } of p.parts) {
+          const id = document.id!;
+          const path = document.path;
+          const settled = (docState: RunDocument["state"], message: string | null, more: Partial<SyncDocumentResult> = {}): void => settle(path, docState, message, more);
+          const rejected = verified.rejected.filter((r) => p.selected !== null || r.doc === id).map(({ rule, reason: why }) => ({ rule, reason: why }));
+          const silent = verified.unreported.filter((a) => candidates.some((c) => formatAddress(c.doc, c.id) === a));
+          const file = evidenceOf(evidence, id);
+          const rejectedPaths = [...new Set((file?.rejected ?? []).flatMap((r) => r.sources.map((src) => src.path)))];
+          const raw = rejectedPaths.length > 0 ? await readRaw(source, head, rejectedPaths) : new Map<string, string>();
+          const attributed = new Map<string, string>();
+          const outcomes = await decideOutcomes(document, file, verified.findings.filter((f) => f.doc === id), {
+            commit: head,
+            time,
+            model: answer.model,
+            hunks: new Map(p.hunks.map((h) => [h.path, splitHunks(h.text)])),
+            after: (at) => {
+              const found = afterOf.get(at);
+              return found?.ok ? found.item.text : null;
+            },
+            source: (at) => raw.get(at) ?? null,
+            commitOf: async (at) => {
+              if (!attributed.has(at)) attributed.set(at, (await lastCommitTouching(repository, from, head, at)) ?? head);
+              return attributed.get(at)!;
+            },
+            maxRules,
+          });
+          if (outcomes.overLimit.length > 0) run.notAnalyzed(id, `${outcomes.overLimit.length} more new ${outcomes.overLimit.length === 1 ? "rule was" : "rules were"} reported than the ${maxRules} one run adds to a document`);
+          const found: Partial<SyncDocumentResult> = {
+            restored: outcomes.restored, unchanged: p.selected === null ? [...outcomes.unchanged, ...silent] : outcomes.unchanged, implemented: outcomes.implemented, unreported: p.selected === null ? [] : silent, leftAlone: outcomes.leftAlone, suppressed: outcomes.suppressed,
+            matched: outcomes.matched, held: outcomes.held, overLimit: outcomes.overLimit, rejected, droppedTests: p.selected === null ? verified.droppedTests.filter((t) => t.rule.startsWith(`${id}#`)) : verified.droppedTests,
+          };
+          if (outcomes.steps.length === 0 && Object.keys(outcomes.evidence).length === 0) {
+            settled("unchanged", null, found);
+            continue;
+          }
+
+          const change: DocumentChange = { path, steps: outcomes.steps, evidence: outcomes.evidence };
+          const summary = dryRun
+            ? await run.wouldApply({ documents: [change] }, { allowDirty: options.allowDirty === true })
+            : await run.apply({ documents: [change] }, { allowDirty: options.allowDirty === true });
+          writes.push(summary);
+          const did = { ...found, rewritten: summary.rules.rewritten, retired: summary.rules.retired, added: summary.rules.added };
+          const raised = new Set(summary.rules.disputed);
+          const skippedFile = summary.filesSkipped.find((f) => f.path === path) ?? summary.filesSkipped[0];
+          if (skippedFile) {
+            if (skippedFile.reason !== "uncommitted-changes" && dryRun) run.error(skippedFile.message, path);
+            settled(skippedFile.reason === "uncommitted-changes" ? "skipped" : "failed", skippedFile.message, found);
+          } else {
+            const more = { ...did, disputed: outcomes.disputed.filter((d) => raised.has(d.address)), updated: outcomes.updated };
+            const wrote = summary.filesWritten.length > 0;
+            settled(dryRun || !wrote ? "unchanged" : "written", dryRun && wrote ? "dry run: nothing was written" : null, more);
+          }
         }
       }
 
       // The checkpoint moves only when the whole range was dealt with (GIT-07, GIT-08).
       run.step("Finished", { done: total, total });
       const unwritten = writes.filter((w) => w.outcome === "declined" || w.filesSkipped.length > 0).length + held.length;
-      const complete = unanswered === 0 && unwritten === 0 && run.record.errors.length === 0;
+      const complete = unanswered.size === 0 && unwritten === 0 && run.record.errors.length === 0;
       if (complete) advance(head, uncovered);
       else if (own && !dryRun) writeBranchState(project, key, { ...own, uncovered });
-      if (unanswered > 0) end("not-analyzed", `the model gave no usable answer for ${unanswered} of ${total} ${total === 1 ? "document" : "documents"}, so ${stays}`);
+      if (unanswered.size > 0) end("not-analyzed", `the model gave no usable answer for ${unanswered.size} of ${total} ${total === 1 ? "document" : "documents"}, so ${stays}`);
       else if (unwritten > 0) end("not-analyzed", `${unwritten} ${unwritten === 1 ? "document was" : "documents were"} not updated, so ${stays}`);
       else if (dryRun && run.record.errors.length === 0) end("succeeded", "dry run: nothing was written");
       else if (complete && verified() !== null) end("succeeded", verified());

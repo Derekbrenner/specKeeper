@@ -41,6 +41,11 @@ rule_tags:
   NEW-27: { feature: subsections }
   ONT-01: { feature: ontology }
   ONT-02: { feature: ontology }
+  ONT-03: { feature: ontology }
+  ONT-04: { feature: ontology }
+  ONT-05: { feature: ontology }
+  ONT-06: { feature: ontology }
+  ONT-07: { feature: ontology }
 ---
 
 ## Intent
@@ -89,8 +94,13 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-25] An overwriting import keeps a copy of everything it removed on the developer's machine, and one command puts the specification back as it was, whether the import finished or failed; putting back is refused as a whole when a spec file holds anything a person changed since the import.
 - [NEW-26] An import that adds to a specification ends by saying how many rules it added, how many its closing audit merged, reworded, moved or removed, and how many it left as they were.
 - [NEW-27] An import of a mapped feature groups its rules into sub-sections where the feature has distinct parts, and gives each sub-section a description of one or two sentences on what its rules have in common. A feature with only a few rules gets no sub-sections, and a description states no requirement of its own.
-- [ONT-01] `speckeeper context` returns, ahead of the local rules matching the given paths or query, the domain concepts, actors and transitions those files or rules touch together with every invariant rule they reference in its owning document, calling no model.
+- [ONT-01] `speckeeper context` returns, ahead of the local rules matching the given paths or query, the domain concepts, actors and transitions those files or rules touch with the address of every invariant rule they reference, and with `--detail rules` the text of those rules, calling no model.
 - [ONT-02] An import of mapped features writes the project's `domain` document `Model` YAML from verified code findings so feature documents use its canonical concept and actor names, and links `invariants` and `transitions` by address to rules in the documents that own them rather than moving feature rules into the domain document.
+- [ONT-03] `speckeeper domain` writes or refreshes the `domain` document's `Model` YAML for a project that already has a specification, from its existing rules and the code lines they cite, without surveying the code again and without rewording, moving or removing any rule.
+- [ONT-04] Before anything is sent, `speckeeper domain` shows the documents and cited lines it would send and the estimated cost and goes on with `--yes`, and `--dry-run` prints the `Model` it would write and writes nothing.
+- [ONT-05] `speckeeper domain` checks every entry the model proposes before writing it, drops and reports one that points at a rule that does not exist or quotes code that is not there, and records the run with the entries it wrote and dropped.
+- [ONT-06] `speckeeper world [names]` prints the same text as the agent tool `load_world`, with `--depth`, `--rules` and `--limit` as that tool has them and `--json` for the structured form, calling no model.
+- [ONT-07] When SpecKeeper asks the model to build or update the domain model, it asks for a concept that itself causes transitions to be named among their actors, for only a rule that must hold whichever feature changes a concept to be listed as its invariant, and for only what a transition can change to be recorded as state.
 
 ## Examples
 
@@ -137,6 +147,11 @@ A developer gets a useful first specification of existing code in one command, o
 - [NEW-27] A bombs feature of 14 rules is written as Placing bombs, Blast shapes and The stair bomb, each with one sentence above its rules. An opponents feature of 3 rules is written as a flat list.
 - [ONT-01] `speckeeper context src/authoring/rules.ts` returns the `Requirement` and `LocalId` concepts from `keeper.domain` and `keeper.format#DOC-03` alongside `keeper.authoring`'s rules.
 - [ONT-02] Importing a shop repository writes `shop.domain`'s `Model` YAML with `Cart`, `Order` and `Customer` citing their schemas and links `invariants` and `transitions` to the rules written in `shop.cart` and `shop.checkout`.
+- [ONT-03] Bomberman has eight documents and no `domain` document: `speckeeper domain` writes `game.domain` with `Bomb`, `Player` and `Arena`, links `Bomb`'s `invariants` to rules in `game.bombs`, and every other spec file is byte for byte as before.
+- [ONT-04] `speckeeper domain` on bomberman lists eight documents and an estimate and waits; with `--dry-run --yes` it prints the YAML, and every spec and evidence file is byte for byte as before.
+- [ONT-05] The model links `Bomb` to `game.bombs#FUSE-09`, which does not exist: the link is dropped and named in the report, the rest of `Bomb` is written, and the run appears in the activity list.
+- [ONT-06] `speckeeper world` in bomberman prints the outline of ten concepts, three actors and twelve transitions; `speckeeper world bomb --depth 1` prints `bomb` in full and its neighbours in outline, and a name the model does not have ends with an error that lists the names there are.
+- [ONT-07] For a game in which a wisp can pick up a weapon, the transition pick-up-weapon names both player and wisp; a weapon's `always` list holds the rule that one holder has it at a time and not the rule about how far a pistol shoots; and an enemy being a trooper or a brute is said in its summary, not as a state axis.
 
 ## Rationale
 The first run decides whether the tool gets a second one. It has to produce something worth reading without asking for review. Mechanical evidence checks remove the worst model failure, a confident rule about code that does not exist.

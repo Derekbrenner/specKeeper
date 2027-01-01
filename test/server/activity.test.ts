@@ -147,6 +147,22 @@ test("UI-05: unknown cost, zero cost, an estimate and no model at all stay four 
   );
 });
 
+test("ONT-05: a domain run is in the activity list, and its page carries the entries it wrote and the ones it dropped with the reason", async () => {
+  const dir = documented();
+  const domain = {
+    document: "game.domain", path: "specs/game/domain.md", created: true, refresh: false, dryRun: false, parts: 1,
+    entries: [{ type: "concept" as const, slug: "bomb", outcome: "added" }, { type: "actor" as const, slug: "timer", outcome: "added" }],
+    dropped: [{ what: "concept bomb, pointer to game.bombs#FUSE-09", reason: "no rule in force has that address" }],
+    notes: [],
+  };
+  putRuns(dir, documentRun({ id: idAt(0) }), documentRun({ id: idAt(1), command: "domain", args: [], domain }));
+  const t = testApp(dir);
+  const listed = (await list(t, "?command=domain")).runs;
+  assert.deepEqual(listed.map((r) => [r.id, r.command, r.domain?.entries.length, r.domain?.dropped.length]), [[idAt(1), "domain", 2, 1]]);
+  assert.deepEqual((await one(t, idAt(1))).run.domain, domain);
+  assert.equal((await one(t, idAt(0))).run.domain, undefined, "no other run has one");
+});
+
 test("the activity view filters by command, outcome and trigger, and pages from newest to oldest", async () => {
   const dir = documented();
   const made: RunRecord[] = [

@@ -1,8 +1,8 @@
 /**
  * The tools with which an agent writes a project's specification: the
  * playbook, documents and their prose, requirements several at a time,
- * moves, decisions and open questions, the reconciliation of direct edits,
- * and the check. An agent may write spec Markdown with its own file tools;
+ * moves, decisions and open questions, the domain model, the reconciliation
+ * of direct edits, and the check. An agent may write spec Markdown with its own file tools;
  * these are for what a file edit cannot carry, which is the evidence beside
  * the file, and `adopt_edits` brings the two together again.
  *
@@ -12,26 +12,39 @@
 import { z } from "zod";
 import {
   MAX_DETAIL_CHARS,
+  MAX_DOMAIN_ENTRIES,
   MAX_ENTRIES,
   MAX_FIELD_CHARS,
   MAX_MOVED,
   MAX_REQUIREMENTS,
   MAX_SECTIONS,
   MAX_SECTION_CHARS,
+  MAX_WORLD_DEPTH,
+  WORLD_RULES,
   addRequirements,
   adoptEdits,
+  checkImpact,
   checkProject,
   getDocument,
+  inspectConcept,
   listDecisions,
   listDocuments,
+  listDomain,
+  loadWorld,
   moveRequirements,
   recordDecisions,
+  recordDomain,
   removeDocument,
   writeDocument,
 } from "../authoring/index.ts";
-import { DOCUMENT_KINDS, LINK_RELS, MAX_TAG_KEY_CHARS, MAX_TAG_VALUE_CHARS, TAG_KEY_PATTERN } from "../documents/index.ts";
+import type { ConceptInspection, DomainCitations, DomainOutline, DomainRule, ImpactReport, ImpactRule, MentioningRule, TouchingTransition } from "../authoring/index.ts";
+import { DOMAIN_DETAILS, loadContext } from "../context/index.ts";
+import type { ActorFields, ConceptFields, ContextDomain, ContextRule, TransitionFields } from "../context/index.ts";
+import { CARDINALITIES, CONCEPT_KINDS, DOCUMENT_KINDS, LINK_RELS, MAX_TAG_KEY_CHARS, MAX_TAG_VALUE_CHARS, TAG_KEY_PATTERN } from "../documents/index.ts";
 import { PLAYBOOK, PLAYBOOK_TOOL } from "../guide/index.ts";
+import { MODEL_GUIDE } from "../model/prompts.ts";
 import { MAX_EXAMPLES, MAX_NOTE_CHARS, MAX_QUOTE_CHARS, MAX_REFERENCES, MAX_TEXT_CHARS } from "../requirements/index.ts";
+import type { CitedCode } from "../requirements/index.ts";
 import type { WriteSummary } from "../write/index.ts";
 import { ToolError } from "./errors.ts";
 import type { JsonObject } from "./protocol.ts";
@@ -44,7 +57,7 @@ const tagValues = z.record(z.string().max(MAX_TAG_KEY_CHARS).regex(TAG_KEY_PATTE
 const body = z.string().max(MAX_SECTION_CHARS);
 const kind = z.enum(DOCUMENT_KINDS);
 
-const KINDS = "product (what it is for and its boundaries), behavior (what a user or caller observes in one feature area), architecture (parts, flow, information kept), implementation (today's exact choices and values), decision (the decisions document, which record_decisions makes)";
+const KINDS = "product (what it is for and its boundaries), domain (the one document whose Model names the concepts, actors and transitions the rules are about, which record_domain makes), behavior (what a user or caller observes in one feature area), architecture (parts, flow, information kept), implementation (today's exact choices and values), decision (the decisions document, which record_decisions makes)";
 
 const acting = (context: ToolContext, tool: string) => ({ via: "agent" as const, tool: `mcp.${tool}`, client: context.client ?? undefined });
 
@@ -55,6 +68,13 @@ function refusal(message: string | null, write: WriteSummary, detail: JsonObject
 }
 
 const NoInput = z.strictObject({});
+/** What a reading of the domain model gives beyond its lean entries (ONT-05). The same on list_domain and get_context. */
+export const domainDetail = z
+  .array(z.enum(DOMAIN_DETAILS))
+  .max(DOMAIN_DETAILS.length)
+  .optional()
+  .describe('What to add to the lean entries, such as ["rules"]. code: the code each concept and transition cites and a transition\'s check. rules: the rules the entries point to, with their text, each once. mentions: for each concept and actor the addresses of the rules that name it. Default: none of it.');
+const ListDomainInput = z.strictObject({ detail: domainDetail });
 
 const GetDocumentInput = z.strictObject({ id: documentId });
 
@@ -189,13 +209,227 @@ const AdoptInput = z.strictObject({
     .describe("Only to settle what an earlier call listed as unreconciled: which rule each piece of evidence belongs to now."),
 });
 
+// The domain model. Each field is checked in full by `recordDomain`; here it is described and bounded.
+const slug = z.string().max(100);
+const term = z.string().max(200);
+const terms = z.array(term).max(100);
+const axes = z.record(z.string().max(100), terms.nullable());
+const pointers = z.array(address).max(100);
+const KEEP = "A field left out keeps what the entry has; null or an empty list takes it out.";
+
+const DomainInput = z.strictObject({
+  concepts: z
+    .array(
+      z.strictObject({
+        slug: slug.describe("The key the entry is found by and other entries name it by, such as trust-label: lower case letters, digits, - and _. A slug the model does not have yet adds the concept."),
+        kind: z.enum(CONCEPT_KINDS).optional().describe("Needed for a new concept. entity: it has an identity and a life of its own. value: it is told apart only by what it holds."),
+        name: term.nullable().optional().describe("The one name rule text uses for it, such as Requirement. Default: the slug."),
+        aliases: terms.nullable().optional().describe("Other words the code or people use for it. A rule that writes one gets the advice alias-in-rule."),
+        identity: z.string().max(MAX_FIELD_CHARS).nullable().optional().describe("What tells one instance from another, in words."),
+        state: axes.nullable().optional().describe('Stored state by axis, such as {"label": ["observed", "confirmed", "disputed"]}: what is kept and changes only through a transition. The first value is the one an instance starts in. Each axis given replaces that axis; null for an axis takes it out; axes not named stay.'),
+        derived: axes.nullable().optional().describe('Properties worked out from other data and never stored, such as {"status": ["unimplemented", "implemented"]}. Merged by name like state.'),
+        relations: z
+          .record(z.string().max(100), z.strictObject({ to: slug.describe("The other concept's slug."), cardinality: z.enum(CARDINALITIES).optional().describe("one (the default) or many."), summary: z.string().max(MAX_FIELD_CHARS).optional() }).nullable())
+          .nullable()
+          .optional()
+          .describe('Relations to other concepts by name, such as {"document": {"to": "document", "cardinality": "one"}}. Merged by name like state.'),
+        invariants: pointers.nullable().optional().describe("Addresses of the rules that always hold for it, such as app.product#TRUST-02. A pointer only: each rule stays in the document that owns it and must be in force. Replaces the list."),
+        summary: z.string().max(MAX_FIELD_CHARS).nullable().optional().describe("One sentence on what it is."),
+        sources: code.nullable().optional().describe("The code that defines it, usually its type or schema. Checked like a rule's citations and kept beside the file as evidence, not in the YAML. Replaces what was cited; null clears it."),
+        rename: slug.optional().describe("A new slug. Relations, transitions and cited code that name the old one follow."),
+        remove: z.boolean().optional().describe("Take the concept out. Refused while another entry still names it."),
+      }),
+    )
+    .max(MAX_DOMAIN_ENTRIES)
+    .optional()
+    .describe(`Concepts to add or change, by slug. ${KEEP}`),
+  actors: z
+    .array(
+      z.strictObject({
+        slug: slug.describe("The key transitions name the actor by, such as agent."),
+        name: term.nullable().optional().describe("The name rule text uses, such as Agent. Default: the slug."),
+        aliases: terms.nullable().optional().describe("Other words used for the actor."),
+        summary: z.string().max(MAX_FIELD_CHARS).nullable().optional().describe("One sentence on who or what it is."),
+        rename: slug.optional().describe("A new slug; transitions that name the old one follow."),
+        remove: z.boolean().optional().describe("Take the actor out."),
+      }),
+    )
+    .max(MAX_DOMAIN_ENTRIES)
+    .optional()
+    .describe(`Actors to add or change, by slug: who or what causes transitions, such as a user, an agent or a scheduled job. ${KEEP}`),
+  transitions: z
+    .array(
+      z.strictObject({
+        slug: slug.describe("The key of the transition, usually its verb: confirm, move, expire."),
+        concept: slug.optional().describe("Needed for a new transition: the slug of the concept that changes."),
+        axis: z.string().max(100).nullable().optional().describe("The state axis of that concept it moves along, such as label. Left out for a transition that changes no stored state."),
+        from: z.union([term, terms.min(1)]).nullable().optional().describe("The value or values it starts from, each declared on the axis. None for a transition that creates the instance."),
+        to: term.nullable().optional().describe("The value it ends in, declared on the axis."),
+        actors: z.array(slug).max(100).nullable().optional().describe("Slugs of whoever the governing rule names as the doer: actors, and concepts that themselves act. Replaces the list."),
+        touches: z.array(slug).max(100).nullable().optional().describe("Slugs of other concepts it reads or changes. Replaces the list."),
+        rules: pointers.nullable().optional().describe("Addresses of the rules that govern it, in the documents that own them, such as app.authoring#MOVE-01. Replaces the list."),
+        check: term.nullable().optional().describe("The name of the function or check in the code that guards it."),
+        summary: z.string().max(MAX_FIELD_CHARS).nullable().optional().describe("One sentence on what happens."),
+        sources: code.nullable().optional().describe("The code that carries it out, checked and kept like a concept's sources."),
+        rename: slug.optional().describe("A new slug for the transition."),
+        remove: z.boolean().optional().describe("Take the transition out."),
+      }),
+    )
+    .max(MAX_DOMAIN_ENTRIES)
+    .optional()
+    .describe(`Transitions to add or change, by slug: what moves a concept from one stored state to another, who can cause it and which rules govern it. ${KEEP}`),
+  document: documentId.optional().describe("Only when the project has no domain document yet: the ID to give it, such as app.domain. Default: domain beside the product document; give it when no other document exists yet, as the default is then plain domain."),
+  allow_dirty: DIRTY,
+});
+
+const InspectInput = z.strictObject({ name: term.min(1).describe("The concept or actor: its slug, its name or one of its aliases, in any case, such as local_id, LocalId or rule.") });
+
+const WorldInput = z.strictObject({
+  focus: z.array(term.min(1)).max(50).optional().describe("The concepts and actors to give in full, each by slug, name or alias, such as bomb. Leave out for an outline of the whole model."),
+  depth: z.int().min(0).max(MAX_WORLD_DEPTH).optional().describe("How many relations or transitions away from the focus an entry may be and still be outlined. 0 gives the focus alone. Default 1. Without focus it has no effect."),
+  rules: z.enum(WORLD_RULES).optional().describe("text: also give the text of the rules that outlined entries point to. addresses: no rule text at all. Default: text for the focus, addresses elsewhere."),
+  limit: z.int().min(1).optional().describe("About how many tokens the text may have at most, such as 1500. Default: no limit."),
+});
+
+const ImpactInput = z.strictObject({
+  concepts: z.array(term.min(1)).max(50).optional().describe("The concepts the change is about, each by slug, name or alias."),
+  actors: z.array(term.min(1)).max(50).optional().describe("The actors the change is about, each by slug, name or alias."),
+});
+
+/** A cited place and whether it is still there, as the lists of requirements write it. */
+const codeAt = (c: CitedCode): string => `${c.path}:${c.lines[0]}-${c.lines[1]}${c.state === "moved" ? ` (now ${c.now![0]}-${c.now![1]})` : c.state === "missing" ? " (gone)" : ""}`;
+
+/** Without what is empty: a model is mostly optional fields. */
+function lean(fields: Record<string, unknown>): JsonObject {
+  return plain(Object.fromEntries(Object.entries(fields).filter(([, v]) => !(v === null || v === undefined || (Array.isArray(v) && v.length === 0) || (typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0)))));
+}
+
+const cited = (c: Partial<DomainCitations>): Record<string, unknown> => ({ code: (c.sources ?? []).map(codeAt), ...(c.stale ? { code_stale: true } : {}) });
+const conceptOut = (c: ConceptFields, more: Record<string, unknown> = {}): JsonObject =>
+  lean({ slug: c.slug, name: c.name, kind: c.kind, aliases: c.aliases, identity: c.identity, state: c.state, derived: c.derived, relations: Object.fromEntries(Object.entries(c.relations).map(([name, r]) => [name, lean(r)])), invariants: c.invariants, summary: c.summary, ...more });
+const actorOut = (a: ActorFields, more: Record<string, unknown> = {}): JsonObject => lean({ slug: a.slug, name: a.name, aliases: a.aliases, summary: a.summary, ...more });
+const transitionOut = (t: TransitionFields, more: Record<string, unknown> = {}): JsonObject =>
+  lean({ slug: t.slug, concept: t.concept, axis: t.axis, from: t.from, to: t.to, actors: t.actors, touches: t.touches, rules: t.rules, check: t.check, summary: t.summary, ...more });
+const touchingOut = (t: TouchingTransition): JsonObject => transitionOut(t, { ...cited(t), roles: t.roles });
+
+/** A rule the model points to, from the document that owns it. */
+const pointedOut = (r: DomainRule): JsonObject =>
+  r.state === "missing"
+    ? { address: r.address, state: r.state, referenced_by: [...r.referencedBy] }
+    : lean({ address: r.address, state: r.state, ...(r.state === "superseded" ? { in_force: r.inForce } : {}), label: r.label, status: r.status, text: r.text, path: r.path, line: r.line, referenced_by: r.referencedBy });
+
+const tiedOut = (r: ImpactRule | MentioningRule): JsonObject =>
+  lean({ address: r.address, label: r.label, status: r.status, text: r.text, path: r.path, line: r.line, ...("via" in r ? { via: r.via, code_does_instead: r.codeDoesInstead } : { as: r.as }) });
+
+/**
+ * The rules of an impact report, each in full once: those the concepts name
+ * as invariants, then those that govern the transitions, then those only
+ * tied by a mention. The lists beside it name them by address.
+ */
+function impactRules(report: ImpactReport): { rules: JsonObject[]; invariants: string[]; disputes: string[]; unimplemented: string[] } {
+  const open = new Map([...report.disputes, ...report.unimplemented].map((r) => [r.address, r]));
+  const rules = new Map<string, JsonObject>();
+  for (const r of [...report.invariants, ...report.rules]) {
+    const key = r.inForce ?? r.address;
+    const had = rules.get(key);
+    if (had) {
+      had.referenced_by = [...new Set([...(had.referenced_by as string[]), ...r.referencedBy])];
+      continue;
+    }
+    const tied = open.get(key);
+    rules.set(key, { ...pointedOut(r), ...(tied ? lean({ via: tied.via, code_does_instead: tied.codeDoesInstead }) : {}) });
+  }
+  for (const [address, r] of open) if (!rules.has(address)) rules.set(address, tiedOut(r));
+  return {
+    rules: [...rules.values()],
+    invariants: report.invariants.map((r) => r.address),
+    disputes: report.disputes.map((r) => r.address),
+    unimplemented: report.unimplemented.map((r) => r.address),
+  };
+}
+
+/**
+ * The rules of an inspection, each in full once: those the entry names as
+ * invariants, then those that govern its transitions, then those that only
+ * mention it. The lists beside it name them by address.
+ */
+function inspectionRules(found: ConceptInspection): JsonObject[] {
+  const rules = new Map<string, JsonObject>();
+  for (const r of [...found.invariants, ...found.rules]) {
+    const key = r.inForce ?? r.address;
+    const had = rules.get(key);
+    if (had) had.referenced_by = [...new Set([...(had.referenced_by as string[]), ...r.referencedBy])];
+    else rules.set(key, pointedOut(r));
+  }
+  for (const m of found.mentions) if (!rules.has(m.address)) rules.set(m.address, lean({ address: m.address, label: m.label, status: m.status, text: m.text, path: m.path, line: m.line }));
+  return [...rules.values()];
+}
+
+/** A rule as `get_context` gives it. */
+export const contextRule = (r: ContextRule): JsonObject =>
+  plain({
+    address: r.address,
+    label: r.label,
+    standing: r.standing,
+    status: r.status,
+    text: r.text,
+    examples: r.examples,
+    ...(Object.keys(r.tags).length > 0 ? { tags: r.tags } : {}),
+    ...(r.sources.length > 0 ? { code: r.sources.map((s) => `${s.path}:${s.lines[0]}-${s.lines[1]}`) } : {}),
+    ...(r.tests.length > 0 ? { tests: r.tests.map((t) => `${t.path} "${t.name}"`) } : {}),
+    ...(r.dispute ? { code_does_instead: r.dispute.after } : {}),
+  });
+
+/**
+ * A lean entry of the model as a tool gives it (ONT-05): the fields it has,
+ * another entry only by its slug and a rule only by its address, and with
+ * detail `code` the cited places as `path:lines`.
+ */
+function entryOut(entry: { readonly slug: string; readonly sources?: readonly { readonly path: string; readonly lines: readonly [number, number] }[]; readonly stale?: true; readonly touchedBy?: readonly string[] }): JsonObject {
+  const { sources, stale, touchedBy, ...fields } = entry;
+  return plain({
+    ...fields,
+    ...(sources ? { code: sources.map((s) => ("state" in s ? codeAt(s as CitedCode) : `${s.path}:${s.lines[0]}-${s.lines[1]}`)) } : {}),
+    ...(stale ? { code_stale: true } : {}),
+    ...(touchedBy ? { touched_by: touchedBy } : {}),
+  });
+}
+
+/** The model as `list_domain` gives it: lean, with what `detail` asked for (ONT-05). */
+export function domainOutline(listing: DomainOutline): JsonObject {
+  return plain({
+    document: listing.document,
+    path: listing.path,
+    readable: listing.readable,
+    concepts: listing.concepts.map(entryOut),
+    actors: listing.actors.map(entryOut),
+    transitions: listing.transitions.map(entryOut),
+    ...(listing.invariants ? { invariants: listing.invariants.map(pointedOut) } : {}),
+    ...(listing.diagnostics.length > 0 ? { diagnostics: listing.diagnostics } : {}),
+    ...(listing.notes.length > 0 ? { notes: listing.notes } : {}),
+  });
+}
+
+/** The part of the domain model a request touches, as `get_context` and `get_document` give it (ONT-01): lean, with what `detail` asked for (ONT-05). */
+export function contextDomain(domain: ContextDomain): JsonObject {
+  return {
+    document: domain.document,
+    path: domain.path,
+    concepts: domain.concepts.map(entryOut),
+    actors: domain.actors.map(entryOut),
+    transitions: domain.transitions.map(entryOut),
+    // A rule that is among the documents' rules of the same answer is given there, and here by its address.
+    ...(domain.invariants ? { invariants: domain.invariants.map((r) => ({ ...(r.rule ? contextRule(r.rule) : { address: r.address, listed_under: "documents" }), path: r.path, referenced_by: [...r.referencedBy] })) } : {}),
+  };
+}
+
 export const AUTHORING_TOOLS: readonly ProjectTool[] = [
   {
     name: PLAYBOOK_TOOL,
     title: "How to document a project",
     description:
       "Start here when asked to document, describe or specify a project or application with SpecKeeper, or to rework its specification. " +
-      "Returns the playbook, which says which documents to write (product, one per feature area, architecture, implementation, decisions), at what level, how to cite the code and which tool does each step, and returns what the project has already: whether it is set up, its documents with their kinds and rule counts, and how many decisions and open questions are recorded. " +
+      "Returns the playbook, which says which documents to write (product, the domain model, one per feature area, architecture, implementation, decisions), at what level, how to cite the code and which tool does each step, and returns what the project has already: whether it is set up, its documents with their kinds and rule counts, and how many decisions and open questions are recorded. " +
       "Call it before you write anything, and follow it. Spec files are Markdown you may also edit directly, calling adopt_edits afterwards; never edit .speckeeper/ yourself. Read-only.",
     input: NoInput,
     annotations: READ,
@@ -214,10 +448,10 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
           open_questions: record?.questions.length ?? 0,
         },
         next: !found.configured
-          ? `This folder is not set up for SpecKeeper. Run \`speckeeper init\` in ${found.projectRoot} (a shell command), or ask the user to, then go on with step 2 of the playbook.`
+          ? `This folder is not set up for SpecKeeper. Call add_project with the path ${found.projectRoot}, or run \`speckeeper init\` there (a shell command), then go on with step 2 of the playbook.`
           : documents.length === 0
-            ? "The project has no specification yet. Go on with step 2 of the playbook: read the code, then write_document for each document."
-            : "The project has a specification. Read it with list_documents and get_document, then extend and rearrange it as the playbook says; check_spec lists what the playbook expects and is missing.",
+            ? "The project has no specification yet. Go on with step 2 of the playbook: read the code, record the domain model with record_domain, then write_document for each document."
+            : "The project has a specification. Read it with list_documents, get_document and list_domain, then extend and rearrange it as the playbook says, keeping the domain model current with record_domain; check_spec lists what the playbook expects and is missing.",
       });
     },
   },
@@ -238,13 +472,17 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
     title: "Read one document",
     description:
       "Use it to read a document in full before changing it: its front matter, each prose section with its Markdown, and its requirements with label, text and examples, and for a rule that refines another, or is refined, the other's address. " +
-      "A rule under a sub-section heading of Requirements names it in subsection, and subsections lists each sub-section in file order with its description and the IDs of its rules. Read-only. For one requirement's citations and history use get_requirement.",
+      "A rule under a sub-section heading of Requirements names it in subsection, and subsections lists each sub-section in file order with its description and the IDs of its rules. " +
+      "For the document of kind domain, model holds its parsed Model: every concept, actor and transition, lean, with the addresses of the rules they point to. For any other document, domain holds the concepts, actors and transitions its rules name or are pointed to by, as get_context gives them by default. Read-only. For one requirement's citations and history use get_requirement.",
     input: GetDocumentInput,
     annotations: READ,
     call: async (input: z.infer<typeof GetDocumentInput>, context) => {
-      const document = await getDocument(await project(context, false), input.id);
+      const found = await project(context, false);
+      const document = await getDocument(found, input.id);
       if (document === null) throw new ToolError("not-found", `no document has the ID ${JSON.stringify(input.id)}; list_documents shows those there are`);
-      return plain({ document });
+      // The spec file itself as the path: its own rules, and for the domain document the whole model (ONT-01).
+      const { domain } = await loadContext(found, { paths: [{ path: document.path, tree: false }], text: null });
+      return plain({ document: { ...document, ...(domain === null ? {} : { [domain.document === document.id ? "model" : "domain"]: contextDomain(domain) }) } });
     },
   },
   {
@@ -386,6 +624,149 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
     },
   },
   {
+    name: "load_world",
+    title: "Load the domain model into context",
+    description:
+      "Use it to read the project's domain model, or the part a task touches, into your context: start here, before planning, writing rules or changing code. Returns compact Markdown in text, a fraction of the size of list_domain. " +
+      "With no argument: an outline of every concept (its states, relations and the addresses of its invariants), actor and transition. " +
+      "With focus: the named concepts and actors in full, with the transitions on them, the code cited and the text of the rules they point to, each with its label and status; everything within depth relations or transitions of them in outline; and the names of what was left out, so that you can load that next. " +
+      "With limit the text is shortened to about that many tokens, the entries farthest from the focus first, and shortened names what says less. tokens is an estimate. " +
+      "Use inspect_concept for everything about one entry, every rule that mentions it included, check_impact before changing code, and list_domain only when you need the structured data. " +
+      "An unknown name is answered with the names there are. Read-only; no model is called.",
+    input: WorldInput,
+    annotations: READ,
+    call: async (input: z.infer<typeof WorldInput>, context) => {
+      const world = await loadWorld(await project(context, false), input);
+      if (!world.ok) throw new ToolError("not-found", world.message ?? "there is no domain model to load");
+      return plain({
+        text: world.text,
+        tokens: world.tokens,
+        ...(world.message === null ? {} : { message: world.message }),
+        focus: world.focus,
+        shown: world.shown,
+        omitted: world.omitted,
+        omitted_transitions: world.omittedTransitions,
+        shortened: world.shortened,
+      });
+    },
+  },
+  {
+    name: "list_domain",
+    title: "Read the domain model",
+    description:
+      "Use it when you need the domain model as structured data: returns the whole Model of the project's document of kind domain, lean by default, in no more characters than that document has. To read the model into context call load_world, which gives the same words in a fraction of the size. " +
+      "concepts: each with slug, name (the canonical word for rule text), kind (entity or value), aliases, state (stored values by axis, the first being the starting one), derived (properties worked out, never stored), relations (to is the other concept's slug; cardinality is given only when many), invariants (rule addresses) and a one-line summary. " +
+      "actors: who or what causes transitions. transitions: each with the concept it changes, axis, from, to, actors (slugs of actors and of concepts that themselves act), touches, rules (rule addresses) and a one-line summary. A field an entry does not have is left out. " +
+      "Another entry is only ever named by its slug and a rule by its address: nothing is nested. code_stale marks an entry whose cited code is gone, to renew with record_domain. " +
+      'Ask for more with detail, such as detail: ["code", "rules"]. code adds the places each entry cites, compared with the files now, (gone) marking one to renew, and a transition\'s check. ' +
+      "rules adds invariants: every rule a concept names under invariants or a transition under rules, once each, with its address, label, status, text and file, read from the document that owns it; state is in-force, superseded (in_force names the rule to point to instead) or missing. " +
+      "mentions adds to each concept and actor the addresses of the rules in force that name it. For everything about one entry use inspect_concept. " +
+      "diagnostics is what the check says about the model, by line. With no domain document everything is empty and notes says so. Read-only; no model is called.",
+    input: ListDomainInput,
+    annotations: READ,
+    call: async (input: z.infer<typeof ListDomainInput>, context) => domainOutline(await listDomain(await project(context, false), input.detail === undefined ? {} : { detail: input.detail })),
+  },
+  {
+    name: "record_domain",
+    title: "Record concepts, actors and transitions",
+    description:
+      "Use it to establish and keep up the domain model: right after reading the code when documenting, and whenever a change adds or alters a concept, its state, an actor or a transition. " +
+      "It creates, updates, renames and removes entries in the Model YAML of the project's one document of kind domain, which is created on first use as domain beside the product document, such as app.domain; while the project has no document yet, name it with document. " +
+      "A concept is a thing the rules are about: kind entity or value, the canonical name rules use, aliases, state for what is stored (values by axis, the starting value first), derived for what is worked out, relations, and invariants. " +
+      "An actor is who or what causes change. A transition moves one concept along one state axis: concept, axis, from, to, actors, touches, rules, check. " +
+      `${MODEL_GUIDE.join(" ")} ` +
+      "invariants and rules are pointers: addresses such as app.links#SAVE-01 of rules that stay in the feature documents that own them. Never move or copy a rule into the domain document; add the rule where it belongs first, then point to it. " +
+      "sources cite the code behind a concept or transition (path, start_line, end_line, an exact quote); they are checked like a rule's citations and kept as evidence beside the file. " +
+      "Entries are found by slug: a new slug adds, a known one updates only the fields given. A field left out stays, null takes it out, a list replaces the list, and state, derived and relations are merged by key. " +
+      "All or nothing: the model that would result is validated first (unique slugs, names and aliases; references to concepts that exist, and under actors to actors or concepts that exist; from and to declared on the axis; pointers that name a rule in force; quotes that are in the code), and when anything fails nothing is written and problems says what. " +
+      "That is the only refusal: entries carry no label and wait for nobody's approval, so correct the call and send it again. Only the entries named are rewritten; the rest of the file stays byte for byte. Recorded with this tool's name; nothing is committed and no model is called.",
+    input: DomainInput,
+    annotations: { ...WRITE, idempotentHint: true },
+    call: async (input: z.infer<typeof DomainInput>, context) => {
+      const found = await project(context, true);
+      const { allow_dirty: allowDirty, concepts, actors, transitions, ...rest } = input;
+      const lines = <T extends { sources?: z.infer<typeof code> | null | undefined }>({ sources, ...entry }: T) => ({
+        ...entry,
+        ...(sources === undefined ? {} : { sources: sources === null ? null : sources.map((c) => ({ path: c.path, lines: [c.start_line, c.end_line] as [number, number], quote: c.quote })) }),
+      });
+      const report = await recordDomain(
+        found,
+        { ...rest, ...(concepts === undefined ? {} : { concepts: concepts.map(lines) }), ...(actors === undefined ? {} : { actors }), ...(transitions === undefined ? {} : { transitions: transitions.map(lines) }) },
+        { acting: acting(context, "record_domain"), ...writing(context, found), allowDirty: allowDirty === true, yes: true, now: context.now },
+      );
+      const results = plain(report.results.map((r) => ({ type: r.type, slug: r.slug, ...(r.renamedTo === undefined ? {} : { renamed_to: r.renamedTo }), outcome: r.outcome, ...(r.message === null ? {} : { message: r.message }) })));
+      if (!report.ok) throw refusal(report.message, report.write, { results: results as never, problems: plain(report.problems) as never });
+      return plain({
+        ok: true,
+        document: report.document,
+        path: report.path,
+        document_created: report.documentCreated,
+        results,
+        ...(report.evidence === null ? {} : { sources: { path: report.evidence.path, written: report.evidence.written } }),
+        ...(report.notes.length > 0 ? { notes: report.notes } : {}),
+      });
+    },
+  },
+  {
+    name: "inspect_concept",
+    title: "Everything about one concept or actor",
+    description:
+      "Use it before changing how a concept or an actor behaves, to see all that depends on it: returns the entry by slug, name or alias with its YAML fields and cited code, " +
+      "invariants (the addresses of the rules it names as always true), the transitions that change it, touch it or are caused by it (roles says which) with their cited code and the addresses of the rules that govern them, " +
+      "mentions (every rule in force that names it in its text or examples, by address, with the words it uses), and the concepts related to it. " +
+      "rules holds every rule of the answer once, with its label, status, text and file; the other lists name rules by address, and another entry is named only by its slug and name, never nested. " +
+      "To read an entry and its surroundings into context, load_world with focus is much shorter. " +
+      "An unknown name is answered with the names there are. Read-only; no model is called.",
+    input: InspectInput,
+    annotations: READ,
+    call: async (input: z.infer<typeof InspectInput>, context) => {
+      const found = await inspectConcept(await project(context, false), input);
+      if (!found.ok || found.entry === null) throw new ToolError("not-found", found.message ?? "there is no such concept or actor; list_domain shows those there are");
+      const entry = found.entry;
+      return plain({
+        document: found.document,
+        path: found.path,
+        matched: found.matched,
+        entry: entry.type === "concept" ? conceptOut(entry, { type: entry.type, line: entry.line, ...cited(entry) }) : actorOut(entry, { type: entry.type, line: entry.line }),
+        invariants: found.invariants.map((r) => r.address),
+        transitions: found.transitions.map(touchingOut),
+        rules: inspectionRules(found),
+        mentions: found.mentions.map((m) => ({ address: m.address, as: [...m.as] })),
+        related: found.related,
+      });
+    },
+  },
+  {
+    name: "check_impact",
+    title: "What a change to concepts or actors puts at stake",
+    description:
+      "Use it when planning or reviewing a change, with the concepts and actors it is about: returns what must go on holding and what is already open around them. load_world shows which concepts and actors there are. " +
+      "rules holds every rule of the answer once, with its label, status, text and file; the other lists name rules by address. invariants: the rules those concepts name as always true. transitions: those that change or touch the concepts or are caused by the actors, each with the code it cites (path and lines) and the rules that govern it. " +
+      "disputes: rules tied to them that the code contradicts now. unimplemented: rules tied to them that are not built yet or whose citation went stale; on those rules via says how each is tied (invariant, transition or mention). mentioning counts the rules that name them; inspect_concept lists those. " +
+      "A name that is no concept or actor is listed under unknown with ok false, and the rest is answered all the same. The same files give the same answer. Read-only; no model is called.",
+    input: ImpactInput,
+    annotations: READ,
+    call: async (input: z.infer<typeof ImpactInput>, context) => {
+      if ((input.concepts?.length ?? 0) + (input.actors?.length ?? 0) === 0) throw new ToolError("invalid-input", "name at least one concept or actor, in concepts or actors; list_domain shows those there are");
+      const report = await checkImpact(await project(context, false), input);
+      const once = impactRules(report);
+      return plain({
+        ok: report.ok,
+        ...(report.message === null ? {} : { message: report.message }),
+        document: report.document,
+        path: report.path,
+        entries: report.entries,
+        ...(report.unknown.length > 0 ? { unknown: report.unknown } : {}),
+        invariants: once.invariants,
+        transitions: report.transitions.map(touchingOut),
+        rules: once.rules,
+        disputes: once.disputes,
+        unimplemented: once.unimplemented,
+        mentioning: report.mentioning,
+      });
+    },
+  },
+  {
     name: "adopt_edits",
     title: "Adopt direct edits of spec files",
     description:
@@ -423,6 +804,7 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
     description:
       "Use it after writing, and before saying the work is done: returns what `speckeeper check` reports (errors and notes by file and line), and beside it advice: what the playbook expects of a documented project and is missing. " +
       "Advice covers rules without an example, observed rules that cite nothing or only documentation, documents that name no code paths, product and behavior documents that name files or functions, no product document, no decisions recorded, and names of rules that do not exist. " +
+      "About the domain model it covers behavior rules with no domain document (no-domain-document), a rule that writes an alias where the concept has a canonical name (alias-in-rule), a stored state value no transition leads to (unreachable-state), transitions that name nobody who causes them (transition-without-actor), an invariants or rules pointer to a rule that was reworded (superseded-model-rule) and code cited for a concept or transition that is gone (domain-source-stale): act on each with record_domain or by rewording the rule. " +
       "ok is false only for errors. Advice is for you to act on or to tell the user about; it is never an error. Read-only.",
     input: NoInput,
     annotations: READ,

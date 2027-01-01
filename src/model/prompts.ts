@@ -53,6 +53,10 @@ export interface SyncInput {
   readonly documents: readonly { readonly id: string; readonly title: string; readonly paths: readonly string[] }[];
   /** Hints only (GIT-02). */
   readonly commits: readonly { readonly id: string; readonly message: string }[];
+  /** The YAML of the project's domain model as written (ONT-01). Given, the answer may say what the change did to it; left out, nothing is asked about it. */
+  readonly domain?: string | undefined;
+  /** The rules are here only because the domain model links them to the code that changed (ONT-01): asked is whether each still holds, and nothing else. */
+  readonly linkedOnly?: boolean | undefined;
 }
 
 /** What every request that carries material from the project says about it (PRV-03). */
@@ -186,9 +190,21 @@ export const rulePreview = (rules: readonly KnownRule[]): OutboundItem[] => {
 };
 export const part = (path: string, text: string): OutboundItem => ({ path, kind: "hunk", lines: null, text, bytes: Buffer.byteLength(text), redactions: 0 });
 
+/**
+ * What goes where in the domain model (ONT-07), said wherever a model or an
+ * agent is asked to write or revise it: the derive request, the part of a
+ * sync and of an audit that is about the model, and `record_domain`.
+ */
+export const MODEL_GUIDE: readonly string[] = [
+  "actors: whoever the governing rule names as the doer, actor or concept. When a rule says a drone can pick up a parcel, the transition's actors name drone, by the concept's slug, as well as courier; a concept that acts is not declared again as an actor.",
+  "invariants: only a rule that must hold whichever feature changes the concept: its identity, uniqueness, ownership, limits, what may never happen. A rule about one feature's behavior is not one. Rules that mention a concept are found by its name and need no pointer, so few invariants, or none, is normal.",
+  "state and derived: only what changes over an instance's life. A kind that is fixed for life (an enemy is a trooper or a brute) goes in the summary, or is a concept of its own with a relation, never both and never a state axis. A transition names its axis, from and to where it has them, and always who causes it.",
+];
+
 /** What each kind of document is for (NEW-13). Undefined, a model files a font under `product`. */
 export const KIND_GUIDE: Readonly<Record<(typeof DOCUMENT_KINDS)[number], string>> = {
   product: "what the whole application is for, for whom, and what it does not do. One per project, never about a part of it",
+  domain: "the application's vocabulary as a `Model`: the kinds of thing it keeps, with the one name rules use for each and the states it can be in, who acts on them, and the changes from one state to another. It states no requirement: it points by address to the rules that always hold for a concept or govern a change, and those stay in the documents that own them. One per project, never about a part of it",
   behavior: "what a person using one feature notices: what it does, how it is controlled, on which conditions and with which limits",
   architecture: "the parts of the system, what each is responsible for, and how they work together",
   implementation: "exact values needed to run, configure or connect to the product, such as ports, setting names and file locations. One per project",
@@ -255,6 +271,7 @@ export const syncRequest: RequestType<SyncInput, SyncResponse> = {
     ...input.files,
     ...rulePreview(input.candidates),
     ...(input.commits.length > 0 ? [part("commit messages", input.commits.map((c) => c.message).join("\n"))] : []),
+    ...(input.domain === undefined ? [] : [part("the domain model there is", input.domain)]),
   ],
   render: (input, nonce) => {
     const tag = tagger(nonce);
@@ -265,14 +282,36 @@ export const syncRequest: RequestType<SyncInput, SyncResponse> = {
         "",
         "Task: report what the change below did to the behavior each rule describes. Compare the code before and after. Judge the code, not the commit messages and not whether the change was right.",
         "",
-        "Answer with exactly one finding per rule, plus one per new behavior. Fields that do not apply are null.",
+        ...(input.linkedOnly
+          ? [
+              "These rules belong to other parts of the specification, whose own code did not change. They are given because they govern what the changed code is about. The only question is whether each rule still holds given the diff.",
+              "Answer with one finding for each rule the change makes untrue. A rule you leave out counts as unchanged. Do not report new behavior and do not propose new rules: that is asked elsewhere. Fields that do not apply are null.",
+            ]
+          : ["Answer with exactly one finding per rule, plus one per new behavior. Fields that do not apply are null."]),
         "- behavior_unchanged: the rule and its examples still describe the code, for instance after a refactoring.",
         "- behavior_changed: the behavior exists and differs from the rule. before and after say in a sentence each what the code did and does. Evidence cites the file after the change. proposed is the rule and one example rewritten to describe the code as it is now, changing no more than needed.",
         "- behavior_removed: the behavior is gone and nothing took its place. Evidence cites the removed lines with their numbers before the change.",
-        "- behavior_new: observable behavior the change added that no rule covers. rule is a new tag without a number, doc the listed document it belongs to. Report it only when a user would notice it.",
+        ...(input.linkedOnly
+          ? []
+          : ["- behavior_new: observable behavior the change added that no rule covers. rule is a new tag without a number, doc the listed document it belongs to. Report it only when a user would notice it."]),
         "In diffs the first number is the line before the change and the second the line after it.",
         "If the material does not show what became of a rule, leave the rule out instead of guessing.",
+        ...(input.domain === undefined
+          ? []
+          : [
+              "",
+              "The project's domain model is given as domain-model: the kinds of thing the product keeps, the states each can be in and the changes between states, as YAML. Under domain, say what the change did to it, and nothing else:",
+              "- A concept whose type the change added or altered, or a state axis whose values it changed, as it is now. A stored axis lists every value it can hold now, the first being the one an instance starts in.",
+              "- A transition the change added or altered, with the axis and values its concept declares.",
+              ...MODEL_GUIDE.map((line) => `- ${line}`),
+              "- evidence: the code after the change that defines the concept or carries out the transition, cited like any evidence.",
+              "- removed: an entry of the model whose code the change took away.",
+              "- Slugs, axis names and relation names are one word of letters, digits, '-' and '_', such as placed_by, never a phrase. An alias is another name for exactly the same thing, never a kind, part, state or example of it.",
+              "- Keep the slugs and names as given. invariants and a transition's rules hold only addresses of the rules given here, written as document#ID.",
+              "Leave domain out when the change does not touch the model. A program checks every entry and writes what holds at once; nobody approves it.",
+            ]),
         "",
+        ...(input.domain === undefined ? [] : [tag("domain-model", {}, input.domain)]),
         ...input.documents.map((d) => tag("document", { id: d.id }, `title: ${d.title}\npaths: ${JSON.stringify(d.paths)}`)),
         ...input.candidates.map((r) => tag("rule", { doc: r.doc, id: r.id }, ruleText(r))),
         ...input.commits.map((c) => tag("commit-message", { commit: c.id }, c.message)),

@@ -6,6 +6,7 @@ import { EVIDENCE_DIR } from "../project/index.ts";
 import {
   DismissalSchema,
   DisputeSchema,
+  DomainEntryEvidenceSchema,
   EVIDENCE_SCHEMA_VERSION,
   EntrySchema,
   EvidenceFileSchema,
@@ -19,7 +20,7 @@ import {
   TestCheckSchema,
   TestReferenceSchema,
 } from "./schema.ts";
-import type { EvidenceFile, RuleEvidence } from "./schema.ts";
+import type { DomainEntryEvidence, DomainEvidence, EvidenceFile, RuleEvidence } from "./schema.ts";
 
 /**
  * Digest of a rule's text, or of cited source lines. Line endings count as
@@ -45,7 +46,12 @@ export function emptyEvidence(documentId: string): EvidenceFile {
 
 /** True when there is nothing worth a file. */
 export function isEmptyEvidence(file: EvidenceFile): boolean {
-  return Object.keys(file.rules).length === 0 && file.rejected.length === 0 && (file.removed ?? []).length === 0 && (file.spent ?? []).length === 0;
+  return Object.keys(file.rules).length === 0 && file.rejected.length === 0 && (file.removed ?? []).length === 0 && (file.spent ?? []).length === 0 && isEmptyDomain(file.domain);
+}
+
+/** True when a domain document's evidence cites no code for any concept or transition (ONT-02). */
+export function isEmptyDomain(domain: DomainEvidence | null | undefined): boolean {
+  return domain == null || (Object.keys(domain.concepts).length === 0 && Object.keys(domain.transitions).length === 0);
 }
 
 /**
@@ -114,6 +120,12 @@ export function serializeEvidence(file: EvidenceFile): string {
   }
   if ((file.removed ?? []).length > 0) out["removed"] = file.removed!.map((r) => ordered(RemovedRuleSchema, r, { sources: source, tests: testRef }));
   if ((file.spent ?? []).length > 0) out["spent"] = [...new Set(file.spent)].sort();
+  // The code a domain document's concepts and transitions cite (ONT-02), by slug in order; left out when nothing is cited.
+  if (!isEmptyDomain(file.domain)) {
+    const entries = (by: Readonly<Record<string, DomainEntryEvidence>>): Json =>
+      Object.fromEntries(Object.keys(by).sort().map((slug) => [slug, ordered(DomainEntryEvidenceSchema, by[slug]!, { sources: source })]));
+    out["domain"] = { concepts: entries(file.domain!.concepts), transitions: entries(file.domain!.transitions) };
+  }
   return JSON.stringify(out, null, 2) + "\n";
 }
 

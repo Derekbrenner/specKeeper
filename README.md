@@ -89,7 +89,7 @@ npm link               # puts `speckeeper` on your PATH
 Then, in a project of your own:
 
 ```sh
-speckeeper init                  # set up the folder and connect Claude Code
+speckeeper init                  # set up the folder, list it in the workspace and connect Claude Code
 speckeeper document src/         # write observed rules from code; shows what will be sent first
 speckeeper document --pick       # or let Opus choose the folders, from their names alone
 speckeeper serve                 # read, confirm and review in the browser
@@ -115,6 +115,14 @@ claude mcp add --scope user speckeeper -- node /path/to/specKeeper/bin/speckeepe
 ```
 
 Registered once, the server works in every tracked project: the session's folder picks the default, and any call can name another.
+
+### Add another project
+
+```sh
+speckeeper projects add ../my-copy   # set the folder up and list it in the workspace; no folder means this one
+```
+
+`init`, `document`, `describe` and `copy` add the project they work on by themselves, and an agent can add one with the `add_project` tool. An open Projects page shows it within a few seconds.
 
 ## Commands
 

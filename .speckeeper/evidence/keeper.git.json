@@ -410,16 +410,62 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:d5ae380e64cfddd3da64468effd194d3d4a962d47f41507ec6285ca3605246c1",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            534,
+            534
+          ],
+          "quote": "link(t.rules, files);"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            540,
+            540
+          ],
+          "quote": "link(c.invariants, files);"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            652,
+            652
+          ],
+          "quote": "model.prepare(syncRequest, { hunks: linkedHunks, files: [], candidates, documents: [], commits: [], linkedOnly: true })"
+        },
+        {
+          "path": "src/pipeline/sync.ts",
+          "lines": [
+            784,
+            784
+          ],
+          "quote": "const wrote = await writeModel(project, { ...checked, concepts, transitions, removed: gone }, { run, dryRun, yes: true, allowDirty: options.allowDirty === true });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/sync.test.ts",
+          "name": "ONT-01: a rule the domain model links to a touched concept is asked about though its own code did not change, and the Model follows the code with nobody asked"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T00:25:21.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "A concept or transition is touched only when a changed hunk reaches into code the Model cites for it; being named in the diff or by a candidate rule no longer counts, and neither does a shared actor. Linked rules go out in one extra request, at most 30 per sync. Entries governed by confirmed or disputed rules keep their states and endpoints."
       }
     }
   }

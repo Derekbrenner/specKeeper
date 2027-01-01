@@ -71,7 +71,8 @@ export function describePrompt(specRoot = "specs", focus = ""): string {
       "You are working by yourself: nobody can answer a question, so decide, and put what a person must settle into open questions.",
       `You have Read, Glob and Grep for the project, Edit and Write for Markdown under ${specRoot}/ only, and the SpecKeeper tools. There is no shell: the project is already set up.`,
       "Some files are withheld on purpose (secrets, ignored and excluded files); do not try to get around a refusal.",
-      "Finish with adopt_edits and check_spec, then give the report of step 7 as your last message.",
+      "Record the domain model with record_domain right after reading the code, before any feature document, write the rules in its names, and point to them by address from its invariants and transitions once they exist; never move a rule into the domain document.",
+      "Finish with adopt_edits and check_spec, then give the report of step 8 as your last message.",
       ...(focus === "" ? [] : [`Pay particular attention to: ${focus}`]),
     ].join(" "),
   );
@@ -175,6 +176,8 @@ export interface DescribeOptions {
   readonly yes?: boolean | undefined;
   /** Called with the statement when `yes` approves it unasked, before anything is started: `yes` skips the question, not what is said (PRV-09). */
   readonly announce?: ((statement: string) => void) | undefined;
+  /** Called once the job is approved and the project is set up, before the agent starts. */
+  readonly started?: ((projectRoot: string) => void) | undefined;
   readonly env?: NodeJS.ProcessEnv | undefined;
   readonly signal?: AbortSignal | undefined;
   readonly timeoutMs?: number | undefined;
@@ -405,6 +408,7 @@ export async function describeProject(cwd: string, options: DescribeOptions = {}
       await initProject(cwd, {});
       project = await loadProject(cwd);
     }
+    options.started?.(project.projectRoot);
     const started = options.now?.() ?? new Date();
     return await withRun(project, { command: "describe", args: [`--model=${model}`, ...(options.focus ? [`--focus=${options.focus}`] : [])], now: options.now }, async (run): Promise<DescribeReport> => {
       run.model("claude-code", model);

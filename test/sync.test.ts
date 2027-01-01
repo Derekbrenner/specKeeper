@@ -10,9 +10,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { main } from "../src/cli/main.ts";
 import { resolveProject } from "../src/cli/project.ts";
-import { changeDigest, evidencePath, parseEvidence } from "../src/evidence/index.ts";
+import { parseDocument } from "../src/documents/index.ts";
+import { changeDigest, digestText, evidencePath, parseEvidence, serializeEvidence } from "../src/evidence/index.ts";
 import type { EvidenceFile } from "../src/evidence/index.ts";
-import { REPLAY_VARIABLE } from "../src/model/index.ts";
+import { REPLAY_VARIABLE, syncRequest } from "../src/model/index.ts";
 import { hunkTouches, splitHunks, syncCommits } from "../src/pipeline/index.ts";
 import type { SyncEvent, SyncReport } from "../src/pipeline/index.ts";
 import { SYNC_STATE_PATH, resolveDispute } from "../src/review/index.ts";
@@ -20,7 +21,7 @@ import type { ResolveReport, ReviewModel } from "../src/review/index.ts";
 import { getRun, listRuns, requestCancel } from "../src/runs/index.ts";
 import { FakeClaude } from "./fake-claude.ts";
 import { PROJECT_ROOT } from "./helpers.ts";
-import { commitAll, folder, git, put, readText, run, tree } from "./temp.ts";
+import { commitAll, folder, git, put, readText, repository, run, tree } from "./temp.ts";
 
 const fixture = (path: string): string => join(PROJECT_ROOT, "fixtures", path);
 const text = (path: string): string => readFileSync(fixture(path), "utf8");
@@ -1091,4 +1092,290 @@ test("the change digest ignores line numbers, context and the commit, and hunks 
   assert.equal(two.map((h) => h.text).join(""), hunk + "@@ -40,0 +41,2 @@\n+one\n+two\n@@ -50 +52 @@ tail\n-x\n+y\n");
   assert.deepEqual([hunkTouches(two[0]!, "after", [14, 17]), hunkTouches(two[0]!, "after", [20, 25]), hunkTouches(two[1]!, "after", [42, 42]), hunkTouches(two[1]!, "before", [41, 45]), hunkTouches(two[1]!, "before", [40, 40])], [true, false, true, false, true]);
   assert.deepEqual(splitHunks(""), []);
+});
+
+// ---------------------------------------------------------------------------
+// The domain model (ONT-01)
+
+const specOf = (id: string, kind: string, title: string, paths: readonly string[], body: readonly string[]): string =>
+  ["---", "schema: 1", `id: ${id}`, `kind: ${kind}`, "status: draft", `title: ${title}`, ...(paths.length > 0 ? ["paths:", ...paths.map((p) => `  - ${p}`)] : []), "---", "", "## Intent", `What ${title} is for.`, "", ...body, ""].join("\n");
+const rulesOf = (...rules: readonly (readonly [string, string])[]): string[] => ["## Requirements", ...rules.map(([id, text]) => `- [${id}] ${text}`), "", "## Examples", ...rules.map(([id, text]) => `- [${id.replace(/ .*/, "")}] Case: ${text}`)];
+const KEEPER = {
+  ".speckeeper/project.toml": 'schema = 1\nid = "keeper"\n',
+  ".gitignore": ".speckeeper/local/\n",
+  "src/authoring/add.ts": "export function add(id: string, spent: string[]): string {\n  if (spent.includes(id)) throw new Error(\"spent\");\n  return id;\n}\n",
+  "src/documents/ids.ts": "export type LocalId = string;\n",
+  "src/other/clock.ts": "export const tick = 1;\n",
+  "specs/keeper/authoring.md": specOf("keeper.authoring", "behavior", "Authoring", ["src/authoring/**"], rulesOf(["ADD-01] {observed}", "Adding a requirement gives it a LocalId."])),
+  "specs/keeper/format.md": specOf("keeper.format", "behavior", "Format", ["src/documents/**"], rulesOf(["DOC-03", "A LocalId that was used is never given again."], ["DOC-04] {observed}", "A document has one title."])),
+  "specs/keeper/other.md": specOf("keeper.other", "behavior", "Other", ["src/other/**"], rulesOf(["TICK-01] {observed}", "The clock ticks once."])),
+  "specs/keeper/domain.md": specOf("keeper.domain", "domain", "Domain", [], [
+    "## Model", "```yaml", "concepts:", "  local-id:", "    kind: value", "    name: LocalId", "    invariants:", "      - keeper.format#DOC-03",
+    "  requirement:", "    kind: entity", "    name: Requirement", "    state:", "      status: [planned, implemented]",
+    "transitions:", "  retire-id:", "    concept: local-id", "    rules:", "      - keeper.format#DOC-04", "```",
+  ]),
+};
+const unchangedRule = (doc: string, rule: string): Record<string, unknown> => ({ doc, rule, ...UNCHANGED });
+
+/** How many requests a sync of one changed file sends: each carries its diff once, and the preview lists what every request carries. */
+const requestsOf = (report: SyncReport): number => report.preview!.items.filter((i) => i.kind === "hunk" && i.path.startsWith("src/")).length;
+const domainEvidence = (document: string, commit: string, concepts: Record<string, unknown[]>, transitions: Record<string, unknown[]>): Record<string, string> => {
+  const entries = (of: Record<string, unknown[]>): Record<string, unknown> => Object.fromEntries(Object.entries(of).map(([slug, sources]) => [slug, { commit, time: "2026-01-02T03:04:05.000Z", sources }]));
+  return { [evidencePath(document)]: serializeEvidence({ schema: 1, document, rules: {}, rejected: [], domain: { concepts: entries(concepts), transitions: entries(transitions) } } as unknown as EvidenceFile) };
+};
+
+test("ONT-01: a rule the domain model links to a touched concept is asked about though its own code did not change, and the Model follows the code with nobody asked", async () => {
+  const dir = repository(KEEPER);
+  const project = await resolveProject(dir);
+  // DOC-03 is implemented: it cites the code under src/documents/, which no commit here touches.
+  const recorded = { origin: "document", commit: git(dir, "rev-parse", "HEAD").trim(), time: "2026-01-02T03:04:05.000Z", model: "test", digest: digestText("A LocalId that was used is never given again."), sources: [{ path: "src/documents/ids.ts", lines: [1, 1], quote: "export type LocalId = string;" }], tests: [] };
+  put(dir, { [evidencePath("keeper.format")]: serializeEvidence({ schema: 1, document: "keeper.format", rules: { "DOC-03": recorded }, rejected: [] } as unknown as EvidenceFile) });
+  // The Model cites code under src/authoring/ for the transition on LocalId.
+  put(dir, domainEvidence("keeper.domain", recorded.commit, {}, { "retire-id": [{ path: "src/authoring/add.ts", lines: [2, 2], quote: 'if (spent.includes(id)) throw new Error("spent");' }] }));
+  commitAll(dir);
+  assert.equal((await run(dir, "check")).code, 0, (await run(dir, "check")).out);
+  assert.equal((await run(dir, "sync")).code, 0);
+  const sync = (...responses: unknown[]): Promise<SyncReport> => syncCommits(project, { yes: true, env: { ...process.env, [REPLAY_VARIABLE]: answers(...responses) } });
+
+  // A change that touches no concept brings in no rule of another document: one request, for the document that covers it.
+  put(dir, { "src/other/clock.ts": "export const tick = 2;\n" });
+  commitAll(dir);
+  const plain = await sync({ findings: [unchangedRule("keeper.other", "TICK-01")] });
+  assert.deepEqual([plain.outcome, plain.plan!.documents.map((d) => d.id)], ["unchanged", ["keeper.other"]]);
+
+  // A commit in src/authoring/ that reuses a spent ID. The line is what the Model cites for retire-id, a transition on LocalId, whose invariant is DOC-03.
+  const before = git(dir, "rev-parse", "HEAD").trim();
+  put(dir, { "src/authoring/add.ts": "export function add(id: string, spent: string[]): string {\n  return spent[0] ?? id;\n}\n" });
+  const head = commitAll(dir);
+  const CITED = { path: "src/authoring/add.ts", lines: [2, 2], quote: "return spent[0] ?? id;" };
+  const report = await sync(
+    {
+      findings: [unchangedRule("keeper.authoring", "ADD-01")],
+      domain: {
+        concepts: [{ slug: "requirement", kind: "entity", state: [{ name: "status", values: ["planned", "implemented", "reused"] }], invariants: ["keeper.format#DOC-04"], evidence: [CITED] }],
+        actors: [],
+        transitions: [
+          { slug: "reuse", concept: "requirement", axis: "status", from: ["implemented"], to: "reused", rules: ["keeper.authoring#ADD-01"], evidence: [CITED] },
+          { slug: "forget", concept: "requirement", axis: "status", from: ["reused"], to: "forgotten", evidence: [CITED] },
+          { slug: "invent", concept: "requirement", axis: "status", from: ["planned"], to: "implemented", evidence: [{ ...CITED, quote: "return invented;" }] },
+        ],
+        removed: [{ type: "concept", slug: "local-id" }],
+      },
+    },
+    { findings: [{ doc: "keeper.format", rule: "DOC-03", kind: "behavior_changed", before: "A spent ID was refused.", after: "A spent ID is given again.", evidence: [CITED], tests: [], proposed: { text: "A LocalId that was used may be given again.", example: "DOC-03 is given twice." } }, { doc: "keeper.format", rule: "REUSE", kind: "behavior_new", before: null, after: "A spent ID is given again.", evidence: [CITED], tests: [], proposed: { text: "A spent ID can be reused.", example: "DOC-03 is reused." } }] },
+  );
+  assert.equal(report.outcome, "written", JSON.stringify([report.reason, report.errors, report.notAnalyzed]));
+  // src/documents/ was not edited. LocalId's invariant and the rule of the transition on it are asked about, with the change that touched LocalId.
+  assert.deepEqual(report.plan!.documents.map((d) => [d.id, d.files, d.candidates, d.mentioned]), [
+    ["keeper.authoring", ["src/authoring/add.ts"], 1, []],
+    ["keeper.format", ["src/authoring/add.ts"], 2, ["DOC-03", "DOC-04"]],
+  ]);
+  const format = report.documents.find((d) => d.id === "keeper.format")!;
+  assert.deepEqual(format.disputed.map((d) => d.address), ["keeper.format#DOC-03"]);
+  // A linked rule the model says nothing about holds still, and a new rule proposed there is no finding.
+  assert.deepEqual([format.unchanged, format.unreported, format.added, format.rejected, report.notAnalyzed, requestsOf(report)], [["keeper.format#DOC-04"], [], [], [], [], 2]);
+  assert.match(readText(dir, "specs/keeper/format.md"), /- \[DOC-03\] \{disputed\} A LocalId that was used is never given again\./);
+
+  // The Model was updated from the answer about the code that changed: no label, no gate, in the same run.
+  const model = parseDocument(Buffer.from(readText(dir, "specs/keeper/domain.md")), "specs/keeper/domain.md").model!;
+  const requirement = model.concepts.find((c) => c.slug === "requirement")!;
+  assert.deepEqual(requirement.state.map((a) => [a.name, a.values.map((v) => v.value)]), [["status", ["planned", "implemented", "reused"]]]);
+  assert.deepEqual(model.transitions.map((t) => [t.slug, t.from.map((v) => v.value), t.to?.value, t.rules.map((v) => v.value)]), [["retire-id", [], undefined, ["keeper.format#DOC-04"]], ["reuse", ["implemented"], "reused", ["keeper.authoring#ADD-01"]]]);
+  assert.deepEqual(model.concepts.map((c) => c.slug), ["local-id", "requirement"]);
+  assert.ok(report.write.filesWritten.includes("specs/keeper/domain.md"));
+  const cited = parseEvidence(readFileSync(join(dir, evidencePath("keeper.domain"))), "keeper.domain");
+  assert.ok(cited.ok);
+  assert.deepEqual([cited.file.domain!.concepts["requirement"]!.sources, cited.file.domain!.transitions["reuse"]!.commit], [[CITED], head]);
+  assert.deepEqual(report.write.evidenceRejected.filter((e) => e.rule.startsWith("the domain model, ")).map((e) => `${e.rule.slice(18)}: ${e.reason}`), [
+    "concept requirement, pointer to keeper.format#DOC-04: it is not one of the rules this request was about",
+    "transition forget: requirement.status declares no value \"forgotten\"",
+    "transition invent, citation of src/authoring/add.ts:2-2: the quote is not in src/authoring/add.ts:2-2",
+    "transition invent: none of its citations and pointers holds",
+    "concept local-id, removal: it stays: keeper.format#DOC-03, which it points to, is confirmed",
+  ]);
+  assert.deepEqual([report.checkpoint.advanced, checkpoint(dir, git(dir, "branch", "--show-current").trim())], [true, head]);
+  assert.equal((await run(dir, "check")).code, 0);
+
+  // The same range again in the same order gives the same candidates: nothing here depends on chance.
+  commitAll(dir);
+  const again = await syncCommits(project, { from: before, dryRun: true, yes: true, env: { ...process.env, [REPLAY_VARIABLE]: answers({ findings: [] }, { findings: [] }) } });
+  assert.deepEqual(again.plan!.documents.map((d) => [d.id, d.candidates, d.mentioned]), [["keeper.authoring", 1, []], ["keeper.format", 2, ["DOC-03", "DOC-04"]]]);
+});
+
+const GRAVEL = 'if (hit(gravel, player)) player.life = "eliminated";';
+const STUN = 'if (hit(gravel, player)) player.life = "stunned";';
+const FALL = 'if (player.y < 0) player.life = "eliminated";';
+const PLAYER = 'export type Life = "alive" | "eliminated";';
+const body = (line: string): string => `export function step(player: any, gravel: any): void {\n  ${line}\n}\n${"// The rest of the step.\n".repeat(6)}`;
+/** A game whose hub concept, player, points into every document, with the one line the trial changed. */
+async function game(options: { label?: "observed" | "confirmed"; invariants?: number } = {}): Promise<{ dir: string; change: (message?: string) => string; sync: (...responses: unknown[]) => Promise<SyncReport> }> {
+  const extra = Array.from({ length: options.invariants ?? 0 }, (_, i) => `SAFE-${String(i + 10)}`);
+  const plain = (name: string, ...rules: (readonly [string, string])[]): Record<string, string> => ({
+    [`src/${name}/main.ts`]: `export const ${name} = 1;\n`,
+    [`specs/game/${name}.md`]: specOf(`game.${name}`, "behavior", name, [`src/${name}/**`], rulesOf(...rules)),
+  });
+  const dir = repository({
+    ".speckeeper/project.toml": 'schema = 1\nid = "game"\n',
+    ".gitignore": ".speckeeper/local/\n",
+    "src/arena/gravel.ts": body(GRAVEL),
+    "src/fall/main.ts": body(FALL),
+    "src/player/life.ts": `${PLAYER}\n`,
+    "specs/game/arena.md": specOf("game.arena", "behavior", "Arena", ["src/arena/**"], rulesOf(["GRAVEL-02", "Gravel that lands on a player eliminates the player."])).replace("- [GRAVEL-02] Gravel", options.label === "observed" ? "- [GRAVEL-02] {observed} Gravel" : "- [GRAVEL-02] Gravel"),
+    "specs/game/fall.md": specOf("game.fall", "behavior", "Fall", ["src/fall/**"], rulesOf(["FALL-01", "A player who falls is eliminated."])),
+    ...plain("lives", ["LIFE-01", "A player has one life."], ["LIFE-02", "A life is shown as a heart."], ...extra.map((id) => [id, `Player guarantee ${id} holds.`] as const)),
+    ...plain("lobby", ["JOIN-01", "A player joins once."]),
+    ...plain("chat", ["CHAT-01", "A player can write to the others."]),
+    ...plain("score", ["SCORE-01", "A player who is eliminated scores nothing."]),
+    "specs/game/domain.md": specOf("game.domain", "domain", "Domain", [], [
+      "## Model", "```yaml", "concepts:", "  player:", "    kind: entity", "    name: player", "    state:", "      life: [alive, eliminated]", "    invariants:", "      - game.lives#LIFE-01", "      - game.lobby#JOIN-01", ...extra.map((id) => `      - game.lives#${id}`),
+      "transitions:",
+      "  eliminate-by-gravel:", "    concept: player", "    axis: life", "    from: alive", "    to: eliminated", "    rules:", "      - game.arena#GRAVEL-02",
+      "  eliminate-by-fall:", "    concept: player", "    axis: life", "    from: alive", "    to: eliminated", "    rules:", "      - game.fall#FALL-01", "      - game.score#SCORE-01", "```",
+    ]),
+  });
+  const commit = git(dir, "rev-parse", "HEAD").trim();
+  const text = "Gravel that lands on a player eliminates the player.";
+  const sources = [{ path: "src/arena/gravel.ts", lines: [2, 2], quote: GRAVEL }];
+  put(dir, {
+    [evidencePath("game.arena")]: serializeEvidence({ schema: 1, document: "game.arena", rules: { "GRAVEL-02": { origin: "document", commit, time: "2026-01-02T03:04:05.000Z", model: "test", digest: digestText(text), sources, tests: [] } }, rejected: [] } as unknown as EvidenceFile),
+    ...domainEvidence("game.domain", commit, { player: [{ path: "src/player/life.ts", lines: [1, 1], quote: PLAYER }] }, { "eliminate-by-gravel": sources, "eliminate-by-fall": [{ path: "src/fall/main.ts", lines: [2, 2], quote: FALL }] }),
+  });
+  commitAll(dir);
+  const checked = await run(dir, "check");
+  assert.equal(checked.code, 0, checked.out);
+  assert.equal((await run(dir, "sync")).code, 0);
+  const project = await resolveProject(dir);
+  return {
+    dir,
+    change: (message) => {
+      put(dir, { "src/arena/gravel.ts": body(STUN) });
+      const commit = commitAll(dir);
+      if (message !== undefined) git(dir, "commit", "-q", "--amend", "-m", message);
+      return message === undefined ? commit : git(dir, "rev-parse", "HEAD").trim();
+    },
+    sync: (...responses) => syncCommits(project, { yes: true, env: { ...process.env, [REPLAY_VARIABLE]: answers(...responses) } }),
+  };
+}
+const STUNNED = { path: "src/arena/gravel.ts", lines: [2, 2], quote: STUN };
+const gravelAnswer = (domain?: unknown): Record<string, unknown> => ({
+  findings: [{ doc: "game.arena", rule: "GRAVEL-02", kind: "behavior_changed", before: "Gravel eliminated the player.", after: "Gravel stuns the player.", evidence: [STUNNED], tests: [], proposed: { text: "Gravel that lands on a player stuns the player.", example: "Ann is hit and stunned." } }],
+  ...(domain === undefined ? {} : { domain }),
+});
+const gravelModel = {
+  concepts: [{ slug: "player", kind: "entity", state: [{ name: "life", values: ["alive", "stunned"] }], evidence: [] }],
+  actors: [],
+  transitions: [{ slug: "stun-by-gravel", concept: "player", axis: "life", from: ["alive"], to: "stunned", rules: ["game.arena#GRAVEL-02"], evidence: [STUNNED] }],
+  removed: [{ type: "transition", slug: "eliminate-by-gravel" }],
+};
+const modelOf = (dir: string) => parseDocument(Buffer.from(readText(dir, "specs/game/domain.md")), "specs/game/domain.md").model!;
+const domainOf = (dir: string) => {
+  const file = parseEvidence(readFileSync(join(dir, evidencePath("game.domain"))), "game.domain");
+  assert.ok(file.ok);
+  return file.file.domain!;
+};
+
+test("ONT-01: a one-line change to the cited code of a transition on a hub concept sends its own request and one for all linked rules", async () => {
+  const { change, sync } = await game();
+  change();
+  const report = await sync(gravelAnswer(), { findings: [] });
+  // Not fall, score or chat: player's other transitions are a second hop, and naming a player is no link.
+  assert.deepEqual(report.plan!.documents.map((d) => [d.id, d.files, d.context, d.candidates, d.mentioned]), [
+    ["game.arena", ["src/arena/gravel.ts"], ["src/arena/gravel.ts"], 1, []],
+    ["game.lives", ["src/arena/gravel.ts"], [], 1, ["LIFE-01"]],
+    ["game.lobby", ["src/arena/gravel.ts"], [], 1, ["JOIN-01"]],
+  ]);
+  assert.equal(requestsOf(report), 2);
+  assert.deepEqual(report.documents.map((d) => [d.id, d.state, d.unchanged, d.unreported]), [
+    ["game.arena", "written", [], []],
+    ["game.lives", "unchanged", ["game.lives#LIFE-01"], []],
+    ["game.lobby", "unchanged", ["game.lobby#JOIN-01"], []],
+  ]);
+  assert.deepEqual([report.notAnalyzed, report.write.evidenceRejected, report.checkpoint.advanced], [[], [], true]);
+});
+
+test("ONT-01: a changed file whose cited lines did not change touches nothing, and a touched concept brings in the rules of its transitions", async () => {
+  const { dir, sync } = await game();
+  // Far enough below the cited line that its hunk does not reach it. It names the player, which is no reason to ask.
+  put(dir, { "src/arena/gravel.ts": `${body(GRAVEL)}export const player = "player";\n` });
+  commitAll(dir);
+  const plain = await sync({ findings: [unchangedRule("game.arena", "GRAVEL-02")] });
+  assert.deepEqual([plain.plan!.documents.map((d) => d.id), requestsOf(plain)], [["game.arena"], 1]);
+
+  put(dir, { "src/player/life.ts": 'export type Life = "alive" | "eliminated" | "stunned";\n' });
+  commitAll(dir);
+  const concept = await sync({ findings: [] });
+  assert.deepEqual(concept.plan!.documents.map((d) => [d.id, d.mentioned]), [["game.arena", ["GRAVEL-02"]], ["game.fall", ["FALL-01"]], ["game.lives", ["LIFE-01"]], ["game.lobby", ["JOIN-01"]], ["game.score", ["SCORE-01"]]]);
+  assert.equal(requestsOf(concept), 1);
+});
+
+test("ONT-01: linked rules beyond the limit are left out and named, and a document named in the change keeps its own request and result", async () => {
+  const { change, sync } = await game({ invariants: 35 });
+  change("stun instead, see game.lives#LIFE-02");
+  const report = await sync(gravelAnswer(), { findings: [unchangedRule("game.lives", "LIFE-02")] }, { findings: [] });
+  assert.equal(requestsOf(report), 3);
+  const lives = report.documents.find((d) => d.id === "game.lives")!;
+  // LIFE-01, JOIN-01 and 28 more make 30; LIFE-02 was asked about in the request the commit message brought.
+  assert.deepEqual([lives.state, lives.unchanged.length, lives.unchanged[0], lives.unreported], ["unchanged", 30, "game.lives#LIFE-02", []]);
+  assert.equal(report.plan!.documents.find((d) => d.id === "game.lives")!.candidates, 30);
+  assert.equal(report.notAnalyzed.length, 1);
+  assert.match(report.notAnalyzed[0]!.reason, /^7 more than the 30 one sync asks about on that ground were not asked about: game\.lives#SAFE-38, /);
+  assert.equal(report.checkpoint.advanced, true);
+});
+
+test("ONT-01: when the request about linked rules gets no answer, the checkpoint stays and the other document is written", async () => {
+  const { change, sync } = await game();
+  change();
+  const report = await sync(gravelAnswer(), { nonsense: true });
+  assert.deepEqual([report.outcome, report.checkpoint.advanced, report.documents.map((d) => [d.id, d.state])], ["not-analyzed", false, [["game.arena", "written"], ["game.lives", "not-analyzed"], ["game.lobby", "not-analyzed"]]]);
+  assert.match(report.reason!, /for 2 of 3 documents/);
+});
+
+test("ONT-01: the request about linked rules asks only whether they hold, and wants no new rules", () => {
+  const input = { hunks: [], files: [], candidates: [{ doc: "game.lives", id: "LIFE-01", text: "A player has one life.", examples: [] }], documents: [], commits: [] };
+  const linked = syncRequest.render({ ...input, linkedOnly: true }, "N").prompt;
+  assert.match(linked, /whether each rule still holds given the diff/);
+  assert.match(linked, /do not propose new rules/);
+  assert.match(linked, /A rule you leave out counts as unchanged/);
+  assert.doesNotMatch(linked, /behavior_new|exactly one finding per rule/);
+  const own = syncRequest.render(input, "N").prompt;
+  assert.match(own, /exactly one finding per rule, plus one per new behavior/);
+  assert.match(own, /- behavior_new:/);
+});
+
+test("ONT-01: sync keeps a transition and the states a confirmed or disputed rule governs, and drops only the citation that is gone", async () => {
+  const { dir, change, sync } = await game();
+  change();
+  const report = await sync(gravelAnswer(gravelModel), { findings: [] });
+  assert.equal(report.outcome, "written", JSON.stringify([report.reason, report.errors]));
+  assert.match(readText(dir, "specs/game/arena.md"), /- \[GRAVEL-02\] \{disputed\} Gravel that lands on a player eliminates/);
+  const shape = (): unknown => modelOf(dir).transitions.map((t) => [t.slug, t.from.map((v) => v.value), t.to?.value, t.rules.map((v) => v.value)]);
+  const expected = [
+    ["eliminate-by-gravel", ["alive"], "eliminated", ["game.arena#GRAVEL-02"]],
+    ["eliminate-by-fall", ["alive"], "eliminated", ["game.fall#FALL-01", "game.score#SCORE-01"]],
+    ["stun-by-gravel", ["alive"], "stunned", ["game.arena#GRAVEL-02"]],
+  ];
+  assert.deepEqual(shape(), expected);
+  assert.deepEqual(modelOf(dir).concepts[0]!.state[0]!.values.map((v) => v.value), ["alive", "eliminated", "stunned"]);
+  assert.deepEqual(Object.keys(domainOf(dir).transitions).sort(), ["eliminate-by-fall", "stun-by-gravel"]);
+  assert.deepEqual(report.write.evidenceRejected.map((e) => `${e.rule}: ${e.reason}`), [
+    'the domain model, concept player, state axis life: "eliminated" stays: game.lives#LIFE-01, which it points to, is confirmed',
+    "the domain model, transition eliminate-by-gravel, removal: it stays: game.arena#GRAVEL-02, which it points to, is confirmed; only its citation of src/arena/gravel.ts:2-2, which no longer holds, was dropped",
+  ]);
+  commitAll(dir);
+
+  // Now the rule is disputed. Rewriting the endpoints is refused as well.
+  const DAZED = 'if (hit(gravel, player)) player.life = "dazed";';
+  put(dir, { "src/arena/gravel.ts": body(DAZED) });
+  commitAll(dir);
+  const again = await sync({ findings: [unchangedRule("game.arena", "GRAVEL-02")], domain: { concepts: [], actors: [], transitions: [{ slug: "eliminate-by-gravel", concept: "player", axis: "life", from: ["alive"], to: "stunned", evidence: [{ ...STUNNED, quote: DAZED }] }] } }, { findings: [] });
+  assert.deepEqual(shape(), expected);
+  assert.deepEqual(again.write.evidenceRejected.map((e) => `${e.rule}: ${e.reason}`), ["the domain model, transition eliminate-by-gravel: it stays as it is: game.arena#GRAVEL-02, which it points to, is disputed"]);
+});
+
+test("ONT-01: sync takes a transition out of the Model when its code is gone and only observed rules govern it", async () => {
+  const { dir, change, sync } = await game({ label: "observed" });
+  change();
+  const report = await sync(gravelAnswer(gravelModel), { findings: [] });
+  assert.equal(report.outcome, "written", JSON.stringify([report.reason, report.errors]));
+  assert.deepEqual(modelOf(dir).transitions.map((t) => t.slug), ["eliminate-by-fall", "stun-by-gravel"]);
 });

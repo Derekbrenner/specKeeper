@@ -12,7 +12,7 @@
  */
 import { REFINES } from "../authoring/common.ts";
 import { DECISIONS_HEADING, DECISIONS_INTENT, DECISIONS_TITLE, QUESTIONS_HEADING, decisionsOf, defaultDecisionsId, splitEntries } from "../authoring/decisions.ts";
-import { activeRules, archivedRules, buildSpecSet, examplesFor, formatAddress, isBarePrefix, nextLocalId, parseAddress, parseLocalId, tagsFor, usedLocalIds } from "../documents/index.ts";
+import { MODEL_SECTION, activeRules, archivedRules, buildSpecSet, examplesFor, formatAddress, isBarePrefix, nextLocalId, parseAddress, parseLocalId, tagsFor, usedLocalIds } from "../documents/index.ts";
 import type { DocumentKind, LinkRel, SpecDocument, SpecItem, SpecSet, Tags } from "../documents/index.ts";
 import { isRuleSection } from "../edits/index.ts";
 import { digestText, evidencePath, parseEvidence, ruleProvenance, spentIds } from "../evidence/index.ts";
@@ -267,9 +267,11 @@ function check(answer: AuditResponse, spec: AuditSpec): { accepted: Accepted[]; 
     /** Why rules cannot go into a document. */
     const targetProblem = (id: string): string | null => {
       const doc = spec.byId.get(id);
-      if (doc) return isDecisions(doc) ? `${id} records decisions and holds no rules` : null;
+      // The Model points to rules; they stay in the documents that own them, with their addresses (ONT-01).
+      if (doc) return isDecisions(doc) ? `${id} records decisions and holds no rules` : doc.document.meta!.kind === "domain" ? `${id} holds the domain model and no rules: a rule stays in the document that owns it, and the model points to it` : null;
       if (spec.set.byId.has(id)) return `the document ${id} cannot be read without errors; run \`speckeeper check\``;
       if (!declared.has(id)) return `no document has the ID ${id}, and the answer does not describe a new one`;
+      if ((declared.get(id)!.kind as string) === "domain") return `${id} would be a domain document, which holds the model and no rules`;
       const path = documentPathFor(spec.specRoot, id);
       return spec.set.documents.some((d) => d.path === path) || spec.file(path) !== null ? `the new document ${id} would be ${path}, which exists` : null;
     };
@@ -398,7 +400,7 @@ function undeletable(doc: AuditDoc): string | null {
   const persons = doc.rules.filter(decided);
   if (persons.length > 0) return `holds ${persons.map((r) => r.address).join(", ")}, which ${persons.length === 1 ? "is" : "are"} a person's decision`;
   if (document.status !== "draft") return `is ${document.status}`;
-  if (document.meta!.kind === "decision" || document.meta!.kind === "product") return `is of kind ${document.meta!.kind}`;
+  if (document.meta!.kind === "decision" || document.meta!.kind === "product" || document.meta!.kind === "domain") return `is of kind ${document.meta!.kind}`;
   if (archivedRules(document).length > 0) return "holds archived rules";
   if ((doc.evidence?.removed ?? []).length > 0) return "has code to remove on record";
   if (doc.rules.length !== document.rules.length) return "has rules without a usable ID; run `speckeeper check`";
@@ -778,6 +780,57 @@ function build(accepted: readonly Accepted[], declared: ReadonlyMap<string, Prop
       const named = (body.match(ADDRESS) ?? []).filter((a) => renamed.has(a));
       if (named.length === 0 || d.document.sections.filter((o) => o.name === s.name).length > 1) continue;
       touch(new Set(named.flatMap((a) => [...moversOf.get(a)!])), d.id).prose.set(s.name, followText(body, renamed));
+    }
+  }
+
+  // 7b. The domain model's pointers go with the rules they name (ONT-01): a rule that has another address now is named by
+  // it, and one that was removed for good is taken off the list, in the same group as the correction that did it. The
+  // YAML is edited where the pointer stands, so that every other byte of it stays.
+  const domain = spec.set.domain;
+  if (domain && domain.document.id !== null && spec.byId.has(domain.document.id) && !deleted.has(domain.document.id)) {
+    const { document, model } = domain;
+    const section = document.sections.find((o) => o.name === MODEL_SECTION);
+    const bytes = Buffer.from(document.bytes);
+    const cuts: { start: number; end: number; text: string }[] = [];
+    const by = new Set<number>();
+    const lineOf = (at: number): { start: number; end: number; text: string } => {
+      const start = bytes.lastIndexOf(10, at - 1) + 1;
+      const next = bytes.indexOf(10, at);
+      const end = next < 0 ? bytes.length : next + 1;
+      return { start, end, text: bytes.subarray(start, end).toString("utf8") };
+    };
+    for (const list of [...model.concepts.map((c) => c.invariants), ...model.transitions.map((t) => t.rules)]) {
+      const leaving = list.filter((p) => removedForGood.has(p.value));
+      for (const p of list) {
+        const movers = moversOf.get(p.value);
+        if (!movers) continue;
+        if (!removedForGood.has(p.value)) {
+          const to = renamed.get(p.value);
+          if (to === undefined) continue;
+          for (const i of movers) by.add(i);
+          cuts.push({ start: p.span.start, end: p.span.end, text: to });
+          continue;
+        }
+        // Only an item on a line of its own can be taken out without reading the YAML again; the key goes with its last item.
+        const line = lineOf(p.span.start);
+        const key = leaving.length === list.length ? lineOf(lineOf(list[0]!.span.start).start - 1) : null;
+        const plain = /^\s*-\s*["']?[^\s"']+["']?\s*$/.test(line.text) && (key === null || (list.every((o) => lineOf(o.span.start).start >= key.end) && /^\s*(?:invariants|rules):\s*$/.test(key.text)));
+        if (!plain) {
+          for (const i of movers) failed.set(i, `${document.id} names ${p.value} in its model in a way that cannot be taken out by a program; take the pointer out first`);
+          continue;
+        }
+        for (const i of movers) by.add(i);
+        cuts.push({ start: line.start, end: line.end, text: "" });
+        if (key !== null && !cuts.some((c) => c.start === key.start)) cuts.push({ start: key.start, end: key.end, text: "" });
+      }
+    }
+    if (section && cuts.length > 0 && failed.size === 0) {
+      let body = Buffer.from(bytes.subarray(section.headingSpan.end, section.span.end));
+      for (const c of [...cuts].sort((a, b) => b.start - a.start)) {
+        const [from, to] = [c.start - section.headingSpan.end, c.end - section.headingSpan.end];
+        body = Buffer.concat([body.subarray(0, from), Buffer.from(c.text, "utf8"), body.subarray(to)]);
+      }
+      touch(by, document.id!).prose.set(MODEL_SECTION, body.toString("utf8").replace(/\r\n?/g, "\n").replace(/^\n+/, "").replace(/\s+$/, ""));
     }
   }
 

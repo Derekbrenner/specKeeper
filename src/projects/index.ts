@@ -1,8 +1,7 @@
 /**
  * The tracked projects as `speckeeper mcp` and `speckeeper projects` see
  * them: read from the registry the browser workspace keeps
- * (server/registry.ts), never changed. Tracking a project stays a person's
- * act in the workspace.
+ * (server/registry.ts), never changed here. Adding to it is in track.ts.
  *
  * The registry's own `openRegistry` is not used to read it, because it moves
  * a damaged file aside. That is right for the workspace, which tells the

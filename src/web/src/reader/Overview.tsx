@@ -146,6 +146,61 @@ export function AuditButton(): ReactNode {
   );
 }
 
+/**
+ * Starts `speckeeper domain` (ONT-04): the domain model is written, or
+ * refreshed, from the rules there are and the lines they cite. No import
+ * runs and no rule changes. Like the audit button, pressing sends nothing:
+ * the run waits on its own page with what it would send and the estimated
+ * cost, and once that is approved it runs in the background and asks
+ * nothing further. Nothing it writes is put before anybody for approval.
+ * `bare` is the button alone, for the World view.
+ */
+export function DomainButton({ has, bare = false }: { has: boolean; bare?: boolean }): ReactNode {
+  const { running } = useLiveRuns();
+  const atWork = running[0];
+  const [state, setState] = useState<Auditing>({ at: "idle" });
+  const start = (acceptNoUndo: boolean): void => {
+    const request: StartRunRequest = { command: "domain", ...(acceptNoUndo ? { acceptNoUndo: true } : {}) };
+    setState({ at: "sending" });
+    postJson(scoped(API.startRun), request, StartRunResponseSchema).then(
+      (started) => (started.run !== null ? navigate(runRoute(started.run.id)) : setState({ at: "nothing", message: started.nothing ?? "there are no rules to make it from" })),
+      (e: unknown) => setState({ at: "failed", message: failure(e), noGit: /not in a Git repository/.test(failure(e)) }),
+    );
+  };
+  const label = has ? "Refresh the domain model…" : "Build the domain model…";
+  const button = <button type="button" className={QUIET} disabled={state.at === "sending" || atWork !== undefined} onClick={() => start(false)} data-domain-button={has ? "refresh" : "build"}>{state.at === "sending" ? "Preparing…" : label}</button>;
+  const said = (
+    <>
+      {atWork ? <p className="mt-2 text-xs text-muted">A run is at work here, <a className="ref" href={formatRoute(runRoute(atWork.id))}><span className="font-mono">{asked(atWork)}</span></a>, so this cannot start until it ends.</p> : null}
+      {state.at === "nothing" ? <p role="status" className="mt-2 text-sm text-muted [overflow-wrap:anywhere]">Nothing was started: {state.message}.</p> : null}
+      {state.at === "failed" ? (
+        <div role="alert" className="mt-2 text-sm leading-relaxed [overflow-wrap:anywhere]">
+          <p className="text-error"><span className="font-semibold">The run was not started.</span> {state.message}</p>
+          {state.noGit ? <button type="button" className={`${QUIET} mt-2`} onClick={() => start(true)} data-domain-no-git="">{has ? "Refresh" : "Build"} it all the same: I accept that Git cannot undo it</button> : null}
+        </div>
+      ) : null}
+    </>
+  );
+  if (bare) return <div data-domain-start="bare">{button}{said}</div>;
+  return (
+    <section className="mt-6 rounded-lg border border-line bg-surface px-4 py-3.5" aria-label={has ? "Refresh the domain model" : "Build the domain model"} data-domain-start="">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-72">
+          <h3 className="text-[13px] font-semibold uppercase tracking-wider text-muted">Domain model</h3>
+          <p className="mt-1 text-xs leading-relaxed text-muted">
+            {has
+              ? "A model reads the rules and the lines of code they cite, with the domain model there is, and adds what is missing: concepts, their states, actors and transitions. Entries keep their names."
+              : "A model reads the rules and the lines of code they cite and writes the domain model from them: the concepts, their states, the actors and the transitions the World view draws."}{" "}
+            No import runs and no rule is reworded, moved or removed. You see what would be sent and the estimated cost first; after that it runs in the background and asks nothing further. Every entry is checked mechanically, and what does not hold is dropped and listed on the run's page.
+          </p>
+        </div>
+        {button}
+      </div>
+      {said}
+    </section>
+  );
+}
+
 export function Overview({ summary, onFilter }: { summary: ProjectSummary; onFilter: (label: RuleLabel) => void }): ReactNode {
   const { totals, project, groups, attention } = summary;
   const attentionCount =
@@ -231,6 +286,7 @@ export function Overview({ summary, onFilter }: { summary: ProjectSummary; onFil
       ) : null}
 
       {totals.rules.confirmed + totals.rules.observed + totals.rules.disputed > 0 ? <AuditButton /> : null}
+      {totals.rules.confirmed + totals.rules.observed + totals.rules.disputed > 0 ? <DomainButton has={summary.domain.docKey !== null} /> : null}
 
       <section className="mt-9">
         <h3 className="mb-3 flex items-baseline gap-3 border-b border-line pb-1.5 text-[13px] font-semibold uppercase tracking-wider text-muted">

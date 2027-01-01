@@ -5,6 +5,7 @@ import {
   EvidenceFileSchema,
   digestText,
   inspectEvidence,
+  isEmptyEvidence,
   mayRewrite,
   parseEvidence,
   repairEvidence,
@@ -151,4 +152,38 @@ test("CHECK-01: comparisons are optional, have one serialization, and stay when 
   }
   const reworded = supplant(entry("A.", { checks: [check] }), { id: "A-01", text: "A.", time: context.time });
   assert.deepEqual([reworded.tests, reworded.checks], [[], [check]]);
+});
+
+test("ONT-02: the code a domain model cites survives a round trip, by slug in order, and an evidence file may hold nothing else", () => {
+  const cite = (path: string, quote: string) => ({ commit: COMMIT, time: "2026-01-02T03:04:05.000Z", sources: [{ path, lines: [3, 9] as [number, number], quote }] });
+  const domain: EvidenceFile = {
+    schema: 1,
+    document: "app.domain",
+    rules: {},
+    rejected: [],
+    domain: {
+      concepts: { requirement: cite("src/documents/document.ts", "readonly label"), document: { commit: "unknown", time: null, sources: [{ path: "src/documents/document.ts", lines: [1, 2] }] } },
+      transitions: { confirm: cite("src/review/confirm.ts", "setMarker") },
+    },
+  };
+  const text = serializeEvidence(domain);
+  assert.deepEqual(parseEvidence(text, "app.domain"), { ok: true, file: domain });
+  assert.equal(serializeEvidence((parseEvidence(text, "app.domain") as { file: EvidenceFile }).file), text);
+  // Slugs in order and keys in schema order, so equal content is equal bytes.
+  const scrambled: EvidenceFile = { ...domain, domain: { transitions: domain.domain!.transitions, concepts: { requirement: { sources: [{ quote: "readonly label", lines: [3, 9], path: "src/documents/document.ts" }], time: "2026-01-02T03:04:05.000Z", commit: COMMIT }, document: domain.domain!.concepts["document"]! } } };
+  assert.equal(serializeEvidence(scrambled), text);
+  assert.deepEqual(Object.keys(JSON.parse(text).domain.concepts), ["document", "requirement"]);
+  assert.ok(text.indexOf('"concepts"') < text.indexOf('"transitions"'));
+  // It is not empty while a concept cites code, and it is once none does: then the key is left out.
+  assert.equal(isEmptyEvidence(domain), false);
+  const none: EvidenceFile = { ...domain, domain: { concepts: {}, transitions: {} } };
+  assert.equal(isEmptyEvidence(none), true);
+  assert.equal("domain" in JSON.parse(serializeEvidence(none)), false);
+  // Beside rules it is written after them and leaves them as they are.
+  const both = serializeEvidence({ ...file({ "A-01": entry("A.") }), document: "app.domain", domain: domain.domain! });
+  assert.deepEqual(Object.keys(JSON.parse(both)), ["schema", "document", "rules", "domain"]);
+  assert.equal(JSON.stringify(JSON.parse(both).rules), JSON.stringify(JSON.parse(serializeEvidence(file({ "A-01": entry("A.") }))).rules));
+  // An entry that cites nothing, or a field it does not have, is refused.
+  assert.equal(parseEvidence(JSON.stringify({ ...domain, domain: { concepts: { requirement: { commit: COMMIT, time: null, sources: [] } } } }), "app.domain").ok, false);
+  assert.equal(parseEvidence(JSON.stringify({ ...domain, domain: { concepts: { requirement: { ...cite("a.ts", "x"), approved: true } } } }), "app.domain").ok, false);
 });

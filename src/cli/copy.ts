@@ -3,7 +3,7 @@ import type { CopyReport, DisputedSide } from "../requirements/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
-import { resolveProject } from "./project.ts";
+import { resolveProject, track, trackedLine } from "./project.ts";
 import { plural, printable } from "./text.ts";
 import { WRITE_FLAGS, parseFlags, writeOptions } from "./write.ts";
 
@@ -34,6 +34,8 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   if (!(DISPUTED_SIDES as readonly string[]).includes(values.disputed)) throw new UsageError(`--disputed must be one of ${DISPUTED_SIDES.join(", ")}`);
   const { allowDirty: _, ...options } = writeOptions(io, values);
   const report = await copyRequirements(await resolveProject(io.cwd), { to: values.to, cwd: io.cwd, disputed: values.disputed as DisputedSide }, options);
+  const line = report.outcome === "copied" ? trackedLine(track(io, report.destination.projectRoot)) : null;
+  if (line !== null && !values.json) io.stderr(printable(`${line}\n`));
   io.stdout(values.json ? JSON.stringify(report, null, 2) + "\n" : formatCopyReport(report));
   return report.ok ? EXIT_OK : EXIT_FAILED;
 }

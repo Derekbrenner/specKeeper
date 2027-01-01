@@ -106,7 +106,7 @@ test("the playbook is one text, served by the tool, the prompt, the command line
   const tools = (await client.request("tools/list")).result.tools as Obj[];
   assert.equal(tools[0]!.name, PLAYBOOK_TOOL);
   assert.match(tools[0]!.description, /^Start here when asked to document, describe or specify a project or application with SpecKeeper/);
-  for (const name of ["list_documents", "get_document", "write_document", "add_requirements", "move_requirements", "remove_document", "list_decisions", "record_decisions", "adopt_edits", "check_spec"]) {
+  for (const name of ["list_documents", "get_document", "write_document", "add_requirements", "move_requirements", "remove_document", "list_decisions", "record_decisions", "load_world", "list_domain", "record_domain", "inspect_concept", "check_impact", "adopt_edits", "check_spec"]) {
     const tool = tools.find((t) => t.name === name);
     assert.ok(tool, `${name} is offered`);
     assert.match(tool.description, /^Use it /, `${name} starts with when to use it`);
@@ -140,6 +140,20 @@ test("the playbook is one text, served by the tool, the prompt, the command line
 
   // And the text says what it must.
   for (const needed of [/Never edit anything under `\.speckeeper\/`/, /adopt_edits/, /`product`/, /`behavior`/, /`architecture`/, /`implementation`/, /`decision`/, /rewritten in another language/, /refines/, /Open questions/, /Only a person confirms/, /README is a claim/, /check_spec/]) assert.match(PLAYBOOK, needed);
+  // ONT-03: the domain model comes right after reading the code and before the feature documents, and rules are pointed to, not moved.
+  for (const needed of [/`domain`/, /3\. Record the domain model with `record_domain`/, /Record it right after reading the code, then write every rule in its canonical names/, /stored state apart from derived properties, the actors, and the transitions/, /Rules stay in the feature documents that own them/, /point to them by address from a concept's `invariants` and a transition's `rules`, and never move a rule into `app\.domain`/, /Update the model whenever a change touches it/]) assert.match(PLAYBOOK, needed);
+  assert.ok(PLAYBOOK.indexOf("3. Record the domain model") < PLAYBOOK.indexOf("4. Create each document"), "the model comes before the feature documents");
+  // The same direction in the server's opening instructions and in the headless job, and none of them waits for a person.
+  for (const told of [client.init.instructions, describePrompt()]) {
+    assert.match(told, /Record the domain model .*record_domain.* right after reading the code/);
+    assert.match(told, /point to (it|them) by address from (its )?invariants and transitions/);
+  }
+  assert.match(PLAYBOOK_POINTER, /keep each rule in the feature document that owns it/);
+  assert.match(describePrompt(), /never move a rule into the domain document/);
+  assert.doesNotMatch(tools.find((t) => t.name === "record_domain")!.description + tools.find((t) => t.name === "list_domain")!.description, /ask the user|confirm/i);
+  assert.match(tools.find((t) => t.name === "record_domain")!.description, /wait for nobody's approval/);
+  assert.match(tools.find((t) => t.name === "check_spec")!.description, /no-domain-document.*alias-in-rule.*unreachable-state.*superseded-model-rule.*domain-source-stale/);
+  assert.match(tools.find((t) => t.name === "write_document")!.description, /domain \(the one document whose Model/);
   assert.ok(PLAYBOOK.split(/\s+/).length < 1700, "the playbook stays short enough to act on");
 
   // A folder that is not set up is told what to do, by the same tool.
@@ -157,6 +171,15 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
   const dir = project();
   const client = await connect(dir);
   await ok(client, PLAYBOOK_TOOL);
+
+  // The domain model first, right after reading the code: what the rules will be about, with the code that shows it.
+  const model = await ok(client, "record_domain", {
+    document: "app.domain",
+    concepts: [{ slug: "link", kind: "entity", identity: "Its web address and the moment it was saved.", sources: [cite(6, 6, "savedAt: Date.now()")] }],
+    actors: [{ slug: "user" }],
+    transitions: [{ slug: "save", concept: "link", actors: ["user"], sources: [cite(4, 9, "links.push(entry);")] }],
+  });
+  assert.deepEqual([model.document, model.path, model.document_created, model.results], ["app.domain", "specs/app/domain.md", true, [{ type: "concept", slug: "link", outcome: "added" }, { type: "actor", slug: "user", outcome: "added" }, { type: "transition", slug: "save", outcome: "added" }]]);
 
   // Documents, with their prose.
   const organized = "| Document | Question it answers | Needed for a rebuild |\n|---|---|---|\n| app.product | What is it for? | Yes |\n| app.links | How are links saved and found? | Yes |\n| app.architecture | What parts are there? | Yes |\n| app.implementation | What does today's version do exactly? | Only to match it |\n\nA rebuild is complete when every example in the first three documents holds.";
@@ -267,6 +290,17 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
   const wanted = await ok(client, "add_requirements", { document: "app.links", basis: "request", note: "asked for in chat", requirements: [{ prefix: "DELETE", text: "A saved link can be deleted.", examples: ["After deleting a link it is no longer listed."] }] });
   assert.deepEqual([wanted.label, wanted.status], ["confirmed", "unimplemented"]);
 
+  // The rules have addresses now: the model points to them where they live, and none moves into app.domain.
+  const wired = await ok(client, "record_domain", { concepts: [{ slug: "link", invariants: ["app.product#LOCAL-01"] }], transitions: [{ slug: "save", rules: ["app.links#SAVE-01", "app.links#SAVE-02"] }] });
+  assert.deepEqual(wired.results.map((r: Obj) => r.outcome), ["updated", "updated"]);
+  const pointed = await ok(client, "list_domain", { detail: ["rules"] });
+  assert.deepEqual(pointed.invariants.map((r: Obj) => [r.address, r.state, r.path, r.referenced_by]), [
+    ["app.product#LOCAL-01", "in-force", "specs/app/product.md", ["concept link"]],
+    ["app.links#SAVE-01", "in-force", "specs/app/links.md", ["transition save"]],
+    ["app.links#SAVE-02", "in-force", "specs/app/links.md", ["transition save"]],
+  ]);
+  assert.deepEqual((await ok(client, "get_document", { id: "app.domain" })).document.requirements, [], "the domain document holds no rule");
+
   // The check says what the playbook still expects.
   const early = await ok(client, "check_spec");
   assert.equal(early.ok, true);
@@ -340,6 +374,7 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
   assert.deepEqual(documents.map((d) => [d.id, d.kind, d.rules.observed, d.rules.confirmed]), [
     ["app.architecture", "architecture", 1, 0],
     ["app.decisions", "decision", 0, 0],
+    ["app.domain", "domain", 0, 0],
     ["app.implementation", "implementation", 2, 0],
     ["app.links", "behavior", 5, 1],
     ["app.product", "product", 1, 0],
@@ -348,7 +383,7 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
   assert.deepEqual([final.ok, final.counts.errors, final.advice, final.counts.decisions, final.counts.open_questions], [true, 0, [], 2, 1]);
   let out = "";
   assert.equal(await main(["check"], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} }), 0, out);
-  assert.match(out, /OK: 5 documents under specs\/, 0 errors/);
+  assert.match(out, /OK: 6 documents under specs\/, 0 errors/);
   const all = (await ok(client, "list_requirements", { status: ["any"] })).requirements as Obj[];
   assert.deepEqual(all.filter((r) => r.label === "observed").map((r) => [r.status, r.origin]).filter(([s, o]) => s !== "implemented" || o !== "agent"), []);
   assert.deepEqual(all.filter((r) => r.label === "confirmed").map((r) => [r.address, r.status, r.origin]), [["app.links#DELETE-01", "unimplemented", "agent"]]);
@@ -356,7 +391,7 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
   // Every write was a run of its tool, by the client that made it; the move recorded both addresses.
   const { runs } = await listRuns(await resolveProject(dir), { limit: 100 });
   assert.ok(runs.length >= 15);
-  assert.deepEqual([...new Set(runs.map((r) => r.command))].sort(), ["mcp.add_requirements", "mcp.move_requirements", "mcp.record_decisions", "mcp.remove_document", "mcp.write_document"]);
+  assert.deepEqual([...new Set(runs.map((r) => r.command))].sort(), ["mcp.add_requirements", "mcp.move_requirements", "mcp.record_decisions", "mcp.record_domain", "mcp.remove_document", "mcp.write_document"]);
   // The two refusals that got as far as a write are on record too: the file a person had edited, and the document others link to.
   assert.deepEqual(runs.filter((r) => r.outcome !== "succeeded").map((r) => [r.command, r.outcome]).sort(), [["mcp.remove_document", "failed"], ["mcp.write_document", "failed"]]);
   const move = runs.find((r) => r.command === "mcp.move_requirements" && r.touched.some((t) => t.other === "app.links#TAG-02"))!;
@@ -546,4 +581,49 @@ test("BATCH-05, PROSE-04: add_requirements and speckeeper add put a rule into a 
     { name: "Timers", description: "", rules: ["TIMER-01"] },
   ]);
   assert.equal(after.requirements.find((r: Obj) => r.address === "combat.bombs#TIMER-01").subsection, "Timers");
+});
+
+test("SKILL-03: the reading skill starts at the domain model, opens rules and documents last, is the same text from the tool and the command line, and the other two point to it", async () => {
+  const dir = repository({ "a.js": "export const a = 1;\n" });
+  const client = await connect(dir);
+  const skill = readFileSync(new URL("../.claude/skills/spec-read/SKILL.md", import.meta.url), "utf8");
+  let out = "";
+  assert.equal(await main(["guide", "read"], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} }), 0);
+  assert.deepEqual([(await ok(client, WORKFLOW_TOOL, { workflow: "read" })).text, out], [skill, skill]);
+  assert.match(skill, /^---\nname: spec-read\n/);
+  const at = (name: string): number => skill.indexOf(`\`${name}\``);
+  assert.ok(at("load_world") > 0 && at("load_world") < at("get_context") && at("get_context") < at("get_requirement") && at("get_requirement") < at("get_document"), "the world, then the part, then the rule, then the document");
+  assert.match(skill, /nobody's approval/);
+  assert.match(client.init.instructions, /use the skill spec-read/);
+  for (const other of ["plan", "build"]) assert.match(readFileSync(new URL(`../.claude/skills/spec-${other}/SKILL.md`, import.meta.url), "utf8"), /The `spec-read` skill says how to read the rest/);
+});
+
+test("ONT-01: the planning and building skills start with list_domain and check_impact, keep the model with record_domain without waiting for anyone, check the invariants at each slice review, and are the same text from the tool and the command line", async () => {
+  const dir = repository({ "a.js": "export const a = 1;\n" });
+  const client = await connect(dir);
+  const served: Record<string, string> = {};
+  for (const workflow of ["plan", "build"] as const) {
+    const skill = readFileSync(new URL(`../.claude/skills/spec-${workflow}/SKILL.md`, import.meta.url), "utf8");
+    let out = "";
+    assert.equal(await main(["guide", workflow], { cwd: dir, stdout: (t) => (out += t), stderr: () => {} }), 0);
+    assert.deepEqual([(await ok(client, WORKFLOW_TOOL, { workflow })).text, out], [skill, skill]);
+    served[workflow] = skill;
+    // Both read the model and what the change puts at stake before anything else of the specification.
+    const steps = skill.slice(skill.indexOf(workflow === "plan" ? "## 1. Read what is there" : "## Before you start"));
+    const first = (name: string): number => steps.indexOf(`\`${name}\``);
+    assert.ok(first("list_domain") > 0 && first("list_domain") < first("check_impact"), `${workflow}: list_domain, then check_impact`);
+    for (const later of ["list_documents", "list_requirements", "get_context", "add_requirements", "mark_implemented"]) if (first(later) > 0) assert.ok(first("check_impact") < first(later), `${workflow}: check_impact comes before ${later}`);
+    assert.match(skill, /`load_world` is how to read the model into your context/);
+    assert.match(skill, /`record_domain`/);
+    assert.match(skill, /nobody's approval/);
+    assert.match(skill, /by address/);
+    assert.match(skill, /documents that own them/);
+  }
+  const plan = served["plan"]!;
+  assert.match(plan, /\| A new or changed concept, state value, actor or transition \| `record_domain`, after the rules it points to are saved: name them by address in `invariants` or in the transition's `rules` \|/);
+  assert.match(plan, /Feature rules stay in the feature documents that own them; the domain document only points to them\./);
+  const build = served["build"]!;
+  const review = build.slice(build.indexOf("## Review each slice"), build.indexOf("## When a rule turns out wrong"));
+  assert.match(review, /Check the invariants: read the changed code against every rule under `invariants` that `get_context` returns for the slice's files, and for its concepts with `check_impact`\./);
+  assert.match(review, /update the domain model with `record_domain`/);
 });

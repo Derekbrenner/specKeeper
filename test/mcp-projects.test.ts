@@ -282,13 +282,13 @@ test("a lock held in the target project stops a write there and nowhere else", a
   await client.close();
 });
 
-test("every tool but list_projects takes project, optional and described, and says what the default is", async () => {
+test("every tool but list_projects and add_project takes project, optional and described, and says what the default is", async () => {
   const client = await serve(project(), folder());
   const tools = (await client.request("tools/list", {}))["result"].tools as Obj[];
   for (const tool of tools) {
     assert.match(tool["description"], /the one the session's folder is in/);
     assert.equal(tool["inputSchema"].additionalProperties, false);
-    if (tool["name"] === "list_projects") continue;
+    if (tool["name"] === "list_projects" || tool["name"] === "add_project") continue;
     assert.match(tool["inputSchema"].properties.project.description, /id or exact name.*absolute path.*Default:/);
     assert.ok(!(tool["inputSchema"].required ?? []).includes("project"));
     if (!tool["annotations"].readOnlyHint) assert.match(tool["description"], /always pass project explicitly/);

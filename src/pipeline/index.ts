@@ -21,6 +21,11 @@
  * An import that ends with an audit gives it its own run and calls
  * `completeAudit` once that has finished. `undoableAudit` says whether
  * `undoAudit` has something to put back.
+ *
+ * `describeDomain` is `speckeeper domain`, started, approved, watched and
+ * stopped like `auditSpec`. What it wrote and dropped travels in the run's
+ * record as `domain`. The approval is of what is sent only: no result waits
+ * for anybody.
  */
 export { FOUND_ITEM, OFFLINE_REASON, documentCode } from "./document.ts";
 export type { ApprovalRequest, DocumentEvent, DocumentHooks, DocumentOptions, DocumentOutcome, DocumentPlan, DocumentReport, DocumentResult } from "./document.ts";
@@ -49,3 +54,5 @@ export { AUDIT_BUDGET_BYTES, auditSpec, completeAudit, refuseInterrupted } from 
 export type { AuditHooks, AuditOptions, AuditOutcome, AuditPlan, AuditReport } from "./audit.ts";
 export { undoAudit, undoableAudit } from "./audit-undo.ts";
 export type { UndoAuditHooks, UndoAuditOptions, UndoAuditReport, UndoOutcome } from "./audit-undo.ts";
+export { describeDomain, splitForDomain } from "./domain.ts";
+export type { DomainHooks, DomainOptions, DomainOutcome, DomainPlan, DomainReport } from "./domain.ts";

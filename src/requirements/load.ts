@@ -134,7 +134,7 @@ export async function coveredPaths(project: Pick<Project, "projectRoot">, paths:
     const problem = relativePathProblem(path);
     if (problem) throw new Error(`the path ${JSON.stringify(given)} ${problem}`);
     const found = await stat(join(project.projectRoot, path)).catch(() => null);
-    out.push({ path, tree: found === null || found.isDirectory() });
+    out.push({ path, tree: found === null || found.isDirectory(), ...(found === null ? { missing: true } : {}) });
   }
   return out;
 }

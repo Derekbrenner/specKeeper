@@ -7,7 +7,7 @@ import { NO_TAGS, readTags } from "./tags.ts";
 import type { FrontMatterTags } from "./tags.ts";
 
 export const SUPPORTED_SCHEMA = 1;
-export const DOCUMENT_KINDS = ["product", "behavior", "architecture", "implementation", "decision"] as const;
+export const DOCUMENT_KINDS = ["product", "domain", "behavior", "architecture", "implementation", "decision"] as const;
 export const DOCUMENT_STATUSES = ["draft", "accepted", "superseded", "retired"] as const;
 export const LINK_RELS = ["depends_on", "refines", "related_to"] as const;
 

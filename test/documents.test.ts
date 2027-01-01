@@ -159,3 +159,46 @@ test("DOC-14: the combined view puts a sub-section heading one level under Requi
   const empty = renderBook(buildSpecSet([parse(spec({ body: "## Requirements\n\n### Later\n\nNothing yet.\n" }))])).markdown;
   assert.ok(empty.includes("### Requirements\n#### Later\n\nNothing yet.\n"), empty);
 });
+
+test("ONT-01: a domain document keeps its rules under Requirements at their addresses, and the combined view shows its Model as written", () => {
+  const yaml = ["concepts:", "  bomb:", "    kind: entity", "    name: Bomb", "    state: {fuse: [lit, exploded]}", "    invariants: [game.domain#BOMB-01]"].join("\n");
+  const text = [
+    "---\nschema: 1\nid: game.domain\nkind: domain\nstatus: draft\ntitle: The game's words\n---\n",
+    "## Model\n",
+    "```yaml",
+    yaml,
+    "```\n",
+    "## Requirements",
+    "- [BOMB-01] {observed} A Bomb explodes once.",
+    "",
+    "### Fuses",
+    "- [FUSE-01] A fuse burns for three seconds.",
+    "",
+    "## Examples",
+    "- [FUSE-01] Lit on tick 0, the bomb explodes on tick 180.",
+    "",
+  ].join("\n");
+  const doc = parse(text, "specs/domain.md");
+  assertSpansExact(doc);
+  assert.deepEqual(doc.diagnostics.filter((d) => d.severity === "error"), []);
+  // The model is read beside the rules: IDs, labels, sub-sections and addresses are what they are in any document.
+  assert.deepEqual(doc.rules.map((r) => [r.id, r.label, r.subsection]), [
+    ["BOMB-01", "observed", null],
+    ["FUSE-01", "confirmed", "Fuses"],
+  ]);
+  assert.deepEqual(doc.sections.map((s) => [s.name, s.role]), [
+    ["Model", "other"],
+    ["Requirements", "requirements"],
+    ["Examples", "examples"],
+  ]);
+  assert.deepEqual(doc.model!.concepts.map((c) => [c.slug, c.name, c.invariants.map((i) => i.value)]), [["bomb", "Bomb", ["game.domain#BOMB-01"]]]);
+  const set = buildSpecSet([doc]);
+  assert.deepEqual(set.diagnostics.filter((d) => d.severity === "error"), []);
+  const resolved = resolveAddress(set, parseAddress("game.domain#FUSE-01")!);
+  assert.equal(resolved.ok && resolved.rule?.text, "A fuse burns for three seconds.");
+
+  const book = renderBook(set).markdown;
+  assert.ok(book.includes(`### Model\n\`\`\`yaml\n${yaml}\n\`\`\`\n`), book);
+  assert.ok(book.includes("game.domain · domain · draft · 1 confirmed, 1 observed, 0 disputed"), book);
+  assert.ok(book.includes("- **game.domain#BOMB-01** (observed) A Bomb explodes once."), book);
+});

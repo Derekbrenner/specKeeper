@@ -12,10 +12,10 @@
         {
           "path": "src/pipeline/audit.ts",
           "lines": [
-            478,
-            479
+            499,
+            502
           ],
-          "quote": "model.prepare(auditRequest, { documents: part, outline, questions, part: [i + 1, parts.length], items: itemsOf(part, loaded, model) } satisfies AuditInput),"
+          "quote": "model.prepare(auditRequest, {"
         }
       ],
       "tests": [
@@ -35,8 +35,9 @@
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T21:51:07.178Z",
-        "client": "claude-code 2.1.358"
+        "time": "2026-12-31T23:56:46.829Z",
+        "client": "claude-code 2.1.358",
+        "note": "Cited again after the domain model was added to the audit's request; the behavior is unchanged."
       }
     },
     "AUDIT-02": {
@@ -673,16 +674,66 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:cdbfc518d15ddd94b93fcd341ae0f0457070896f50df8b13045078fe07ddc3f3",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            590,
+            590
+          ],
+          "quote": "which was superseded, and names ${rule}, the rule in force, now"
+        },
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            615,
+            615
+          ],
+          "quote": "const wrote = await writeModel(project, { concepts, actors: checked.actors, transitions }, writing);"
+        },
+        {
+          "path": "src/pipeline/audit.ts",
+          "lines": [
+            623,
+            623
+          ],
+          "quote": "const wording = wordingChanges(after, evidenceAfter);"
+        },
+        {
+          "path": "src/pipeline/audit-plan.ts",
+          "lines": [
+            811,
+            811
+          ],
+          "quote": "cuts.push({ start: p.span.start, end: p.span.end, text: to });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/audit.test.ts",
+          "name": "ONT-01: an audit gives observed rules the canonical name, links a rule under a concept without moving it, and moves a superseded pointer to the rule in force"
+        },
+        {
+          "path": "test/audit.test.ts",
+          "name": "ONT-01: the Model's pointers follow a rule an audit merges or removes, in the same group, and no rule goes into the domain document"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:37:56.247Z",
+        "client": "claude-code 2.1.358",
+        "note": "Domain upkeep after the corrections: superseded pointers to the rule in force, checked links from the answer's `model` part, canonical names in observed tool-worded rules; pointers follow merges, moves and removals inside the planner; all of it is covered by the undo copy."
       }
     }
   }

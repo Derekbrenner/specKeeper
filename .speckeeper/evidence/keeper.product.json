@@ -312,18 +312,18 @@
         {
           "path": "src/context/index.ts",
           "lines": [
-            110,
-            145
+            376,
+            376
           ],
           "quote": "if (!paths.some((p) => covers(document, p)) && !matches()) continue;"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            308,
-            346
+            341,
+            341
           ],
-          "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query });"
+          "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query,"
         }
       ],
       "tests": [
@@ -340,8 +340,9 @@
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:30:45.258Z",
-        "client": "claude-code 2.1.358"
+        "time": "2027-01-01T02:46:53.250Z",
+        "client": "claude-code 2.1.358",
+        "note": "Re-cited after get_context gained its detail argument; the rules returned are unchanged."
       }
     },
     "REVIEW-01": {

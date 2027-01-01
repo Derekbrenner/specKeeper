@@ -2,6 +2,7 @@ import { DESCRIBE_MODEL, describeProject } from "../describe/index.ts";
 import type { DescribeReport } from "../describe/index.ts";
 import { EXIT_FAILED, EXIT_OK } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
+import { track, trackedLine } from "./project.ts";
 import { printable } from "./text.ts";
 import { parseFlags } from "./write.ts";
 
@@ -46,6 +47,10 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
       yes: values.yes,
       signal: stop.signal,
       ...(io.env === undefined ? {} : { env: io.env }),
+      started: (projectRoot: string) => {
+        const line = trackedLine(track(io, projectRoot));
+        if (line !== null && !values.json) io.stderr(printable(`${line}\n`));
+      },
       // With --yes nobody is asked, and what the agent can read is still said before it starts (PRV-09). On standard error, so that --json stays JSON.
       announce: (statement: string) => io.stderr(statement),
       ...(ask === undefined ? {} : { approve: async (statement: string) => (io.stderr(statement), ask("Start the agent?")) }),

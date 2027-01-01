@@ -168,6 +168,10 @@ test("usage errors exit 2", async () => {
   });
   assert.equal((await run(dir, "help")).code, 0);
   assert.match((await run(dir, "--help")).out, /speckeeper check \[--fix/);
+  // `speckeeper domain` is a command of its own (ONT-03), with the flags of a command that asks a model and no others.
+  assert.match((await run(dir, "--help")).out, /speckeeper domain \[--yes\] \[--dry-run\] \[--offline\] \[--model <name>\] \[--json\]/);
+  assert.equal((await run(dir, "domain", "--undo")).code, 2);
+  assert.equal((await run(dir, "domain", "extra")).code, 2);
   assert.equal((await run(dir)).code, 2);
   assert.deepEqual(readdirSync(dir), []);
 });
@@ -190,4 +194,34 @@ test("the speckeeper executable checks this project's own specs", () => {
   });
   assert.equal(direct.status, 0);
   assert.match(direct.stdout, /OK: \d+ documents under specs\/, 0 errors, \d+ notes?/);
+});
+
+test("ONT-06: world prints the outline of the domain model, or the named entries in full, and fails for an unknown name or a missing model", async () => {
+  const model = ["concepts:", "  bomb:", "    kind: entity", "    relations: { placed_by: { to: player } }", "    invariants: [game.rules#BOMB-01]", "  player:", "    kind: entity", "    summary: Someone who plays.", "  score:", "    kind: value", "actors:", "  clock:", "transitions:", "  explode:", "    concept: bomb", "    actors: [clock]", ""].join("\n");
+  const dir = project({
+    "specs/game/domain.md": spec({ id: "game.domain", body: `## Intent\nWords.\n\n## Model\n\n\`\`\`yaml\n${model}\`\`\`\n` }).replace("kind: behavior", "kind: domain"),
+    "specs/game/rules.md": spec({ id: "game.rules", body: "## Intent\nThe game.\n\n## Requirements\n- [BOMB-01] A bomb explodes after a short fuse.\n\n## Examples\n- [BOMB-01] It explodes after 3 seconds.\n" }),
+  });
+  const all = await run(dir, "world");
+  assert.deepEqual([all.code, all.err], [0, ""]);
+  for (const part of ["3 concepts, 1 actor and 1 transition.", "**bomb (entity)**", "**player (entity)**: Someone who plays.", "**score (value)**", "- clock\n", "- explode: bomb, by clock\n"]) assert.ok(all.out.includes(part), part);
+
+  const bomb = await run(dir, "world", "bomb", "--depth", "1");
+  assert.equal(bomb.code, 0);
+  for (const part of ["### bomb (entity)", "- game.rules#BOMB-01 (confirmed, unimplemented): A bomb explodes after a short fuse.", "**player (entity)**", "Not shown: score."]) assert.ok(bomb.out.includes(part), part);
+  const structured = JSON.parse((await run(dir, "world", "bomb", "--depth", "1", "--json")).out);
+  assert.deepEqual([structured.ok, structured.text, structured.shown, structured.omitted], [true, bomb.out, { full: ["bomb"], outline: ["player", "clock"] }, ["score"]]);
+  assert.ok(!(await run(dir, "world", "bomb", "--rules", "addresses")).out.includes("short fuse"));
+  const limited = await run(dir, "world", "bomb", "--limit", String(structured.tokens - 1));
+  assert.match(limited.out, /^Shortened to fit \d+ tokens: /m);
+  const tiny = await run(dir, "world", "bomb", "--limit", "1");
+  assert.match(tiny.err, /cannot be made shorter/);
+
+  const unknown = await run(dir, "world", "laser");
+  assert.deepEqual([unknown.code, unknown.out], [1, ""]);
+  assert.match(unknown.err, /game\.domain has no concept or actor called "laser"; it has bomb, player, score, clock/);
+  for (const bad of [["--depth", "4"], ["--depth", "x"], ["--rules", "all"], ["--limit", "0"]]) assert.equal((await run(dir, "world", ...bad)).code, 2, bad.join(" "));
+  const none = await run(project({ "specs/combat/weapons.md": GOOD }), "world");
+  assert.equal(none.code, 1);
+  assert.match(none.err, /no document of kind domain.*record_domain.*speckeeper domain/);
 });

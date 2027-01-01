@@ -54,24 +54,24 @@
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            221,
-            258
+            248,
+            248
           ],
           "quote": "const status = input.status === undefined ? [\"unimplemented\"]"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            308,
-            346
+            341,
+            341
           ],
-          "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query });"
+          "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query,"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            420,
-            475
+            503,
+            503
           ],
           "quote": "const report = await markImplemented("
         }
@@ -94,8 +94,9 @@
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:32:00.513Z",
-        "client": "claude-code 2.1.358"
+        "time": "2027-01-01T02:46:52.927Z",
+        "client": "claude-code 2.1.358",
+        "note": "Re-cited after get_context gained its detail argument (keeper.agents#ONT-05); what the tools do is unchanged."
       }
     },
     "MCP-03": {
@@ -373,32 +374,470 @@
         "note": "Built features documented at the owner's request"
       }
     },
-    "ONT-01": {
+    "MCP-10": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
-      "time": "2026-12-31T22:12:51.745Z",
+      "commit": "unknown",
+      "time": "2027-01-01T02:33:05.561Z",
       "model": null,
-      "digest": "sha256:8b1b0250da5b203b2414a9d5e5f458575bb4597dddc12693ab4aebd478b6dd89",
-      "sources": [],
-      "tests": [],
+      "digest": "sha256:dd31d72b32b5c870cb44796c57067672db2f2205131241172d4b74ddc486c3a3",
+      "sources": [
+        {
+          "path": "src/server/requirements.ts",
+          "lines": [
+            482,
+            489
+          ],
+          "quote": "const CANNOT = ["
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "an agent's whole flow over stdio: list, add, mark with a wrong quote, mark, name a test, see it verified"
+        }
+      ],
       "entered": {
         "via": "cli",
-        "tool": "adopt",
-        "time": "2026-12-31T22:12:51.745Z"
+        "tool": "reword",
+        "time": "2027-01-01T02:33:05.561Z",
+        "note": "The owner asked that an agent can add a project (MCP-10)."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2027-01-01T02:36:51.497Z"
+      },
+      "replaces": {
+        "id": "MCP-04",
+        "text": "No tool confirms an observed rule, rewords or removes a rule in force, settles a dispute, clears a citation, sets a project up or tracks one. Those stay the person's own acts.",
+        "sources": [
+          {
+            "path": "src/requirements/actions.ts",
+            "lines": [
+              470,
+              486
+            ],
+            "quote": "if (rule.label === \"observed\") {"
+          },
+          {
+            "path": "src/mcp/index.ts",
+            "lines": [
+              40,
+              48
+            ],
+            "quote": "Confirming observed rules, settling disputes and removing rules are the user's decisions and are not offered here."
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/requirements.test.ts",
+            "name": "implement is for confirmed rules: observed and disputed ones are refused with what to do instead"
+          }
+        ],
+        "time": "2027-01-01T02:33:05.561Z"
+      }
+    },
+    "MCP-11": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T02:33:06.468Z",
+      "model": null,
+      "digest": "sha256:e4345db5448f9ecd52356c6a6cdecedc91f4da5b1c3d329e7e00059602f298b0",
+      "sources": [
+        {
+          "path": "src/mcp/projects.ts",
+          "lines": [
+            35,
+            62
+          ],
+          "quote": "export function selectProject"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-projects.test.ts",
+          "name": "the default is the project of the working directory, tracked or not, and --project comes before it"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "reword",
+        "time": "2027-01-01T02:33:06.468Z",
+        "note": "The owner asked that an agent can add a project (MCP-10)."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2027-01-01T02:36:50.989Z"
+      },
+      "replaces": {
+        "id": "MCP-05",
+        "text": "Every tool acts on a default project: the one whose folder the server was started in, or the one named when it was started. Any call may name another tracked project by ID, name or path. Nothing is remembered between calls, and every result and error says which project it was. With `--only` the server serves the default project alone. The server reads the registry of tracked projects and never changes it.",
+        "sources": [
+          {
+            "path": "src/mcp/projects.ts",
+            "lines": [
+              32,
+              60
+            ],
+            "quote": "const matches = known.projects.filter((p) => p.id === given || p.name === given);"
+          },
+          {
+            "path": "src/projects/index.ts",
+            "lines": [
+              132,
+              139
+            ],
+            "quote": "const { entries, problem } = launch.only ? { entries: [], problem: null } : readTracked();"
+          },
+          {
+            "path": "src/mcp/tools.ts",
+            "lines": [
+              510,
+              532
+            ],
+            "quote": "in_project: named(selected) };"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/mcp-projects.test.ts",
+            "name": "the default is the project of the working directory, tracked or not, and --project comes before it"
+          },
+          {
+            "path": "test/mcp-projects.test.ts",
+            "name": "a call reads and writes another tracked project by id, name or path, and the run is recorded there"
+          },
+          {
+            "path": "test/mcp-projects.test.ts",
+            "name": "outside any project there is no default: the error lists what is tracked, and naming one works"
+          }
+        ],
+        "time": "2027-01-01T02:33:06.468Z"
+      }
+    },
+    "MCP-12": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T02:33:24.120Z",
+      "model": null,
+      "digest": "sha256:de452f41d552314aff04f33d3538c2dfa0503958a3579fc89ee6d8502963b463",
+      "sources": [
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            641,
+            663
+          ],
+          "quote": "name: \"add_project\""
+        },
+        {
+          "path": "src/projects/track.ts",
+          "lines": [
+            177,
+            184
+          ],
+          "quote": "export async function trackFolder"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/track.test.ts",
+          "name": "MCP-12: an agent adds the session's folder or another one, but not with --only"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "add",
+        "time": "2027-01-01T02:33:24.120Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2027-01-01T02:37:01.736Z"
+      }
+    },
+    "ONT-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T02:49:52.156Z",
+      "model": null,
+      "digest": "sha256:acba16e42953da506669e4b6d91daf965ee0082e7c142b2cdc9ea1eaaa939a5f",
+      "sources": [
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            667,
+            667
+          ],
+          "quote": "domainOutline(await listDomain(await project(context, false)"
+        },
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            695,
+            695
+          ],
+          "quote": "{ acting: acting(context, \"record_domain\"), ...writing(context, found), allowDirty: allowDirty === true, yes: true, now: context.now },"
+        },
+        {
+          "path": "src/mcp/tools.ts",
+          "lines": [
+            344,
+            344
+          ],
+          "quote": "...(report.domain === null ? {} : { domain: contextDomain(report.domain) }),"
+        },
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            485,
+            485
+          ],
+          "quote": "[domain.document === document.id ? \"model\" : \"domain\"]: contextDomain(domain)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "ONT-01, ONT-02: over stdio an agent records the domain model and changes it with no approval, reads it with list_domain, gets the touched part in get_context and get_document, and inspect_concept and check_impact say what a change puts at stake"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2027-01-01T02:49:52.156Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T02:50:26.193Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "ONT-01",
+        "text": "`speckeeper mcp` offers `list_domain` and `record_domain` so agents can read and maintain the `domain` document's `Model` YAML without human-approval gates, and returns touched concepts, actors, transitions and their referenced invariant rules in `get_context` and `get_document`, calling no model.",
+        "sources": [
+          {
+            "path": "src/mcp/authoring.ts",
+            "lines": [
+              546,
+              546
+            ],
+            "quote": "const listing = await listDomain(await project(context, false));"
+          },
+          {
+            "path": "src/mcp/authoring.ts",
+            "lines": [
+              582,
+              586
+            ],
+            "quote": "{ acting: acting(context, \"record_domain\"), ...writing(context, found), allowDirty: allowDirty === true, yes: true, now: context.now },"
+          },
+          {
+            "path": "src/mcp/tools.ts",
+            "lines": [
+              341,
+              341
+            ],
+            "quote": "...(report.domain === null ? {} : { domain: contextDomain(report.domain) }),"
+          },
+          {
+            "path": "src/mcp/authoring.ts",
+            "lines": [
+              392,
+              393
+            ],
+            "quote": "[domain.document === document.id ? \"model\" : \"domain\"]: contextDomain(domain)"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/mcp.test.ts",
+            "name": "ONT-01, ONT-02: over stdio an agent records the domain model and changes it with no approval, reads it with list_domain, gets the touched part in get_context and get_document, and inspect_concept and check_impact say what a change puts at stake"
+          }
+        ],
+        "time": "2027-01-01T02:49:52.156Z"
       }
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:ebfc074ede1912437f21b779e17d31f9ba3d34b76a5c34826b15212d5fb9964c",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            611,
+            611
+          ],
+          "quote": "const found = await inspectConcept(await project(context, false), input);"
+        },
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            639,
+            639
+          ],
+          "quote": "const report = await checkImpact(await project(context, false), input);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp.test.ts",
+          "name": "ONT-01, ONT-02: over stdio an agent records the domain model and changes it with no approval, reads it with list_domain, gets the touched part in get_context and get_document, and inspect_concept and check_impact say what a change puts at stake"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:12:01.336Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ONT-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T01:46:12.334Z",
+      "model": null,
+      "digest": "sha256:60cfb38f3761446a37945850fb90e72e6f9be63efec472e398d0155dfcbd028d",
+      "sources": [
+        {
+          "path": "src/authoring/domain.ts",
+          "lines": [
+            551,
+            551
+          ],
+          "quote": "export async function loadWorld(project: Project, input: LoadWorldInput = {}): Promise<WorldReport> {"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/authoring-domain.test.ts",
+          "name": "ONT-03: load_world with no focus outlines every concept, actor and transition in far less than the JSON of list_domain, and writes nothing"
+        },
+        {
+          "path": "test/authoring-domain.test.ts",
+          "name": "ONT-03: load_world with a focus gives it in full with the text of its rules, outlines what is within depth and names the rest"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-01T01:46:12.334Z",
+        "client": "claude-code 2.1.358",
+        "note": "User: an agent should be able to load the world, or some part of it, into its context."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T01:57:42.740Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ONT-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T01:46:12.334Z",
+      "model": null,
+      "digest": "sha256:13d3b969d6a6932c837f5664b24174cb0e7d6f48197c58306cd7192e5190495c",
+      "sources": [
+        {
+          "path": "src/authoring/domain.ts",
+          "lines": [
+            701,
+            721
+          ],
+          "quote": "if (limit === undefined || out.tokens <= limit) break;\n    cut();\n    out = measured();"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/authoring-domain.test.ts",
+          "name": "ONT-04: a limit makes the farthest outlines single lines first, then drops rule text, then entries, and the focus last, and says what it shortened"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-01T01:46:12.334Z",
+        "client": "claude-code 2.1.358",
+        "note": "User: an agent should be able to load the world, or some part of it, into its context."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T01:51:53.044Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ONT-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T02:11:57.122Z",
+      "model": null,
+      "digest": "sha256:538176504bff136320f4037764cae826b7aa0e35e382659f1c63c24f2e786f00",
+      "sources": [
+        {
+          "path": "src/authoring/domain.ts",
+          "lines": [
+            304,
+            319
+          ],
+          "quote": "concepts: listing.concepts.map((c) => ({ ...leanConcept(c), ...code(c), ...named(c.slug) })),"
+        },
+        {
+          "path": "src/context/index.ts",
+          "lines": [
+            508,
+            515
+          ],
+          "quote": "concepts: concepts.map((c) => ({ ...bare(leanConcept(conceptFields(c))), touchedBy: by(c), ...code(\"concepts\", c.slug), ...mentions(c.slug) })),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/domain-lean.test.ts",
+          "name": "ONT-05: list_domain is lean by default and no larger than the domain document, and detail brings cited code, rule text and mentioning rules back"
+        },
+        {
+          "path": "test/domain-lean.test.ts",
+          "name": "ONT-05: get_context for a file that many rules cite keeps its domain part lean and under the size of the domain document, and detail brings the rules and the code back, each rule once"
+        },
+        {
+          "path": "test/domain-lean.test.ts",
+          "name": "ONT-05: no result nests an entry inside another entry's reference: an entry is named by its slug, a rule by its address, and a rule's text is given at most once"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-01T02:11:57.122Z",
+        "client": "claude-code 2.1.358",
+        "note": "User: reading the model should be no larger than the document it reads; citations and other detail are opt in. get_context on a hub file overflows."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T02:46:08.945Z",
+        "client": "claude-code 2.1.358",
+        "note": "detail: [\"code\",\"rules\",\"mentions\"] on list_domain, get_context and `speckeeper context --detail`. Sizes of the example's own project were not measured (not to be touched); on a fixture with 30 rules citing one file and on a 9,124-character model both stay under the document's size. get_context's domain part leaves summaries out to stay well under it."
       }
     }
   }

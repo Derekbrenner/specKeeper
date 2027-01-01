@@ -10,6 +10,7 @@ import { appendFileSync, existsSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { afterEach, test } from "node:test";
+import { main } from "../src/cli/main.ts";
 import { resolveProject } from "../src/cli/project.ts";
 import { evidencePath, parseEvidence } from "../src/evidence/index.ts";
 import { MAX_MESSAGE_BYTES, SERVER_NAME, SUPPORTED_VERSIONS, TOOLS, createMcpEndpoint } from "../src/mcp/index.ts";
@@ -18,7 +19,7 @@ import { listRuns } from "../src/runs/index.ts";
 import { acquireLock } from "../src/write/index.ts";
 import { AUTOCANNON, HIT, LASER, PROJECT_TOML, SPEC, disputed, documented, fixtureText } from "./documented.ts";
 import { PROJECT_ROOT } from "./helpers.ts";
-import { commitAll, folder, put, readText, tree } from "./temp.ts";
+import { commitAll, folder, put, readText, repository, tree } from "./temp.ts";
 
 type Obj = Record<string, any>;
 
@@ -123,7 +124,7 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
 
   // The tools: named, described, with strict JSON Schema input, and what they never do said in words.
   const listed = (await client.request("tools/list")).result.tools as Obj[];
-  assert.deepEqual(listed.map((t) => t.name), ["document_project", "list_requirements", "summarize_requirements", "get_requirement", "get_context", "list_plans", "add_requirement", "tag_requirements", "mark_implemented", "list_documents", "get_document", "write_document", "add_requirements", "move_requirements", "remove_document", "list_decisions", "record_decisions", "adopt_edits", "check_spec", "get_workflow", "list_projects"]);
+  assert.deepEqual(listed.map((t) => t.name), ["document_project", "list_requirements", "summarize_requirements", "get_requirement", "get_context", "list_plans", "add_requirement", "tag_requirements", "mark_implemented", "list_documents", "get_document", "write_document", "add_requirements", "move_requirements", "remove_document", "list_decisions", "record_decisions", "load_world", "list_domain", "record_domain", "inspect_concept", "check_impact", "adopt_edits", "check_spec", "get_workflow", "list_projects", "add_project"]);
   for (const tool of listed) {
     assert.deepEqual([tool.inputSchema.type, tool.inputSchema.additionalProperties], ["object", false], tool.name);
     assert.ok(tool.description.length > 100 && typeof tool.title === "string");
@@ -223,6 +224,213 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
   }
   assert.match(client.stderr, /speckeeper mcp: serving .* over stdio/);
   assert.match(client.stderr, /mark_implemented: invalid-input/, "refusals are logged to stderr");
+});
+
+const DOMAIN_FILES = {
+  ".speckeeper/project.toml": 'schema = 1\nid = "app"\n',
+  ".gitignore": ".speckeeper/local/\n",
+  "src/documents/document.ts": ["export interface SpecItem {", "  readonly id: string | null;", "  readonly label: 'observed' | 'confirmed' | 'disputed';", "}", ""].join("\n"),
+  "src/authoring/rules.ts": ["export function moveRule(id: string): string {", "  return used.has(id) ? nextLocalId(id) : id;", "}", "export function allocate(prefix: string): string {", "  return nextLocalId(prefix);", "}", ""].join("\n"),
+  "specs/app/product.md": "---\nschema: 1\nid: app.product\nkind: product\nstatus: draft\ntitle: Product\n---\n\n## Intent\nKeeps a specification true.\n\n## Requirements\n- [TRUST-02] A Requirement is confirmed only by a person.\n\n## Examples\n- [TRUST-02] An agent's rule stays observed.\n",
+  "specs/app/format.md": "---\nschema: 1\nid: app.format\nkind: behavior\nstatus: draft\ntitle: Format\npaths:\n  - src/documents/**\n---\n\n## Intent\nThe file format.\n\n## Requirements\n- [DOC-03] A LocalId is never used twice in one document.\n\n## Examples\n- [DOC-03] LASER-01 is not given to a second rule.\n",
+  "specs/app/authoring.md":
+    "---\nschema: 1\nid: app.authoring\nkind: behavior\nstatus: draft\ntitle: Authoring\npaths:\n  - src/authoring/**\n---\n\n## Intent\nWriting rules.\n\n## Requirements\n- [MOVE-01] Moving a Requirement keeps its LocalId when the target has never used it.\n- [ADD-01] Adding a rule allocates the next LocalId.\n\n## Examples\n- [MOVE-01] LASER-01 moves as LASER-01.\n- [ADD-01] The second laser rule is LASER-02.\n",
+};
+
+test("ONT-01, ONT-02: over stdio an agent records the domain model and changes it with no approval, reads it with list_domain, gets the touched part in get_context and get_document, and inspect_concept and check_impact say what a change puts at stake", async () => {
+  const dir = repository(DOMAIN_FILES);
+  const client = await connect(dir);
+  const listed = (await client.request("tools/list")).result.tools as Obj[];
+  const byName = Object.fromEntries(listed.map((t) => [t.name, t]));
+  assert.deepEqual(["list_domain", "inspect_concept", "check_impact", "record_domain"].map((n) => byName[n].annotations.readOnlyHint), [true, true, true, false]);
+  for (const name of ["list_domain", "record_domain", "inspect_concept", "check_impact"]) assert.match(byName[name].description, /no model is called/, name);
+  assert.deepEqual(Object.keys(byName.record_domain.inputSchema.properties), ["concepts", "actors", "transitions", "document", "allow_dirty", "project"]);
+  assert.match(byName.get_context.description, /domain comes first/);
+
+  // Nothing yet: the listing is empty and says which tool makes the document.
+  const none = await client.call("list_domain");
+  assert.deepEqual([none.isError, none.data.document, none.data.concepts, none.data.transitions], [false, null, [], []]);
+  assert.match((await client.call("load_world")).text, /record_domain creates app\.domain .*speckeeper domain/);
+  assert.match(none.data.notes[0], /record_domain creates app\.domain with the first entry/);
+  assert.deepEqual((await client.call("check_spec")).data.advice.map((a: Obj) => a.code).filter((c: string) => c === "no-domain-document"), ["no-domain-document"]);
+
+  // A quote that is not in the code and a pointer to no rule: nothing is written, and each is named.
+  const before = tree(dir);
+  const refused = await client.call("record_domain", {
+    concepts: [{ slug: "requirement", kind: "entity", name: "Requirement", invariants: ["app.product#TRUST-09"], sources: [{ path: "src/documents/document.ts", start_line: 1, end_line: 4, quote: "readonly label: string;" }] }],
+  });
+  assert.deepEqual([refused.isError, refused.data.error.kind, refused.data.error.written, refused.data.error.results.map((r: Obj) => r.outcome)], [true, "refused", false, ["refused"]]);
+  assert.match(refused.text, /the quote is not in src\/documents\/document\.ts/);
+  assert.deepEqual(tree(dir), before);
+  const dangling = await client.call("record_domain", { concepts: [{ slug: "requirement", kind: "entity", invariants: ["app.product#TRUST-09"] }] });
+  assert.equal(dangling.isError, true);
+  assert.match(dangling.data.error.problems.join("\n"), /app\.product#TRUST-09/);
+  assert.equal(existsSync(join(dir, "specs/app/domain.md")), false);
+
+  // The schema quote writes `requirement` and its citation: the YAML in the Markdown, the cited lines beside it.
+  const first = await client.call("record_domain", {
+    concepts: [
+      {
+        slug: "requirement",
+        kind: "entity",
+        name: "Requirement",
+        aliases: ["rule"],
+        state: { label: ["observed", "confirmed", "disputed"] },
+        derived: { status: ["unimplemented", "implemented", "verified", "stale"] },
+        invariants: ["app.product#TRUST-02"],
+        sources: [{ path: "src/documents/document.ts", start_line: 1, end_line: 4, quote: "readonly label: 'observed' | 'confirmed' | 'disputed';" }],
+      },
+    ],
+  });
+  assert.equal(first.isError, false, first.text);
+  assert.deepEqual([first.data.ok, first.data.document, first.data.path, first.data.document_created, first.data.results, first.data.sources], [true, "app.domain", "specs/app/domain.md", true, [{ type: "concept", slug: "requirement", outcome: "added" }], { path: ".speckeeper/evidence/app.domain.json", written: true }]);
+  assert.ok(readText(dir, "specs/app/domain.md").includes("    state:\n      label: [observed, confirmed, disputed]\n    derived:\n      status: [unimplemented, implemented, verified, stale]\n    invariants: [app.product#TRUST-02]\n"));
+  const evidence = JSON.parse(readText(dir, ".speckeeper/evidence/app.domain.json"));
+  assert.deepEqual(evidence.domain.concepts.requirement.sources, [{ path: "src/documents/document.ts", lines: [1, 4], quote: "readonly label: 'observed' | 'confirmed' | 'disputed';" }]);
+
+  // Later calls by the agent add a state value, change an alias, and record the rest of the model. None is held back for a person.
+  const later = await client.call("record_domain", {
+    concepts: [
+      { slug: "requirement", aliases: ["requirements rule"], state: { label: ["observed", "confirmed", "disputed", "retired"] } },
+      { slug: "local_id", kind: "value", name: "LocalId", aliases: ["local ID"], invariants: ["app.format#DOC-03"], relations: { owner: { to: "requirement" } } },
+    ],
+    actors: [{ slug: "person" }, { slug: "agent", name: "Coding agent" }],
+    transitions: [
+      { slug: "confirm", concept: "requirement", axis: "label", from: "observed", to: "confirmed", actors: ["person"], rules: ["app.product#TRUST-02"] },
+      { slug: "dispute", concept: "requirement", axis: "label", from: ["confirmed"], to: "disputed", actors: ["agent"] },
+      { slug: "retire", concept: "requirement", axis: "label", from: ["observed", "confirmed"], to: "retired", actors: ["person"] },
+      { slug: "move", concept: "requirement", touches: ["local_id"], actors: ["person", "agent"], rules: ["app.authoring#MOVE-01"], sources: [{ path: "src/authoring/rules.ts", start_line: 1, end_line: 3, quote: "return used.has(id) ? nextLocalId(id) : id;" }] },
+      { slug: "allocate", concept: "local_id", actors: ["agent"], rules: ["app.authoring#ADD-01"], check: "nextLocalId", sources: [{ path: "src/authoring/rules.ts", start_line: 4, end_line: 6, quote: "return nextLocalId(prefix);" }] },
+    ],
+  });
+  assert.equal(later.isError, false, later.text);
+  assert.deepEqual(later.data.results.map((r: Obj) => [r.slug, r.outcome]), [["requirement", "updated"], ["local_id", "added"], ["person", "added"], ["agent", "added"], ["confirm", "added"], ["dispute", "added"], ["retire", "added"], ["move", "added"], ["allocate", "added"]]);
+  assert.ok(readText(dir, "specs/app/domain.md").includes("    aliases: [requirements rule]\n") && readText(dir, "specs/app/domain.md").includes("      label: [observed, confirmed, disputed, retired]\n"));
+  assert.doesNotMatch(JSON.stringify(later.data) + readText(dir, "specs/app/domain.md"), /approv|pending|awaiting|human-only/i);
+  const run = (await listRuns(await resolveProject(dir))).runs[0]!;
+  assert.deepEqual([run.command, run.outcome], ["mcp.record_domain", "succeeded"]);
+  // The rules stayed where they were: the domain document has none.
+  const home = (await client.call("get_document", { id: "app.domain" })).data.document;
+  assert.deepEqual([home.kind, home.requirements, home.domain], ["domain", [], undefined]);
+  assert.deepEqual([home.model.concepts.map((c: Obj) => c.slug), home.model.actors.map((a: Obj) => a.slug), home.model.transitions.map((t: Obj) => t.slug), [...new Set([...home.model.concepts.flatMap((c: Obj) => c.invariants ?? []), ...home.model.transitions.flatMap((t: Obj) => t.rules ?? [])])]], [
+    ["requirement", "local_id"],
+    ["person", "agent"],
+    ["confirm", "dispute", "retire", "move", "allocate"],
+    ["app.product#TRUST-02", "app.format#DOC-03", "app.authoring#MOVE-01", "app.authoring#ADD-01"],
+  ]);
+
+  // list_domain is lean by default (ONT-05): no cited code, no rule text, and a rule only by its address.
+  const quiet = tree(dir);
+  const leanModel = (await client.call("list_domain")).data;
+  assert.deepEqual(leanModel.concepts[0], { slug: "requirement", name: "Requirement", kind: "entity", aliases: ["requirements rule"], state: { label: ["observed", "confirmed", "disputed", "retired"] }, derived: { status: ["unimplemented", "implemented", "verified", "stale"] }, invariants: ["app.product#TRUST-02"] });
+  assert.deepEqual([leanModel.invariants, leanModel.transitions.find((t: Obj) => t.slug === "allocate")], [undefined, { slug: "allocate", concept: "local_id", actors: ["agent"], rules: ["app.authoring#ADD-01"] }]);
+  assert.match(byName.list_domain.description, /lean by default.*detail: \["code", "rules"\].*mentions/);
+  assert.deepEqual(byName.list_domain.inputSchema.properties.detail.items.enum, ["code", "rules", "mentions"]);
+  assert.deepEqual(byName.get_context.inputSchema.properties.detail, byName.list_domain.inputSchema.properties.detail);
+  // With detail: the cited code compared with the files, and each rule pointed to from the document that owns it.
+  const model = (await client.call("list_domain", { detail: ["code", "rules"] })).data;
+  assert.deepEqual([model.document, model.path, model.readable], ["app.domain", "specs/app/domain.md", true]);
+  assert.deepEqual(model.concepts[0], {
+    slug: "requirement",
+    name: "Requirement",
+    kind: "entity",
+    aliases: ["requirements rule"],
+    state: { label: ["observed", "confirmed", "disputed", "retired"] },
+    derived: { status: ["unimplemented", "implemented", "verified", "stale"] },
+    invariants: ["app.product#TRUST-02"],
+    code: ["src/documents/document.ts:1-4"],
+  });
+  assert.deepEqual(model.actors.map((a: Obj) => [a.slug, a.name]), [["person", "person"], ["agent", "Coding agent"]]);
+  assert.deepEqual(model.transitions.find((t: Obj) => t.slug === "allocate"), { slug: "allocate", concept: "local_id", actors: ["agent"], rules: ["app.authoring#ADD-01"], check: "nextLocalId", code: ["src/authoring/rules.ts:4-6"] });
+  assert.deepEqual(model.invariants.map((r: Obj) => [r.address, r.state, r.label, r.path, r.referenced_by]), [
+    ["app.product#TRUST-02", "in-force", "confirmed", "specs/app/product.md", ["concept requirement", "transition confirm"]],
+    ["app.format#DOC-03", "in-force", "confirmed", "specs/app/format.md", ["concept local_id"]],
+    ["app.authoring#MOVE-01", "in-force", "confirmed", "specs/app/authoring.md", ["transition move"]],
+    ["app.authoring#ADD-01", "in-force", "confirmed", "specs/app/authoring.md", ["transition allocate"]],
+  ]);
+
+  // The example of ONT-01: context for src/authoring/rules.ts gives Requirement's stored and derived axes and the invariant it names, with the file's rules.
+  const leanContext = (await client.call("get_context", { paths: ["src/authoring/rules.ts"] })).data;
+  assert.deepEqual([leanContext.domain.invariants, leanContext.domain.transitions.map((t: Obj) => [t.slug, t.code, t.rules])], [undefined, [["move", undefined, ["app.authoring#MOVE-01"]], ["allocate", undefined, ["app.authoring#ADD-01"]]]]);
+  const context = (await client.call("get_context", { paths: ["src/authoring/rules.ts"], detail: ["code", "rules"] })).data;
+  assert.deepEqual(Object.keys(context), ["domain", "documents", "notes", "in_project"], "the model comes before the rules");
+  const requirement = context.domain.concepts.find((c: Obj) => c.slug === "requirement");
+  assert.deepEqual([requirement.state, requirement.derived, requirement.invariants], [{ label: ["observed", "confirmed", "disputed", "retired"] }, { status: ["unimplemented", "implemented", "verified", "stale"] }, ["app.product#TRUST-02"]]);
+  assert.deepEqual(context.domain.concepts.map((c: Obj) => c.slug), ["requirement", "local_id"]);
+  assert.deepEqual(context.domain.transitions.map((t: Obj) => [t.slug, t.code, t.touched_by]), [["move", ["src/authoring/rules.ts:1-3"], ["path", "rule"]], ["allocate", ["src/authoring/rules.ts:4-6"], ["path", "rule"]]]);
+  const trust = context.domain.invariants.find((r: Obj) => r.address === "app.product#TRUST-02");
+  assert.deepEqual([trust.label, trust.standing, trust.path, trust.referenced_by], ["confirmed", "intent", "specs/app/product.md", ["concept requirement"]]);
+  assert.deepEqual(context.documents.map((d: Obj) => [d.id, d.rules.map((r: Obj) => r.address)]), [["app.authoring", ["app.authoring#MOVE-01", "app.authoring#ADD-01"]]]);
+  // A feature document comes with the part of the model its rules touch.
+  const feature = (await client.call("get_document", { id: "app.format" })).data.document;
+  assert.deepEqual([feature.model, feature.domain.document, feature.domain.concepts.map((c: Obj) => c.slug), feature.domain.concepts.map((c: Obj) => c.invariants), feature.domain.invariants], [undefined, "app.domain", ["local_id"], [["app.format#DOC-03"]], undefined]);
+
+  // load_world: the same model as text, first in the result, and the same text from the command line (ONT-03, ONT-06).
+  assert.deepEqual([byName.load_world.annotations.readOnlyHint, Object.keys(byName.load_world.inputSchema.properties)], [true, ["focus", "depth", "rules", "limit", "project"]]);
+  assert.match(byName.load_world.description, /start here.*inspect_concept for everything about one entry.*check_impact before changing code.*list_domain only when you need the structured data.*no model is called/);
+  for (const name of ["list_domain", "inspect_concept", "check_impact"]) assert.match(byName[name].description, /load_world/, name);
+  for (const [args, argv] of [[{}, []], [{ focus: ["LOCAL id"], depth: 0 }, ["LOCAL id", "--depth", "0"]], [{ focus: ["local_id"], rules: "addresses", limit: 300 }, ["local_id", "--rules", "addresses", "--limit", "300"]]] as [Obj, string[]][]) {
+    const world = await client.call("load_world", args);
+    assert.deepEqual([world.isError, Object.keys(world.data)[0]], [false, "text"]);
+    let printed = "";
+    assert.equal(await main(["world", ...argv], { cwd: dir, stdout: (t) => (printed += t), stderr: () => {} }), 0);
+    assert.equal(printed, world.data.text);
+  }
+  const part = (await client.call("load_world", { focus: ["local_id"], depth: 0 })).data;
+  assert.deepEqual([part.focus, part.shown, part.omitted, part.omitted_transitions, part.shortened], [["local_id"], { full: ["LocalId"], outline: [] }, ["Requirement", "person", "Coding agent"], ["confirm", "dispute", "retire"], []]);
+  assert.ok(part.text.includes("- app.format#DOC-03 (confirmed, unimplemented): A LocalId is never used twice in one document.\n") && part.tokens > 0);
+  const nowhere = await client.call("load_world", { focus: ["Nothing"] });
+  assert.deepEqual([nowhere.isError, nowhere.data.error.kind], [true, "not-found"]);
+  assert.match(nowhere.text, /it has Requirement, LocalId, person, Coding agent/);
+
+  // inspect_concept: by slug, name or alias, with all that touches it.
+  for (const name of ["local_id", "LocalId", "LOCAL id"]) assert.equal((await client.call("inspect_concept", { name })).data.entry.slug, "local_id", name);
+  const local = (await client.call("inspect_concept", { name: "local ID" })).data;
+  assert.deepEqual([local.matched, local.entry.type, local.entry.kind, local.entry.relations], ["alias", "concept", "value", { owner: { to: "requirement", cardinality: "one" } }]);
+  assert.deepEqual(local.invariants, ["app.format#DOC-03"]);
+  assert.deepEqual(local.transitions.map((t: Obj) => [t.slug, t.roles, t.code]), [["move", ["touches"], ["src/authoring/rules.ts:1-3"]], ["allocate", ["changes"], ["src/authoring/rules.ts:4-6"]]]);
+  // Each rule is there in full once (ONT-05); invariants, transitions and mentions name it by address.
+  assert.deepEqual(local.rules.map((r: Obj) => [r.address, r.path, typeof r.text]), [["app.format#DOC-03", "specs/app/format.md", "string"], ["app.authoring#MOVE-01", "specs/app/authoring.md", "string"], ["app.authoring#ADD-01", "specs/app/authoring.md", "string"]]);
+  assert.deepEqual(local.transitions.map((t: Obj) => t.rules), [["app.authoring#MOVE-01"], ["app.authoring#ADD-01"]]);
+  assert.deepEqual(local.mentions, [{ address: "app.authoring#MOVE-01", as: ["LocalId"] }, { address: "app.authoring#ADD-01", as: ["LocalId"] }, { address: "app.format#DOC-03", as: ["LocalId"] }]);
+  assert.deepEqual(local.related, [{ slug: "requirement", name: "Requirement", relation: "owner", direction: "to" }]);
+  const actor = (await client.call("inspect_concept", { name: "coding agent" })).data;
+  assert.deepEqual([actor.entry.type, actor.transitions.map((t: Obj) => [t.slug, t.roles])], ["actor", [["dispute", ["caused-by"]], ["move", ["caused-by"]], ["allocate", ["caused-by"]]]]);
+  const unknown = await client.call("inspect_concept", { name: "Nothing" });
+  assert.deepEqual([unknown.isError, unknown.data.error.kind], [true, "not-found"]);
+  assert.match(unknown.text, /no concept or actor called "Nothing"; it has Requirement, LocalId, person, Coding agent/);
+
+  // The example of ONT-02: DOC-03, the move and allocate transitions with their cited lines, and the unimplemented rules touching LocalId.
+  const impact = (await client.call("check_impact", { concepts: ["local_id"] })).data;
+  assert.deepEqual([impact.ok, impact.entries, impact.invariants], [true, [{ type: "concept", slug: "local_id", name: "LocalId" }], ["app.format#DOC-03"]]);
+  assert.deepEqual(impact.transitions.map((t: Obj) => [t.slug, t.code]), [["move", ["src/authoring/rules.ts:1-3"]], ["allocate", ["src/authoring/rules.ts:4-6"]]]);
+  // Each rule is there in full once, and the other lists name it by address.
+  assert.deepEqual(impact.rules.map((r: Obj) => [r.address, r.status, r.via, r.referenced_by]), [
+    ["app.format#DOC-03", "unimplemented", ["invariant", "mention"], ["concept local_id"]],
+    ["app.authoring#MOVE-01", "unimplemented", ["transition", "mention"], ["transition move"]],
+    ["app.authoring#ADD-01", "unimplemented", ["transition", "mention"], ["transition allocate"]],
+  ]);
+  for (const r of impact.rules) assert.ok(typeof r.text === "string" && typeof r.label === "string" && typeof r.path === "string", r.address);
+  assert.deepEqual(impact.unimplemented, ["app.authoring#MOVE-01", "app.authoring#ADD-01", "app.format#DOC-03"]);
+  assert.deepEqual([impact.disputes, impact.mentioning], [[], 3]);
+  const byActor = (await client.call("check_impact", { actors: ["person"], concepts: ["Ghost"] })).data;
+  assert.deepEqual([byActor.ok, byActor.unknown, byActor.transitions.map((t: Obj) => t.slug)], [false, ["Ghost"], ["confirm", "retire", "move"]]);
+  assert.equal((await client.call("check_impact", {})).isError, true);
+  assert.deepEqual(tree(dir), quiet, "reading writes nothing");
+
+  // The code under a citation changes: the listing says so, and the check advises to cite it again.
+  writeFileSync(join(dir, "src/authoring/rules.ts"), DOMAIN_FILES["src/authoring/rules.ts"].replace("return nextLocalId(prefix);", "return next(prefix);"));
+  assert.deepEqual((await client.call("list_domain")).data.transitions.filter((t: Obj) => t.code_stale).map((t: Obj) => [t.slug, t.code]), [["allocate", undefined]]);
+  const stale = (await client.call("list_domain", { detail: ["code"] })).data.transitions.find((t: Obj) => t.slug === "allocate");
+  assert.deepEqual([stale.code, stale.code_stale], [["src/authoring/rules.ts:4-6 (gone)"], true]);
+  assert.ok((await client.call("check_spec")).data.advice.some((a: Obj) => a.code === "domain-source-stale"));
+
+  // Rename and remove, by the same tool: references follow.
+  const renamed = await client.call("record_domain", { actors: [{ slug: "agent", rename: "coding-agent" }], transitions: [{ slug: "retire", remove: true }, { slug: "allocate", sources: [{ path: "src/authoring/rules.ts", start_line: 4, end_line: 6, quote: "return next(prefix);" }] }] });
+  assert.deepEqual(renamed.data.results, [{ type: "actor", slug: "agent", renamed_to: "coding-agent", outcome: "renamed" }, { type: "transition", slug: "retire", outcome: "removed" }, { type: "transition", slug: "allocate", outcome: "updated" }]);
+  const after = (await client.call("list_domain", { detail: ["code"] })).data;
+  assert.deepEqual([after.transitions.map((t: Obj) => t.slug), after.transitions.find((t: Obj) => t.slug === "allocate").actors, after.transitions.find((t: Obj) => t.slug === "allocate").code], [["confirm", "dispute", "move", "allocate"], ["coding-agent"], ["src/authoring/rules.ts:4-6"]]);
+  assert.equal(await client.close(), 0);
 });
 
 test("the 2026-07-28 protocol: no handshake, the version and capabilities in each request, discovery, and its error codes", async () => {

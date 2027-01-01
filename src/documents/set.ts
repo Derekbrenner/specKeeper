@@ -1,10 +1,21 @@
 import type { Diagnostic, DiagnosticCode, Severity } from "./diagnostics.ts";
 import { compareDiagnostics } from "./diagnostics.ts";
 import type { SpecDocument, SpecItem } from "./document.ts";
-import { findRule } from "./document.ts";
+import { activeRules, findRule, ruleInForce } from "./document.ts";
+import { aliasDrift, buildVocabulary, findMentions } from "./domain.ts";
+import type { DomainModel, ModelValue, Vocabulary } from "./domain.ts";
 import type { DocumentLink, LinkRel } from "./frontmatter.ts";
+import { formatAddress, parseAddress } from "./ids.ts";
 import type { Address } from "./ids.ts";
 import type { Span } from "./source.ts";
+
+/** The project's domain model with the document that holds it (ONT-01). */
+export interface SetDomain {
+  readonly document: SpecDocument;
+  readonly model: DomainModel;
+  /** The model's names, ready for `findMentions`. */
+  readonly vocabulary: Vocabulary;
+}
 
 /** All documents under a spec root, validated together. */
 export interface SpecSet {
@@ -16,11 +27,18 @@ export interface SpecSet {
   readonly byId: ReadonlyMap<string, readonly SpecDocument[]>;
   /** Paths the tool must not write to. */
   readonly readOnlyPaths: ReadonlySet<string>;
+  /**
+   * The domain model, when exactly one document is of kind `domain` and its
+   * `Model` YAML could be read. Null otherwise: no rule text is bound then.
+   */
+  readonly domain: SetDomain | null;
 }
 
 /**
- * Validates documents against each other (DOC-01 unique IDs, DOC-05 links and
- * cycles) and merges the result with each file's own diagnostics. Pure.
+ * Validates documents against each other (DOC-16 unique IDs, DOC-05 links and
+ * cycles, ONT-01 one domain document, ONT-03 the model's rule addresses and
+ * the names rules mention) and merges the result with each file's own
+ * diagnostics. Pure.
  * `extra` carries diagnostics from loading, such as unreadable files.
  */
 export function buildSpecSet(documents: readonly SpecDocument[], extra: readonly Diagnostic[] = []): SpecSet {
@@ -125,10 +143,73 @@ export function buildSpecSet(documents: readonly SpecDocument[], extra: readonly
     }
   }
 
+  // A project has at most one domain document (ONT-01). With several, none is the vocabulary.
+  const domainDocs = docs.filter((d) => d.meta?.kind === "domain");
+  if (domainDocs.length > 1) {
+    const paths = domainDocs.map((d) => d.path).join(", ");
+    for (const doc of domainDocs) {
+      const span = doc.frontMatter?.fields.get("kind")?.valueSpan ?? null;
+      report(doc, "error", "duplicate-domain-document", `a project has at most one document of kind domain; ${domainDocs.length} files are: ${paths}`, span);
+    }
+  }
+  const holder = domainDocs.length === 1 ? domainDocs[0]! : null;
+  const domain: SetDomain | null = holder?.model ? { document: holder, model: holder.model, vocabulary: buildVocabulary(holder.model) } : null;
+
+  if (domain) {
+    // Every `invariants` and `rules` address names a rule in force (ONT-03).
+    const pointer = (owner: string, ref: ModelValue): void => {
+      const problem = pointerProblem(byId, ref.value);
+      if (problem === null) return;
+      // A superseded rule with a rule in force in its place still resolves: advice to repoint, not an error.
+      if (problem.successor) report(domain.document, "note", "superseded-model-rule", `${owner} points to ${ref.value}, ${problem.message}`, ref.span);
+      else report(domain.document, "error", "unresolved-model-rule", `${owner} points to ${ref.value}, ${problem.message}`, ref.span);
+    };
+    for (const concept of domain.model.concepts) for (const ref of concept.invariants) pointer(`invariant of concept ${concept.slug}`, ref);
+    for (const transition of domain.model.transitions) for (const ref of transition.rules) pointer(`transition ${transition.slug}`, ref);
+
+    // The names rules mention (ONT-03): an unknown `[[Name]]` is an error, an alias in place of the canonical name is advice.
+    for (const doc of docs) {
+      const source = doc.source;
+      if (!source) continue;
+      for (const rule of activeRules(doc)) {
+        const base = source.indexOfByte(rule.textSpan.start);
+        const span = (m: { start: number; end: number }): Span => source.span(base + m.start, base + m.end);
+        const found = findMentions(rule.text, domain.vocabulary);
+        const tag = rule.id === null ? "a rule" : `[${rule.id}]`;
+        for (const ref of found.unknown) {
+          report(doc, "error", "unknown-concept-reference", `${tag} mentions [[${ref.name}]], which is not a concept or actor of ${domain.document.id ?? domain.document.path}`, span(ref));
+        }
+        for (const { mention, canonical } of aliasDrift(found.mentions)) {
+          report(doc, "note", "alias-drift", `${tag} writes "${mention.text}", an alias of ${mention.entry.type} ${canonical}; write ${canonical}`, span(mention));
+        }
+      }
+    }
+  }
+
   diagnostics.sort(compareDiagnostics);
   const readOnlyPaths = new Set<string>();
   for (const d of diagnostics) if (d.blocksWrites) readOnlyPaths.add(d.path);
-  return { documents: docs, diagnostics, byId, readOnlyPaths };
+  return { documents: docs, diagnostics, byId, readOnlyPaths, domain };
+}
+
+/**
+ * Why a rule address in the model does not name a rule in force; null when it
+ * does. `successor` says that a rule in force has taken its place.
+ */
+function pointerProblem(byId: ReadonlyMap<string, readonly SpecDocument[]>, value: string): { message: string; successor: boolean } | null {
+  const no = (message: string): { message: string; successor: boolean } => ({ message, successor: false });
+  const address = parseAddress(value);
+  if (!address || address.localId === null) return no("which is not a rule address");
+  const holders = byId.get(address.documentId) ?? [];
+  if (holders.length === 0) return no(`but no document has the ID ${address.documentId}`);
+  if (holders.length > 1) return no(`but ${holders.length} files claim the ID ${address.documentId}`);
+  const doc = holders[0]!;
+  const rule = findRule(doc, address.localId);
+  if (!rule) return no(`but ${address.documentId} has no rule ${address.localId}`);
+  const inForce = ruleInForce(doc, address.localId);
+  if (inForce === rule) return null;
+  const successor = inForce?.id != null ? `; ${formatAddress(address.documentId, inForce.id)} is in force in its place` : "";
+  return { message: `which is ${rule.label === "superseded" || rule.label === "retired" ? rule.label : "not in force"}${successor}`, successor: inForce?.id != null };
 }
 
 export type Resolution =

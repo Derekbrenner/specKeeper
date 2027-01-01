@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatRoute, launchToken, parseRoute, targetRoute } from "../../src/web/src/router.ts";
+import { WORLD, conceptRoute, formatRoute, launchToken, parseRoute, projectHref, targetRoute } from "../../src/web/src/router.ts";
 import type { Route } from "../../src/web/src/router.ts";
 
 test("routes round-trip through the fragment", () => {
@@ -62,4 +62,17 @@ test("plans routes: the list, and one plan by its file's name, whatever is in it
   assert.deepEqual(parseRoute("#/plans"), { page: "plans", name: null });
   assert.equal(formatRoute({ page: "plans", name: "2026-12-29-overheat" }), "#/plans/2026-12-29-overheat");
   for (const name of [null, "2026-12-29-overheat", "a b/c?d#e & ü"]) assert.deepEqual(parseRoute(formatRoute({ page: "plans", name })), { page: "plans", name });
+});
+
+test("ONT-01, ONT-02: World and the page of a concept or actor each have a link that survives the address bar, inside the project", () => {
+  assert.deepEqual(parseRoute("#/world"), { page: "reader", view: "world" });
+  assert.equal(formatRoute(WORLD), "#/world");
+  assert.deepEqual(conceptRoute("local-id"), { page: "reader", view: "concept", slug: "local-id" });
+  assert.equal(formatRoute(conceptRoute("local-id")), "#/concept/local-id");
+  // A slug is a plain identifier; whatever else is in the fragment is only ever a slug to look up.
+  for (const slug of ["requirement", "local-id", "trust_label", "a b/c?d#e & ü"]) assert.deepEqual(parseRoute(formatRoute(conceptRoute(slug))), conceptRoute(slug), slug);
+  // Without a slug there is no concept to open: World.
+  for (const hash of ["#/concept", "#/concept/", "#/concept/%E0%A4%A"]) assert.deepEqual(parseRoute(hash), WORLD, hash);
+  assert.equal(projectHref("ab12cd34ef56", conceptRoute("requirement")), "#/p/ab12cd34ef56/concept/requirement");
+  assert.equal(projectHref("ab12cd34ef56", WORLD), "#/p/ab12cd34ef56/world");
 });

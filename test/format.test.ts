@@ -45,7 +45,7 @@ test("DOC-01: front matter fields are required and checked, with line numbers", 
     ],
   );
   assert.match(doc.diagnostics[0]!.message, /id: must match/);
-  assert.match(doc.diagnostics[1]!.message, /kind: must be one of product, behavior/);
+  assert.match(doc.diagnostics[1]!.message, /kind: must be one of product, domain, behavior, architecture, implementation, decision/);
   assert.equal(doc.meta, null);
   assert.equal(doc.writable, false);
 
@@ -99,6 +99,33 @@ test("DOC-01: an ID belongs to the document, not its path; a second file with it
   for (const d of dup) assert.match(d.message, /specs\/combat\/weapons\.md, specs\/old\/weapons\.md/);
   assert.deepEqual([...set.readOnlyPaths].sort(), ["specs/combat/weapons.md", "specs/old/weapons.md"]);
   assert.deepEqual(resolveAddress(set, parseAddress("combat.weapons#LASER-01")!), { ok: false, reason: "ambiguous-document" });
+});
+
+test("DOC-16: domain is a document kind; moving domain.md keeps its ID, and a second file with that ID reports both paths and blocks writes to either", () => {
+  const front = (kind: string): string => `---\nschema: 1\nid: app.domain\nkind: ${kind}\nstatus: draft\ntitle: Vocabulary\npaths:\n  - src/**\n---\n\n${RULES}`;
+  for (const kind of ["product", "domain", "behavior", "architecture", "implementation", "decision"]) {
+    const doc = parse(front(kind), "specs/domain.md");
+    assert.deepEqual(errors(doc.diagnostics), [], kind);
+    assert.equal(doc.meta?.kind, kind);
+  }
+  assert.match(errors(parse(front("ontology")).diagnostics)[0]!.message, /kind: must be one of product, domain, behavior, architecture, implementation, decision/);
+
+  // The ID is the document's, wherever the file stands.
+  const before = parse(front("domain"), "specs/domain.md");
+  const moved = parse(front("domain"), "specs/core/domain.md");
+  assert.deepEqual([before.id, moved.id, moved.meta?.kind, moved.meta?.paths], ["app.domain", "app.domain", "domain", ["src/**"]]);
+  assert.deepEqual(resolveAddress(buildSpecSet([moved]), parseAddress("app.domain#LASER-01")!).ok, true);
+  assert.deepEqual(moved.rules.map((r) => [r.id, r.label]), [["LASER-01", "observed"]]);
+
+  // A second file with the ID: both paths are named, and neither file is written to.
+  const set = buildSpecSet([before, moved]);
+  const dup = set.diagnostics.filter((d) => d.code === "duplicate-document-id");
+  assert.deepEqual(dup.map((d) => [d.path, d.line, d.severity, d.blocksWrites]), [
+    ["specs/core/domain.md", 3, "error", true],
+    ["specs/domain.md", 3, "error", true],
+  ]);
+  for (const d of dup) assert.match(d.message, /document ID app\.domain is used by 2 files: specs\/core\/domain\.md, specs\/domain\.md/);
+  assert.deepEqual([...set.readOnlyPaths].sort(), ["specs/core/domain.md", "specs/domain.md"]);
 });
 
 test("front matter: duplicate keys, bad YAML and missing delimiters are malformed files", () => {

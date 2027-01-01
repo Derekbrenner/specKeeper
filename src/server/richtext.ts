@@ -3,14 +3,24 @@
  * is untrusted data (PRV-05), so nothing here produces HTML: the output is a
  * closed set of node types, raw HTML in the source becomes a `raw` text node,
  * images become their alt text (the page never fetches anything a spec names)
- * and only http, https and mailto links survive as links.
+ * and only http, https and mailto links survive as links. A concept or actor
+ * the text names travels as a `ref` node like any other reference (ONT-03).
  */
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { Definition, Nodes, Paragraph, Root } from "mdast";
 import type { Rich, RichBlock, RichInline, RichRef } from "./shared/model.ts";
 
 /** Where a recognized address, rule ID or relative link leads inside the reader. */
-export type RefTarget = Pick<RichRef, "kind" | "docKey" | "ruleKey" | "title">;
+export type RefTarget = Pick<RichRef, "kind" | "docKey" | "ruleKey" | "title" | "slug">;
+
+/** A place where a text names a concept or an actor of the domain model. Offsets are UTF-16 indexes into the text given. */
+export interface TextMention {
+  readonly start: number;
+  readonly end: number;
+  /** The name as the text writes it, without the brackets of `[[Name]]`. */
+  readonly text: string;
+  readonly target: RefTarget;
+}
 
 export interface RichOptions {
   /** Resolves `doc.id#RULE-01` (localId set) or a bare document ID (localId null). */
@@ -19,6 +29,8 @@ export interface RichOptions {
   readonly linkLocalId?: (localId: string) => RefTarget | null;
   /** Resolves a relative Markdown link such as `../git.md`. */
   readonly linkPath?: (url: string) => RefTarget | null;
+  /** The concepts and actors a text names, in text order and never overlapping (`findMentions` of the domain model). */
+  readonly findMentions?: (text: string) => readonly TextMention[];
 }
 
 // An address, a dotted document ID, or a numbered rule ID, not glued to a longer word.
@@ -56,6 +68,49 @@ function withReferences(text: string, options: RichOptions): TextOrRef[] {
   return out;
 }
 
+/**
+ * A text node as plain runs, references and mentions of concepts and actors.
+ * An address or rule ID wins over a name inside it. Mentions are found in the
+ * whole source where the node is the source's own text, so that what decides
+ * a mention (the start of a sentence, inline code) is what the rule's author
+ * wrote; a node the parser changed (an escape, an entity) is looked at alone.
+ */
+function textRuns(node: { readonly value: string; readonly position?: { readonly start: { readonly offset?: number | undefined }; readonly end: { readonly offset?: number | undefined } } | undefined }, state: State): TextOrRef[] {
+  const text = node.value;
+  const pieces = withReferences(text, state.options);
+  const find = state.options.findMentions;
+  if (!find || text === "") return pieces;
+  const from = node.position?.start.offset;
+  const to = node.position?.end.offset;
+  let mentions: readonly TextMention[];
+  if (from !== undefined && to !== undefined && state.source.slice(from, to) === text) {
+    state.mentions ??= find(state.source);
+    mentions = state.mentions.filter((m) => m.start >= from && m.end <= to).map((m) => ({ ...m, start: m.start - from, end: m.end - from }));
+  } else {
+    mentions = find(text);
+  }
+  if (mentions.length === 0) return pieces;
+  const out: TextOrRef[] = [];
+  let at = 0;
+  for (const piece of pieces) {
+    const length = piece.t === "text" ? piece.v.length : piece.text.length;
+    if (piece.t === "text") {
+      let done = at;
+      for (const m of mentions) {
+        if (m.start < done || m.end > at + length) continue;
+        if (m.start > done) out.push({ t: "text", v: text.slice(done, m.start) });
+        out.push({ t: "ref", ...m.target, text: m.text });
+        done = m.end;
+      }
+      if (done < at + length) out.push({ t: "text", v: text.slice(done, at + length) });
+    } else {
+      out.push(piece);
+    }
+    at += length;
+  }
+  return out;
+}
+
 function externalUrl(url: string): string | null {
   const u = url.trim();
   return /^(?:https?:\/\/|mailto:)/i.test(u) ? u : null;
@@ -67,6 +122,8 @@ interface State {
   readonly definitions: ReadonlyMap<string, Definition>;
   /** True inside a link, where references are not linked again. */
   inLink: boolean;
+  /** The mentions of the whole source, found once when first needed. */
+  mentions: readonly TextMention[] | null;
 }
 
 function plain(nodes: readonly RichInline[]): string {
@@ -103,7 +160,7 @@ function inside(node: { children: Nodes[] }, state: State): RichInline[] {
 function inline(node: Nodes, state: State): RichInline[] {
   switch (node.type) {
     case "text":
-      return state.inLink ? [{ t: "text", v: node.value }] : withReferences(node.value, state.options);
+      return state.inLink ? [{ t: "text", v: node.value }] : textRuns(node, state);
     case "inlineCode":
       return [{ t: "code", c: state.inLink ? [{ t: "text", v: node.value }] : withReferences(node.value, state.options) }];
     case "emphasis":
@@ -265,7 +322,7 @@ export function toRich(source: string, options: RichOptions = {}): Rich {
     if ("children" in node) for (const c of node.children as Nodes[]) collect(c);
   };
   collect(tree);
-  return block(tree, { source, options, definitions, inLink: false });
+  return block(tree, { source, options, definitions, inLink: false, mentions: null });
 }
 
 /** The text of rich blocks with all markup removed, for search and snippets. */

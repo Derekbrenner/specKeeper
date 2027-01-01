@@ -575,3 +575,31 @@ test("CHECK-04: a finding about a test is dismissed with a reason, and only the 
   assert.equal(evidenceOf(dir).rules["LASER-01"]!.checks![0]!.dismissed!.reason, "the amount is checked elsewhere");
   assert.deepEqual((await inbox(t)).items.map((i) => i.kind), ["worth-confirming", "worth-confirming"]);
 });
+
+test("ONT-03: a dispute on DOC-03 names LocalId and the other invariant of that concept in the inbox, and the model adds nothing to decide", async () => {
+  const front = (id: string, kind: string): string => `---\nschema: 1\nid: ${id}\nkind: ${kind}\nstatus: draft\ntitle: ${id}\n---\n\n`;
+  const files = {
+    "specs/format.md": `${front("keeper.format", "behavior")}## Requirements\n- [DOC-03] {disputed} A LocalId is never reused within a document.\n- [DOC-05] A LocalId is a prefix, a hyphen and a number.\n- [DOC-06] {observed} The next LocalId is one more than the highest in use.\n`,
+    "specs/domain.md": `${front("keeper.domain", "domain")}## Model\n\n\`\`\`yaml\nconcepts:\n  local-id:\n    kind: value\n    name: LocalId\n    state:\n      use: [free, taken]\n    invariants:\n      - keeper.format#DOC-03\n      - keeper.format#DOC-05\n  document:\n    kind: entity\nactors:\n  agent:\ntransitions:\n  allocate:\n    concept: document\n    actors: [agent]\n    touches: [local-id]\n    rules: [keeper.format#DOC-03]\n\`\`\`\n\n## Requirements\n`,
+  };
+  const body = await inbox(testApp(folder(files)));
+  // The same items as without a model: the dispute, and the observed rule worth confirming. No entry of the model is an item.
+  assert.deepEqual(body.items.map((i) => i.id), ["dispute:keeper.format#DOC-03", "worth-confirming:keeper.format#DOC-06"]);
+  const [dispute, observed] = body.items;
+  assert.deepEqual(dispute!.domain, {
+    entries: [
+      { type: "concept", slug: "local-id", name: "LocalId", via: ["invariant", "mention"] },
+      { type: "concept", slug: "document", name: "document", via: ["transition"] },
+    ],
+    invariants: [{ address: "keeper.format#DOC-05", docKey: "keeper.format", ruleKey: "DOC-05", label: "confirmed", concepts: ["LocalId"] }],
+  });
+  assert.deepEqual(dispute!.rule!.domain!.invariantOf, [{ type: "concept", slug: "local-id", name: "LocalId" }]);
+  // Only a dispute says what it affects; what can be done to an item is what it was.
+  assert.equal(observed!.domain, null);
+  assert.deepEqual([dispute!.actions, observed!.actions], [{ confirm: false, edit: false, reject: false, resolve: true }, { confirm: true, edit: true, reject: true, resolve: false }]);
+  assert.deepEqual(Object.keys(body.review).sort(), Object.keys((await inbox(testApp(folder({ "specs/format.md": files["specs/format.md"] })))).review).sort(), "the review lists have no list for the model");
+
+  // Without a model a dispute is shown as before.
+  const plain = await inbox(testApp(folder({ "specs/format.md": files["specs/format.md"] })));
+  assert.deepEqual(plain.items.map((i) => [i.id, i.domain]), [["dispute:keeper.format#DOC-03", null], ["worth-confirming:keeper.format#DOC-06", null]]);
+});

@@ -6,7 +6,7 @@
  * Every argument is untrusted (PRV-03): validated here against a strict
  * schema, then again by the action it is handed to. Nothing an argument
  * holds is ever executed, and a path can only name a file inside the project.
- * The project is the default one or one the person tracks (projects.ts).
+ * The project is the default one or a tracked one (projects.ts).
  * No tool calls a model, deletes anything, confirms an observed rule or
  * settles a dispute: those stay with a person.
  */
@@ -21,6 +21,7 @@ import type { Project } from "../project/index.ts";
 import { PLANS_DIR, loadPlan, loadPlans } from "../plans/index.ts";
 import type { PlanSummary } from "../plans/index.ts";
 import { knownProjects, projectOverviews, realPath } from "../projects/index.ts";
+import { CannotTrackError, trackFolder } from "../projects/track.ts";
 import type { KnownProject, Launch } from "../projects/index.ts";
 import { PLAYBOOK_TOOL, WORKFLOWS, WORKFLOW_TOOL, workflowText } from "../guide/index.ts";
 import { basename } from "node:path";
@@ -44,11 +45,11 @@ import {
 } from "../requirements/index.ts";
 import type { CitedCode, RemovedRequirement, Requirement, RequirementsFilter } from "../requirements/index.ts";
 import { LockHeldError } from "../write/index.ts";
-import { AUTHORING_TOOLS } from "./authoring.ts";
+import { AUTHORING_TOOLS, contextDomain, contextRule, domainDetail } from "./authoring.ts";
 import { ToolError } from "./errors.ts";
 import { named, selectProject } from "./projects.ts";
 import type { JsonObject } from "./protocol.ts";
-import { DIRTY, READ, address, dirtyMessage, path, plain, project, writing } from "./shared.ts";
+import { DIRTY, READ, WRITE, address, dirtyMessage, path, plain, project, writing } from "./shared.ts";
 import type { ProjectTool, Tool } from "./shared.ts";
 
 export { ToolError } from "./errors.ts";
@@ -104,6 +105,7 @@ const ContextInput = z
   .strictObject({
     paths: z.array(path).max(50).optional().describe("Files or folders you are about to change, relative to the project root."),
     query: z.string().max(200).optional().describe("Words to search rules for; all must occur."),
+    detail: domainDetail,
   })
   .refine((v) => (v.paths?.length ?? 0) > 0 || (v.query ?? "").trim() !== "", { error: "give paths, a query, or both" });
 
@@ -322,7 +324,9 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
     description:
       "Returns the rules that cover the given files or folders, or that match the given words: what `speckeeper context` prints. Call it before changing code, to learn what was decided about it. " +
       "A confirmed rule is intent: keep the code doing it. An observed rule is only what the code did at a commit. A disputed rule is intent the code currently contradicts. " +
-      "Each rule carries its implementation status as well. Tests are named, never run. Read-only.",
+      "Each rule carries its implementation status as well. Tests are named, never run. " +
+      "When the project has a domain model, domain comes first with the part of it these files and rules touch, lean by default: concepts with their stored state, derived properties, relations and under invariants the addresses of the rules that always hold for them, actors, and transitions with the addresses of the rules that govern them. Keep those rules true as well; touched_by says why an entry is there. Summaries are left to load_world and list_domain. " +
+      'Another entry is named only by its slug and a rule by its address. detail asks for more, such as detail: ["rules"]: rules adds domain.invariants, the rules those addresses name with their text, from whichever documents own them, each once (one that is among documents already is only named there); code adds the code the entries cite; mentions adds the addresses of the rules that name each concept and actor. inspect_concept gives everything about one entry. Read-only.',
     input: ContextInput,
     annotations: READ,
     call: async (input: z.infer<typeof ContextInput>, context) => {
@@ -331,27 +335,18 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       for (const given of insidePaths(input.paths)) {
         const at = given === "." ? "" : given;
         const there = await stat(join(found.projectRoot, at)).catch(() => null);
-        paths.push({ path: at, tree: there === null || there.isDirectory() });
+        paths.push({ path: at, tree: there === null || there.isDirectory(), ...(there === null ? { missing: true } : {}) });
       }
       const query = (input.query ?? "").trim();
-      const report = await loadContext(found, { paths, text: query === "" ? null : query });
+      const report = await loadContext(found, { paths, text: query === "" ? null : query, ...(input.detail === undefined ? {} : { detail: input.detail }) });
       return plain({
+        // What the rules are about comes before the rules (ONT-01).
+        ...(report.domain === null ? {} : { domain: contextDomain(report.domain) }),
         documents: report.documents.map((d) => ({
           id: d.id,
           title: d.title,
           path: d.path,
-          rules: d.rules.map((r) => ({
-            address: r.address,
-            label: r.label,
-            standing: r.standing,
-            status: r.status,
-            text: r.text,
-            examples: r.examples,
-            ...(Object.keys(r.tags).length > 0 ? { tags: r.tags } : {}),
-            ...(r.sources.length > 0 ? { code: r.sources.map((s) => `${s.path}:${s.lines[0]}-${s.lines[1]}`) } : {}),
-            ...(r.tests.length > 0 ? { tests: r.tests.map((t) => `${t.path} "${t.name}"`) } : {}),
-            ...(r.dispute ? { code_does_instead: r.dispute.after } : {}),
-          })),
+          rules: d.rules.map(contextRule),
         })),
         notes: report.notes,
       });
@@ -586,16 +581,16 @@ const ProjectsInput = z.strictObject({
 });
 
 const WorkflowInput = z.strictObject({
-  workflow: z.enum(WORKFLOWS).describe("plan: from a request to agreed rules and a written plan. build: from an approved plan to code, tests and a spec that is still true."),
+  workflow: z.enum(WORKFLOWS).describe("plan: from a request to agreed rules and a written plan. build: from an approved plan to code, tests and a spec that is still true. read: how to read a specification for a task, from the domain model down to single rules."),
 });
 
 /** The same text for every project, set up or not. */
 const GET_WORKFLOW: ProjectTool = {
   name: WORKFLOW_TOOL,
-  title: "How to plan or build a change",
+  title: "How to plan or build a change, or read the specification",
   description:
-    "Use it when asked to plan a change to a project that uses SpecKeeper, or to build a plan from its plans/ folder, and your session does not have the skill spec-plan or spec-build. " +
-    "Returns the text of that skill, the same `speckeeper guide plan` and `speckeeper guide build` print: which steps to take, which tool does each, how to give slices to subagents and what to check. Follow it as you would the skill. Read-only.",
+    "Use it when asked to plan a change to a project that uses SpecKeeper, or to build a plan from its plans/ folder, and your session does not have the skill spec-plan or spec-build; or, with read, before reading a specification for a task without the skill spec-read. " +
+    "Returns the text of that skill, the same `speckeeper guide plan`, `speckeeper guide build` and `speckeeper guide read` print: which steps to take, which tool does each, how to give slices to subagents and what to check. Follow it as you would the skill. Read-only.",
   input: WorkflowInput,
   annotations: READ,
   call: async ({ workflow }: z.infer<typeof WorkflowInput>) => ({ workflow, skill: `spec-${workflow}`, text: workflowText(workflow) }),
@@ -608,7 +603,7 @@ const LIST_PROJECTS: Tool = {
     "Lists the projects the other tools can work with: those the user tracks with SpecKeeper, and the default project, which is used when a call names none: the one the session's folder is in or the one named with --project when the server was registered. " +
     "Each has the id, name and path that the project argument of the other tools takes, a state (ok, not-set-up: readable but not writable, missing: the folder is gone, unreadable), and totals: rules by trust label and by implementation status, and open disputes. " +
     "Statuses are as recorded, so none shows as stale unless check_citations is true. " +
-    "Read-only. Projects are added and removed by the user, not here. Results are paged: when next_cursor is not null, call again with it.",
+    "Read-only. add_project adds one; only the user removes one. Results are paged: when next_cursor is not null, call again with it.",
   input: ProjectsInput,
   annotations: READ,
   call: async (input: z.infer<typeof ProjectsInput>, context) => {
@@ -639,8 +634,35 @@ const LIST_PROJECTS: Tool = {
   },
 };
 
+const AddProjectInput = z.strictObject({
+  path: z.string().min(1).max(4096).optional().describe("The project's folder, as an absolute path. Default: the folder the session runs in."),
+});
+
+const ADD_PROJECT: Tool = {
+  name: "add_project",
+  title: "Add a project",
+  description:
+    "Sets a folder up as a SpecKeeper project and adds it to the list of tracked projects, so that it shows in the user's workspace and the other tools can name it. " +
+    "Use it when the user asks you to work on the specification of a folder that list_projects does not show, such as a fresh copy of a repository made to try something. Without path it adds the one the session's folder is in. " +
+    "Writes .speckeeper/project.toml and a line in .gitignore where they are missing and changes nothing else there; commits nothing. On a folder that is listed already it only adds what is missing. " +
+    "A folder that is part of another project, a home folder or a missing one is refused. Afterwards pass the returned id as project to the other tools.",
+  input: AddProjectInput,
+  annotations: { ...WRITE, idempotentHint: true },
+  call: async ({ path: given }: z.infer<typeof AddProjectInput>, context) => {
+    if (context.launch.only) throw new ToolError("refused", "this server was started with --only: it serves the default project alone and adds none");
+    const folder = given ?? knownProjects(context.launch).default?.path ?? context.launch.cwd;
+    if (folder === undefined) throw new ToolError("invalid-input", "pass path: this server does not know which folder the session runs in");
+    try {
+      const { entry, added, created, filesWritten, warnings } = await trackFolder(folder);
+      return plain({ project: { id: entry.id, name: entry.name, path: entry.path }, added, set_up: created, files_written: filesWritten, notes: warnings });
+    } catch (e) {
+      throw e instanceof CannotTrackError ? new ToolError("refused", e.message) : e;
+    }
+  },
+};
+
 /** The playbook's tool first: it is what an agent asked to document a project should see first. */
-export const TOOLS: readonly Tool[] = [...AUTHORING_TOOLS.slice(0, 1).map(inProject), ...PROJECT_TOOLS.map(inProject), ...AUTHORING_TOOLS.slice(1).map(inProject), inProject(GET_WORKFLOW), LIST_PROJECTS];
+export const TOOLS: readonly Tool[] = [...AUTHORING_TOOLS.slice(0, 1).map(inProject), ...PROJECT_TOOLS.map(inProject), ...AUTHORING_TOOLS.slice(1).map(inProject), inProject(GET_WORKFLOW), LIST_PROJECTS, ADD_PROJECT];
 
 /** A tool error out of whatever a tool threw. A held lock is one the agent can wait out. */
 export function asToolError(e: unknown): ToolError {

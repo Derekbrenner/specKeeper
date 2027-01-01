@@ -4,19 +4,21 @@
  * recorded or comes from a stand-in executable: no model is ever called.
  */
 import assert from "node:assert/strict";
-import { chmodSync, cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { main } from "../src/cli/main.ts";
 import { resolveProject } from "../src/cli/project.ts";
 import { parseDocument } from "../src/documents/index.ts";
-import { evidencePath, parseEvidence } from "../src/evidence/index.ts";
+import { digestText, evidencePath, parseEvidence } from "../src/evidence/index.ts";
 import type { EvidenceFile } from "../src/evidence/index.ts";
 import { REPLAY_VARIABLE } from "../src/model/index.ts";
 import type { OutboundItem, VerifiedRule } from "../src/model/index.ts";
+import { noteProject } from "../src/projects/track.ts";
+import { REGISTRY_ENV, openRegistry } from "../src/server/registry.ts";
 import { DEFAULT_BUDGET_BYTES, classifyFile, documentCode, planDocuments, selectFiles, sortProposals, surveyFiles } from "../src/pipeline/index.ts";
 import type { DocumentEvent, DocumentHooks, DocumentOptions, DocumentReport } from "../src/pipeline/index.ts";
-import { AUDIT_ITEM, FOUND_ITEM, OVERVIEW_ITEM, WRITING_ITEM } from "../src/pipeline/document.ts";
+import { AUDIT_ITEM, DOMAIN_ITEM, FOUND_ITEM, OVERVIEW_ITEM, WRITING_ITEM } from "../src/pipeline/document.ts";
 import { batchFiles, checkFeatureMap, notOwnBehavior } from "../src/pipeline/plan.ts";
 import type { MappedFeature } from "../src/pipeline/plan.ts";
 import { buildSpecSet } from "../src/documents/index.ts";
@@ -712,11 +714,12 @@ class ScriptedClaude extends FakeClaude {
     : /^Task: write the rules of the project's/m.test(stdin) ? "write:values"
     : /^Task: write the rules of the spec/m.test(stdin) ? "write:" + feature
     : /^Task: write the rules of one/m.test(stdin) ? "document:" + (fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").split("\\n").length : 1)
+    : /^Task: describe the domain/m.test(stdin) ? "domain"
     : /^Task: (?:say what|name the few)/m.test(stdin) ? "overview" : stdin.includes("<folders-") ? "pick" : "audit";
   log("start " + key);
   const findings = [...stdin.matchAll(/<finding-\\w+ number="(\\d+)"[^>]*>\\n(.*)\\n/g)];
   const echo = { output: { intent: "What it does.", asked_for: [], rules: findings.map(([, n, text]) => ({ prefix: "X", example: "x", confirm_hint: null, ...plan.worded[text], text, findings: [Number(n)] })) } };
-  Object.assign(answer, plan.answers[key] ?? (key.startsWith("write:") ? echo : ${JSON.stringify(FAILS)}));
+  Object.assign(answer, plan.answers[key] ?? (key.startsWith("write:") ? echo : key === "domain" ? { output: { concepts: [], actors: [], transitions: [] } } : ${JSON.stringify(FAILS)}));
   if (plan.slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, plan.slow);
   log("end " + key);`));
     chmodSync(executable, 0o755);
@@ -736,7 +739,7 @@ class ScriptedClaude extends FakeClaude {
 const HANGS = Symbol("hangs");
 
 /** What the last steps of an import are answered; undefined for no answer. */
-interface Last { readonly overview?: unknown; readonly audit?: unknown; readonly hooks?: DocumentHooks; readonly onStep?: (step: string, fake: ScriptedClaude) => void; readonly slow?: number }
+interface Last { readonly overview?: unknown; readonly audit?: unknown; /** The domain request's answer; without one it is an empty model. */ readonly domain?: unknown; readonly hooks?: DocumentHooks; readonly onStep?: (step: string, fake: ScriptedClaude) => void; readonly slow?: number }
 
 /**
  * A run whose reading requests, or without features its requests, are answered
@@ -744,7 +747,7 @@ interface Last { readonly overview?: unknown; readonly audit?: unknown; readonly
  * feature or `values`. The import's last steps have answers of their own, and
  * the audit is left out unless a test is about it.
  */
-async function mapped(dir: string, responses: unknown[], options: DocumentOptions, write: Record<string, unknown> = {}, last: Last = {}): Promise<{ report: DocumentReport; prompts: string[]; writes: string[]; lastPrompts: string[]; order: string[] }> {
+async function mapped(dir: string, responses: unknown[], options: DocumentOptions, write: Record<string, unknown> = {}, last: Last = {}): Promise<{ report: DocumentReport; prompts: string[]; writes: string[]; lastPrompts: string[]; domainPrompts: string[]; order: string[] }> {
   const fake = new ScriptedClaude();
   let keys: string[] = [];
   const report = await documentCode(await resolveProject(dir), { yes: true, env: fake.env, audit: false, ...options }, {
@@ -758,6 +761,7 @@ async function mapped(dir: string, responses: unknown[], options: DocumentOption
           ...Object.fromEntries(Object.entries(write).map(([name, answer]) => [`write:${name}`, answer])),
           overview: "overview" in last ? last.overview : OVERVIEW,
           audit: "audit" in last ? last.audit : NOTHING_WRONG,
+          ...("domain" in last ? { domain: last.domain } : {}),
         }, last.slow);
       }
       if (event.type === "step") last.onStep?.(event.step, fake);
@@ -771,6 +775,7 @@ async function mapped(dir: string, responses: unknown[], options: DocumentOption
     prompts: all.filter(is(/^Task: (?:list what|write the rules of one)/m)).sort((a, b) => keys.indexOf(about(a)) - keys.indexOf(about(b))),
     writes: all.filter(is(/^Task: write the rules of the/m)),
     lastPrompts: all.filter(is(/^Task: (?:say what the product|name the few choices|read the )/m)),
+    domainPrompts: all.filter(is(/^Task: describe the domain/m)),
     order: fake.order,
   };
 }
@@ -1102,9 +1107,9 @@ test("NEW-15: independent reading requests overlap, never more than four, and us
     most = Math.max(most, now);
   }
   assert.ok(most > 1 && most <= 4, `${most} at once`);
-  // Seven to read, one to write, one for the product document: each counted once.
-  assert.equal(report.usage!.requests, 9);
-  assert.equal(report.usage!.inputTokens, 90);
+  // Seven to read, one to write, one for the domain model, one for the product document: each counted once.
+  assert.equal(report.usage!.requests, 10);
+  assert.equal(report.usage!.inputTokens, 100);
   // Only the first request was sent line 1, so every other finding is dropped, each under its own statement.
   assert.deepEqual(report.write.evidenceRejected.map((e) => e.rule), ["b", "c", "d", "e", "f", "g"].map((p) => `app.cart, finding: Part ${p} counts.`));
 
@@ -1483,9 +1488,9 @@ test("NEW-19: the preview lists the audit last with its share of the estimate, o
   assert.equal(asked, 1);
   assert.equal(report.outcome, "written", JSON.stringify([report.errors, report.reason]));
   const { items, steps, estimatedTokens, estimatedCostUsd } = shown!;
-  assert.deepEqual(items.map((i) => i.path).filter((p) => [WRITING_ITEM, OVERVIEW_ITEM, AUDIT_ITEM].includes(p)), [WRITING_ITEM, OVERVIEW_ITEM, AUDIT_ITEM]);
+  assert.deepEqual(items.map((i) => i.path).filter((p) => [WRITING_ITEM, DOMAIN_ITEM, OVERVIEW_ITEM, AUDIT_ITEM].includes(p)), [WRITING_ITEM, DOMAIN_ITEM, OVERVIEW_ITEM, AUDIT_ITEM]);
   assert.ok(items.at(-1)!.bytes! > 0);
-  assert.deepEqual(steps!.map((s) => [s.name, s.requests, s.actual]), [["writing", 3, null], ["overview", 1, null], ["audit", 1, null]]);
+  assert.deepEqual(steps!.map((s) => [s.name, s.requests, s.actual]), [["writing", 4, null], ["overview", 1, null], ["audit", 1, null]]);
   for (const s of steps!) {
     assert.ok(s.estimatedTokens > 0 && s.estimatedCostUsd! > 0);
     assert.match(s.basis, s.name === "writing" ? /about \d+ findings from each request/ : /about 30 rules in 3 documents, a guess/);
@@ -1505,7 +1510,7 @@ test("NEW-19: the preview lists the audit last with its share of the estimate, o
 
   // Nothing is counted twice: once both requests are made their own figures stand in for the estimates.
   const after = record.preview!;
-  assert.ok(!after.items.some((i) => [WRITING_ITEM, OVERVIEW_ITEM, AUDIT_ITEM].includes(i.path)));
+  assert.ok(!after.items.some((i) => [WRITING_ITEM, DOMAIN_ITEM, OVERVIEW_ITEM, AUDIT_ITEM].includes(i.path)));
   assert.ok(after.steps!.every((s) => s.actual !== null));
   const features = estimatedTokens! - steps!.reduce((n, s) => n + s.estimatedTokens, 0);
   assert.equal(after.estimatedTokens, features + after.steps!.reduce((n, s) => n + s.actual!.estimatedTokens!, 0));
@@ -1687,7 +1692,7 @@ test("NEW-17, NEW-19: the command shows the last steps before it asks and ends w
   };
   const { code, out, err } = await command(dir, "document", "--pick", "--yes");
   assert.equal(code, 0, err + out);
-  assert.match(err, /Writing the documents once their files are read, part of the estimate below: 3 requests, about \d+ input tokens, .*\(an estimate: about 25 findings/);
+  assert.match(err, /Writing the documents once their files are read, part of the estimate below: 4 requests, about \d+ input tokens, .*\(an estimate: about 25 findings/);
   assert.match(out, /app\.checkout: written, 2 rules from 2 findings/);
   assert.match(err, /Last steps, part of the estimate below:\n  The product document app\.product \(specs\/app\/product\.md\) and the decisions: 1 request, about \d+ input tokens, .*\(an estimate: .*\n  Audit of the whole specification: 1 request, about \d+ input tokens, .*\(an estimate: about \d+ rules/);
   assert.match(out, /Product document: app\.product \(specs\/app\/product\.md\), written\nDecisions \(1, in app\.decisions\):\n  Payment provider: Why: Not recorded\nAudit: corrected\n  Before: 5 documents and 4 rules\n/);
@@ -1716,4 +1721,164 @@ test("NEW-19: when the audit reads much more than was estimated, both figures ar
   const shown = formatDocumentReport(report);
   assert.match(shown, /read more than was estimated for it when the import was approved/);
   assert.ok(shown.includes(`about ${step.actual!.estimatedTokens} input tokens`) && shown.includes(`about ${step.estimatedTokens} input tokens`));
+});
+
+// ---------------------------------------------------------------------------
+// The domain model (ONT-02)
+
+const SCHEMAS = {
+  "src/cart/model.ts": "export interface Cart {\n  items: string[];\n  status: \"open\" | \"paid\";\n}\n",
+  "src/checkout/order.ts": "export interface Order {\n  id: string;\n  cart: Cart;\n}\nexport interface Customer {\n  email: string;\n}\n",
+};
+const domainFinding = (statement: string, path: string, lines: [number, number], quote: string): Answered => ({ statement, level: "domain", evidence: [{ path, lines, quote }], tests: [], confirm_hint: null });
+const BASKET = ruleOf("LOCK", "A basket that is paid for cannot be changed.", "src/checkout/pay.ts", "\"paid\"");
+const withDomain = (rules: Answered[], more: Answered[]): Answered => {
+  const found = foundIn(rules) as { findings: Answered[]; left_out: unknown[] };
+  return { ...found, findings: [...found.findings, ...more] };
+};
+const SCHEMA_ANSWERS = [
+  withDomain([TOTAL], [domainFinding("A cart holds items and is open or paid.", "src/cart/model.ts", [1, 4], "export interface Cart {\n  items: string[];\n  status: \"open\" | \"paid\";")]),
+  withDomain([EMPTY, BASKET], [
+    domainFinding("An order has an ID and is for one cart.", "src/checkout/order.ts", [1, 4], "export interface Order {"),
+    domainFinding("A customer is known by an email address.", "src/checkout/order.ts", [5, 7], "export interface Customer {"),
+  ]),
+];
+const cite = (path: string, quote: string, lines: [number, number] = [1, 1]): Answered => ({ path, lines, quote });
+const MODEL = {
+  concepts: [
+    {
+      slug: "cart", kind: "entity", name: "Cart", aliases: ["basket"], summary: "What a visitor has picked to buy.",
+      state: [{ name: "status", values: ["open", "paid"] }],
+      invariants: ["app.cart#TOTAL-01", "app.cart#NOPE-09"],
+      evidence: [cite("src/cart/model.ts", "export interface Cart {")],
+    },
+    { slug: "order", kind: "entity", name: "Order", relations: [{ name: "cart", to: "cart" }, { name: "ship", to: "parcel" }], evidence: [cite("src/checkout/order.ts", "export interface Order {"), cite("src/checkout/order.ts", "export class Order {")] },
+    { slug: "customer", kind: "value", name: "Customer", identity: "The email address.", evidence: [cite("src/checkout/order.ts", "export interface Customer {")] },
+    { slug: "coupon", kind: "value", name: "Coupon", evidence: [cite("src/cart/model.ts", "export interface Coupon {")] },
+  ],
+  actors: [{ slug: "visitor", name: "Visitor", summary: "Whoever shops." }],
+  transitions: [
+    { slug: "pay-cart", concept: "cart", axis: "status", from: ["open"], to: "paid", actors: ["visitor", "robot"], rules: ["app.checkout#EMPTY-01"], summary: "Paying closes the cart." },
+    { slug: "ship-cart", concept: "cart", axis: "status", from: ["paid"], to: "shipped", rules: ["app.checkout#EMPTY-01"] },
+  ],
+};
+
+test("ONT-02: an import writes the domain Model from checked findings, links invariants and transitions to the rules where they are, and drops and names what does not hold", async () => {
+  const dir = await shopProject(SCHEMAS);
+  const { report, domainPrompts, order } = await mapped(dir, SCHEMA_ANSWERS, FEATURES, undefined, { domain: MODEL });
+  assert.equal(report.outcome, "written", JSON.stringify([report.errors, report.reason]));
+
+  // One request, after the features have their rules and before the product document. It carries rules with their
+  // addresses and the lines already cited, and no source file a second time.
+  assert.equal(domainPrompts.length, 1);
+  const started = order.filter((o) => o.startsWith("start ")).map((o) => o.slice(6));
+  assert.deepEqual(started.slice(-2), ["domain", "overview"]);
+  assert.ok(started.indexOf("domain") > started.indexOf("write:Checkout"));
+  const prompt = domainPrompts[0]!;
+  assert.match(prompt, /<rule-\w+ address="app\.cart#TOTAL-01"[^>]*>\nA cart's total is rounded to a whole number\.\nCode src\/cart\/cart\.ts:1-3: Math\.round\(/);
+  assert.match(prompt, /<domain-finding-\w+ number="1">\nA cart holds items and is open or paid\.\nCode src\/cart\/model\.ts:1-4: export interface Cart \{/);
+  assert.ok(!/<file-/.test(prompt) && !prompt.includes("return amount > 0"));
+
+  // The Model: Cart, Order and Customer cite their schemas; nobody approved anything.
+  const path = "specs/app/domain.md";
+  const written = readText(dir, path);
+  const domain = parseDocument(utf8(written), path);
+  assert.deepEqual([domain.id, domain.meta!.kind, domain.rules.length], ["app.domain", "domain", 0]);
+  const model = domain.model!;
+  assert.deepEqual(model.concepts.map((c) => [c.slug, c.name, c.kind]), [["cart", "Cart", "entity"], ["order", "Order", "entity"], ["customer", "Customer", "value"]]);
+  assert.deepEqual(model.actors.map((a) => a.name), ["Visitor"]);
+  const parsed = parseEvidence(readFileSync(join(dir, evidencePath("app.domain"))), "app.domain");
+  assert.ok(parsed.ok);
+  const cited = parsed.file.domain!.concepts;
+  assert.deepEqual(Object.entries(cited).map(([slug, e]) => [slug, e.sources.map((s) => [s.path, s.quote])]), [
+    ["cart", [["src/cart/model.ts", "export interface Cart {"]]],
+    ["customer", [["src/checkout/order.ts", "export interface Customer {"]]],
+    ["order", [["src/checkout/order.ts", "export interface Order {"]]],
+  ]);
+
+  // Pointers by address to the rules in the documents that own them; the rules did not move.
+  const cart = model.concepts[0]!;
+  assert.deepEqual(cart.invariants.map((v) => v.value), ["app.cart#TOTAL-01"]);
+  assert.deepEqual(cart.state.map((s) => [s.name, s.values.map((v) => v.value)]), [["status", ["open", "paid"]]]);
+  assert.deepEqual(model.transitions.map((t) => [t.slug, t.concept.value, t.from.map((v) => v.value), t.to?.value, t.actors.map((v) => v.value), t.rules.map((v) => v.value)]), [["pay-cart", "cart", ["open"], "paid", ["visitor"], ["app.checkout#EMPTY-01"]]]);
+  assert.deepEqual(model.concepts[1]!.relations.map((r) => [r.name, r.to.value]), [["cart", "cart"]]);
+  assert.deepEqual(rulesIn(dir, "specs/app/cart.md"), ["TOTAL-01 A cart's total is rounded to a whole number."]);
+  // The feature documents use the canonical name: the rule this run wrote with the alias says Cart now, and is still the tool's.
+  assert.deepEqual(rulesIn(dir, "specs/app/checkout.md"), ["EMPTY-01 An empty cart cannot be paid for.", "LOCK-01 A Cart that is paid for cannot be changed."]);
+  const checkout = parseEvidence(readFileSync(join(dir, evidencePath("app.checkout"))), "app.checkout");
+  assert.ok(checkout.ok && checkout.file.rules["LOCK-01"]!.digest === digestText("A Cart that is paid for cannot be changed."));
+
+  // What did not hold is dropped and named, and the rest went ahead.
+  const dropped = report.write.evidenceRejected.filter((e) => e.rule.startsWith("the domain model, ")).map((e) => `${e.rule.slice(18)}: ${e.reason}`);
+  assert.deepEqual(dropped, [
+    "concept cart, pointer to app.cart#NOPE-09: no rule in force has that address",
+    "concept order, citation of src/checkout/order.ts:1-1: the quote is not in the lines of src/checkout/order.ts the material cites",
+    "concept coupon, citation of src/cart/model.ts:1-1: the quote is not in the lines of src/cart/model.ts the material cites",
+    "concept coupon: none of its citations and pointers holds",
+    "concept order, relation ship: there is no concept parcel",
+    "transition pay-cart, actor robot: there is no actor robot",
+    "transition ship-cart: cart.status declares no value \"shipped\"",
+  ]);
+  assert.equal((await run(dir, "check")).code, 0);
+  assert.ok(report.write.filesWritten.includes(path) && report.write.filesWritten.includes(evidencePath("app.domain")));
+
+  // The request is in the preview and the estimate that were shown before anything was sent, and counted when it was made.
+  const preview = report.preview!;
+  assert.ok(preview.items.some((i) => i.path === DOMAIN_ITEM && i.bytes! > 0) || preview.items.some((i) => i.path.startsWith("rules of app.cart with the lines")));
+  const writing = preview.steps!.find((s) => s.name === "writing")!;
+  assert.deepEqual([writing.requests, writing.actual!.requests], [4, 3]);
+  assert.match(writing.basis, /the last request writes the domain model/);
+
+  // A second import keeps the slugs and adds nothing twice.
+  const again = await mapped(dir, SCHEMA_ANSWERS, FEATURES, undefined, { domain: { ...MODEL, concepts: MODEL.concepts.slice(0, 1) } });
+  assert.match(again.domainPrompts[0]!, /<domain-model-\w+>\nconcepts:\n  cart:/);
+  assert.equal(readText(dir, path), written);
+});
+
+test("ONT-02: a domain request that fails is reported and costs no feature its document, and a dry run writes no Model", async () => {
+  const dir = await shopProject(SCHEMAS);
+  const failed = await mapped(dir, SCHEMA_ANSWERS, { ...FEATURES, dryRun: true }, undefined, { domain: MODEL });
+  assert.equal(failed.report.outcome, "dry-run", JSON.stringify([failed.report.errors, failed.report.reason]));
+  assert.deepEqual(allSpecs(dir), []);
+  assert.equal(failed.domainPrompts.length, 1);
+
+  const { report } = await mapped(dir, SCHEMA_ANSWERS, FEATURES, undefined, { domain: undefined });
+  assert.deepEqual([report.outcome, report.ok], ["not-analyzed", false]);
+  assert.match(report.reason!, /the domain model was not written: /);
+  assert.ok(report.notAnalyzed.some((n) => n.what === "the domain model"));
+  assert.deepEqual(specFiles(dir), ["specs/app/cart.md", "specs/app/checkout.md", "specs/implementation.md"].filter((p) => existsSync(join(dir, p))));
+  assert.ok(existsSync(join(dir, "specs/app/cart.md")) && !existsSync(join(dir, "specs/app/domain.md")));
+});
+
+test("UI-20: an approved import puts the project on the workspace's list, as does copying it; the list is not touched otherwise", async () => {
+  const home = folder();
+  const dir = fixtureRepository();
+  const saved = [process.env[REGISTRY_ENV], process.env[REPLAY_VARIABLE]] as const;
+  process.env[REGISTRY_ENV] = home;
+  process.env[REPLAY_VARIABLE] = RESPONSE;
+  const listed = (): string[] => openRegistry(home).list().map((p) => p.path);
+  const person = async (...argv: string[]): Promise<{ code: number; err: string }> => {
+    let err = "";
+    const code = await main(argv, { cwd: dir, stdout: () => {}, stderr: (t) => (err += t), track: noteProject });
+    return { code, err };
+  };
+  try {
+    await person("document", "src/combat");
+    await person("document", "src/combat", "--yes", "--dry-run");
+    assert.deepEqual(listed(), [], "neither declined nor a dry run");
+    const imported = await person("document", "src/combat", "--yes");
+    assert.equal(imported.code, 0, imported.err);
+    assert.match(imported.err, /Added to the workspace's projects as /);
+    assert.deepEqual(listed(), [realpathSync(dir)]);
+    assert.doesNotMatch((await person("document", "src/combat", "--yes")).err, /Added to the workspace/);
+
+    const to = join(realpathSync(folder()), "again");
+    assert.equal((await person("copy", "--to", to, "--yes")).code, 0);
+    assert.deepEqual(listed(), [realpathSync(dir), to]);
+  } finally {
+    for (const [name, value] of [[REGISTRY_ENV, saved[0]], [REPLAY_VARIABLE, saved[1]]] as const) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+  }
 });

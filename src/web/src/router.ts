@@ -17,6 +17,8 @@
  *   /start                     choose what to document and start it
  *   /doc/<doc>[/<rule>]       one document, optionally opening a rule
  *   /all[/<doc>[/<rule>]]     the whole project as one page
+ *   /world                    the domain model: concepts, actors, invariants and who can cause what
+ *   /concept/<slug>           one concept or actor of the domain model, by its slug
  *   /attention                needs attention
  *   /search?q=<words>         search results
  *   /inbox[?run=<run>]        the inbox, optionally only what one run produced
@@ -37,6 +39,10 @@ export type Route =
   | { readonly page: "reader"; readonly view: "overview" }
   | { readonly page: "reader"; readonly view: "doc"; readonly docKey: string; readonly ruleKey: string | null }
   | { readonly page: "reader"; readonly view: "all"; readonly docKey: string | null; readonly ruleKey: string | null }
+  /** The domain model as a whole (ONT-01). */
+  | { readonly page: "reader"; readonly view: "world" }
+  /** One concept or actor of the domain model, by the slug its `Model` YAML gives it (ONT-02). */
+  | { readonly page: "reader"; readonly view: "concept"; readonly slug: string }
   | { readonly page: "reader"; readonly view: "attention" }
   | { readonly page: "reader"; readonly view: "search"; readonly q: string }
   | { readonly page: "inbox"; readonly run: string | null }
@@ -82,6 +88,9 @@ export interface RequirementsRoute {
 export type ActivityRoute = Extract<Route, { page: "activity" }>;
 
 export const OVERVIEW: Route = { page: "reader", view: "overview" };
+export const WORLD: Route = { page: "reader", view: "world" };
+/** The page of a concept or an actor: where a mention of it in a rule leads. */
+export const conceptRoute = (slug: string): Route => ({ page: "reader", view: "concept", slug });
 export const PLANS: Route = { page: "plans", name: null };
 export const START: Route = { page: "start" };
 export const INBOX: Route = { page: "inbox", run: null };
@@ -123,6 +132,12 @@ export function parseRoute(hash: string): Route {
     }
     case "attention":
       return { page: "reader", view: "attention" };
+    case "world":
+      return WORLD;
+    case "concept": {
+      const slug = decode(parts[1]);
+      return slug === null ? WORLD : conceptRoute(slug);
+    }
     case "search":
       return { page: "reader", view: "search", q: query.get("q") ?? "" };
     case "start":
@@ -237,6 +252,10 @@ function formatInner(route: Route): string {
         : `#/all/${encodeURIComponent(route.docKey)}${route.ruleKey !== null ? `/${encodeURIComponent(route.ruleKey)}` : ""}`;
     case "attention":
       return "#/attention";
+    case "world":
+      return "#/world";
+    case "concept":
+      return `#/concept/${encodeURIComponent(route.slug)}`;
     case "search":
       return route.q === "" ? "#/search" : `#/search?q=${encodeURIComponent(route.q)}`;
   }

@@ -248,6 +248,41 @@ function RunList({ route, capabilities, revision, project }: { route: ActivityRo
 
 // --- One run -----------------------------------------------------------------------
 
+/**
+ * What a `domain` run wrote to the domain model and what it dropped (ONT-05).
+ * A record of what happened: nothing here waits for an answer.
+ */
+function DomainPanel({ domain }: { domain: NonNullable<RunResponse["run"]["domain"]> }): ReactNode {
+  const changed = domain.entries.filter((e) => e.outcome !== "unchanged");
+  const same = domain.entries.length - changed.length;
+  return (
+    <div className="space-y-3 text-sm leading-relaxed" data-domain-result="">
+      <p className="text-muted">
+        {domain.document === null ? "No domain document was written." : <>{domain.dryRun ? "Would be written to" : "Written to"} <span className="font-mono text-[13px] text-ink">{domain.document}</span>{domain.created ? (domain.dryRun ? ", which would be created" : ", which this run created") : ""}.</>}
+        {domain.parts > 1 ? ` The specification was too large for one request and was read in ${domain.parts} parts, so a concept two parts describe can have been proposed twice.` : ""}
+        {same > 0 ? ` ${plural(same, "entry was", "entries were")} proposed as ${same === 1 ? "it is" : "they are"} already.` : ""}
+      </p>
+      <div data-domain-entries="">
+        <h3 className="text-xs font-semibold text-muted">{domain.dryRun ? "Entries that would be written" : "Entries written"} ({changed.length})</h3>
+        {changed.length === 0 ? <p className="mt-1 text-muted">None.</p> : (
+          <ul className="mt-1 space-y-0.5">
+            {changed.map((e) => <li key={`${e.type} ${e.slug}`}><span className="text-muted">{e.type}</span> <span className="font-mono text-[13px]">{e.slug}</span> <span className="text-muted">{e.outcome}</span></li>)}
+          </ul>
+        )}
+      </div>
+      <div data-domain-dropped="">
+        <h3 className="text-xs font-semibold text-muted">Dropped ({domain.dropped.length})</h3>
+        {domain.dropped.length === 0 ? <p className="mt-1 text-muted">Nothing: everything the model proposed held.</p> : (
+          <ul className="mt-1 space-y-0.5">
+            {domain.dropped.map((d, i) => <li key={i} className="[overflow-wrap:anywhere]"><span className="font-mono text-[13px]">{d.what}</span><span className="text-muted">: {d.reason}</span></li>)}
+          </ul>
+        )}
+      </div>
+      {domain.notes.length > 0 ? <ul className="space-y-0.5 text-muted">{domain.notes.map((n, i) => <li key={i} className="[overflow-wrap:anywhere]">{n}</li>)}</ul> : null}
+    </div>
+  );
+}
+
 function Section({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }): ReactNode {
   return (
     <section className="mt-8">
@@ -389,6 +424,7 @@ function Approval({ run }: { run: RunDetail }): ReactNode {
   const dry = run.args.includes("--dry-run");
   const sync = run.command === "sync";
   const audit = run.command === "audit";
+  const domain = run.command === "domain";
   // An import of mapped features: reading is the first of several steps, and all of them are in the estimate.
   const steps = preview.steps ?? [];
   const importing = steps.length > 0;
@@ -397,19 +433,21 @@ function Approval({ run }: { run: RunDetail }): ReactNode {
   return (
     <section aria-label="Approve what is sent" data-approval-panel="" className="mt-5 rounded-lg border-2 border-accent bg-surface px-4 py-4 sm:px-5">
       <h2 className="text-lg font-semibold tracking-tight">
-        {sync ? `Send the changes${range !== null ? ` of ${range}` : ""} to the model?` : audit ? "Send the specification to the model?" : importing ? `Send ${plural(sourceFiles, "file")} to the model, to import ${plural(documents, "feature")}?` : `Send ${plural(preview.items.length, "file")} to the model?`}
+        {sync ? `Send the changes${range !== null ? ` of ${range}` : ""} to the model?` : audit ? "Send the specification to the model?" : domain ? "Send the rules and the lines they cite to the model?" : importing ? `Send ${plural(sourceFiles, "file")} to the model, to import ${plural(documents, "feature")}?` : `Send ${plural(preview.items.length, "file")} to the model?`}
       </h2>
       <p className="mt-1 text-sm leading-relaxed text-muted">
         {sync
           ? `Nothing has left this computer. To compare these commits with ${plural(documents, "document")}, this sync would send the changed lines, the changed files whole, the rules of ${documents === 1 ? "that document" : "those documents"} and the commit messages. Read the list; it is everything.`
           : audit
             ? "Nothing has left this computer. To audit the specification, this run would send every document with its rules, and the lines of code those rules cite. Read the list; it is everything. Once you approve, it runs by itself and asks nothing further: you can close this page and come back."
+            : domain
+              ? "Nothing has left this computer. To write the domain model, this run would send the rules of every document, the lines of code those rules cite, and the domain model there is. No other code is read and no import runs. Read the list; it is everything. Once you approve, it runs by itself and asks nothing further: you can close this page and come back."
             : importing
               ? `Nothing has left this computer. These are the files this import would send to read ${plural(documents, "feature")}, one document each. What is found in them is then sent again to write the documents${steps.some((s) => s.name === "overview") ? ", the product document and the decisions" : ""}${steps.some((s) => s.name === "audit") ? ", and at the end the whole specification is sent for its audit" : ""}. The estimate covers all of these steps; once you approve, none of them asks again.`
               : `Nothing has left this computer. These are the files this run would send, whole, to write ${plural(documents, "document")}. Read the list; it is everything.`}
       </p>
       <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2.5 text-sm sm:grid-cols-4">
-        <div><dt className="text-xs text-muted">{sync || audit || importing ? "Pieces" : "Files"}</dt><dd className="font-semibold tabular-nums">{preview.items.length.toLocaleString()} <span className="font-normal text-muted">({size(bytes)})</span></dd></div>
+        <div><dt className="text-xs text-muted">{sync || audit || domain || importing ? "Pieces" : "Files"}</dt><dd className="font-semibold tabular-nums">{preview.items.length.toLocaleString()} <span className="font-normal text-muted">({size(bytes)})</span></dd></div>
         <div><dt className="text-xs text-muted">Estimated size</dt><dd className="font-semibold tabular-nums">{preview.estimatedTokens === null ? "unknown" : `about ${preview.estimatedTokens.toLocaleString()} tokens`}</dd></div>
         <div><dt className="text-xs text-muted">Estimated cost</dt><dd className="font-semibold tabular-nums">{preview.estimatedCostUsd === null ? "unknown" : `about ${money(preview.estimatedCostUsd)}`}</dd></div>
         {run.model !== null ? <div><dt className="text-xs text-muted">Model</dt><dd className="font-mono text-[13px] font-semibold [overflow-wrap:anywhere]">{run.model}</dd></div> : null}
@@ -417,7 +455,7 @@ function Approval({ run }: { run: RunDetail }): ReactNode {
       <p className="mt-2.5 text-xs leading-relaxed text-muted">
         {preview.estimatedCostUsd !== null ? "The cost is an estimate at list price, made before sending; with a Claude subscription the work counts against your plan's usage instead of being billed. " : ""}
         {redactions === 0 ? "No secret was found in these files." : `${plural(redactions, "secret was", "secrets were")} found and will be replaced before sending; the table says in which files.`}{" "}
-        {dry ? "This is a dry run: whatever comes back, nothing is written." : audit ? "What comes back is checked and then corrects only the spec folder and .speckeeper/: rules a person confirmed are never changed. Nothing is committed, and this page then offers a button that undoes the audit." : sync ? "What comes back changes only the spec folder and .speckeeper/: an observed rule is rewritten to match the code, a rule a person decided on is marked disputed and left as it reads. Nothing is committed." : "What comes back is written only under the spec folder and .speckeeper/, and never committed."}
+        {dry ? "This is a dry run: whatever comes back, nothing is written." : domain ? "What comes back is checked entry by entry and written to the domain document and its evidence file only: no rule is reworded, moved or removed, and nothing is committed. What does not hold is dropped and listed here." : audit ? "What comes back is checked and then corrects only the spec folder and .speckeeper/: rules a person confirmed are never changed. Nothing is committed, and this page then offers a button that undoes the audit." : sync ? "What comes back changes only the spec folder and .speckeeper/: an observed rule is rewritten to match the code, a rule a person decided on is marked disputed and left as it reads. Nothing is committed." : "What comes back is written only under the spec folder and .speckeeper/, and never committed."}
       </p>
       <div className="mt-3.5 flex flex-wrap items-center gap-2">
         <button type="button" className={PRIMARY} disabled={state.sending !== null} onClick={() => answer(true)} data-approve=""><Icon name="send" />{state.sending === "approve" ? "Sending…" : "Approve and send"}</button>
@@ -891,6 +929,12 @@ function RunPage({ id, revision }: { id: string; revision: string }): ReactNode 
       {run.audit !== undefined ? (
         <Section title={run.command === "audit" ? "What the audit found" : "The closing audit"} hint={run.audit.dryRun ? "dry run" : undefined}>
           <AuditPanel runId={run.id} audit={run.audit} undo={data.auditUndo} />
+        </Section>
+      ) : null}
+
+      {run.domain !== undefined ? (
+        <Section title="The domain model" hint={run.domain.dryRun ? "dry run" : undefined}>
+          <DomainPanel domain={run.domain} />
         </Section>
       ) : null}
 

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DOCUMENT_ID_PATTERN, LOCAL_ID_PATTERN } from "../documents/index.ts";
+import { DOCUMENT_ID_PATTERN, LOCAL_ID_PATTERN, SLUG_PATTERN } from "../documents/index.ts";
 import { RelativePathSchema } from "../project/index.ts";
 
 /**
@@ -225,6 +225,26 @@ export const RejectedRuleSchema = z.strictObject({
   time: TimeSchema.nullable(),
 });
 
+const SlugSchema = z.string().regex(SLUG_PATTERN, { error: "must match ^[a-z][a-z0-9_-]*$" });
+
+/**
+ * The code that shows one entry of the domain model (ONT-02): lines and a
+ * quote, checked against the files like a rule's citations. Nothing else is
+ * kept: an entry has no label, no confirmation and no approval to wait for.
+ */
+export const DomainEntryEvidenceSchema = z.strictObject({
+  /** The commit the lines were read at. */
+  commit: CommitSchema,
+  time: TimeSchema.nullable(),
+  sources: z.array(SourceReferenceSchema).min(1),
+});
+
+/** Code citations of a domain document's `Model`, by the slug of the concept or transition. */
+export const DomainEvidenceSchema = z.strictObject({
+  concepts: z.record(SlugSchema, DomainEntryEvidenceSchema).default({}),
+  transitions: z.record(SlugSchema, DomainEntryEvidenceSchema).default({}),
+});
+
 export const EvidenceFileSchema = z.strictObject({
   schema: z.literal(EVIDENCE_SCHEMA_VERSION, { error: `must be ${EVIDENCE_SCHEMA_VERSION}` }),
   document: z.string().regex(DOCUMENT_ID_PATTERN, { error: "must be a document ID" }),
@@ -237,6 +257,8 @@ export const EvidenceFileSchema = z.strictObject({
    * when it was removed. They are never allocated again (DOC-03).
    */
   spent: z.array(LocalIdSchema).optional(),
+  /** Only in the evidence of a document of kind `domain`: the code its concepts and transitions cite (ONT-02). */
+  domain: DomainEvidenceSchema.optional(),
 });
 
 export type SourceReference = z.infer<typeof SourceReferenceSchema>;
@@ -253,4 +275,6 @@ export type CheckResult = (typeof CHECK_RESULTS)[number];
 export type Replaced = z.infer<typeof ReplacedSchema>;
 export type RemovedRule = z.infer<typeof RemovedRuleSchema>;
 export type RejectedRule = z.infer<typeof RejectedRuleSchema>;
+export type DomainEntryEvidence = z.infer<typeof DomainEntryEvidenceSchema>;
+export type DomainEvidence = z.infer<typeof DomainEvidenceSchema>;
 export type EvidenceFile = z.infer<typeof EvidenceFileSchema>;

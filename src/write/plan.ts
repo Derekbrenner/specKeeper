@@ -17,7 +17,8 @@ import {
   serializeEvidence,
   spentIds,
 } from "../evidence/index.ts";
-import type { EvidenceFile, EvidenceRepair, RejectedRule, RemovedRule, RuleEvidence } from "../evidence/index.ts";
+import { DomainEvidenceSchema } from "../evidence/index.ts";
+import type { DomainEvidence, EvidenceFile, EvidenceRepair, RejectedRule, RemovedRule, RuleEvidence } from "../evidence/index.ts";
 
 /**
  * A rule's evidence as a caller gives it. Leave `digest` out: the write path
@@ -79,6 +80,12 @@ export interface DocumentChange {
   readonly removed?: readonly RemovedRule[];
   /** IDs of recorded removals to take off the list: the person dismissed them. */
   readonly dismissRemoved?: readonly string[];
+  /**
+   * For a document of kind `domain`: the code its concepts and transitions
+   * cite (ONT-02), replacing what the evidence held. Null, or one that cites
+   * nothing, takes it out; left out, what is recorded stays.
+   */
+  readonly domain?: DomainEvidence | null;
   /** Bring the evidence in line with the Markdown afterwards (APP-06). */
   readonly repairEvidence?: boolean;
   /**
@@ -320,8 +327,10 @@ export function planDocument(
   }
   const dismissed = new Set(change.dismissRemoved ?? []);
   removed = removed.filter((r) => !dismissed.has(r.id));
-  const { removed: _removed, spent: _spent, ...kept } = before ?? emptyEvidence(documentId);
-  let after: EvidenceFile = { ...kept, rules, rejected, ...(removed.length > 0 ? { removed } : {}) };
+  const { removed: _removed, spent: _spent, domain: citedBefore, ...kept } = before ?? emptyEvidence(documentId);
+  // The code the domain model cites (ONT-02): as given, otherwise as it was. It goes with a document that is deleted.
+  const cited = change.delete ? null : change.domain === undefined ? citedBefore : change.domain === null ? null : DomainEvidenceSchema.parse(change.domain);
+  let after: EvidenceFile = { ...kept, rules, rejected, ...(removed.length > 0 ? { removed } : {}), ...(cited == null ? {} : { domain: cited }) };
   let repairs: readonly EvidenceRepair[] = [];
   if (change.repairEvidence) ({ file: after, repairs } = repairEvidence(doc, after, context));
   // A rule someone deleted from the file left only its evidence, which is dropped here: its ID stays spent.

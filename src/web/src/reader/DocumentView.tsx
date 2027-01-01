@@ -5,7 +5,7 @@ import { CountTrio } from "../components/Label.tsx";
 import { StatusCounts } from "../components/Status.tsx";
 import { RichBody, RichLine } from "../components/RichText.tsx";
 import { DiagnosticLine, RuleCard } from "../components/RuleCard.tsx";
-import { formatRoute, targetRoute } from "../router.ts";
+import { WORLD, formatRoute, targetRoute } from "../router.ts";
 import { SizeLine } from "./Size.tsx";
 import { ruleGroups, subSectionAnchor } from "./subsections.ts";
 
@@ -32,7 +32,7 @@ function Links({ links, incoming, combined }: { links: readonly DocumentLink[]; 
   ));
 }
 
-function SectionHeading({ children, count }: { children: ReactNode; count?: string }): ReactNode {
+export function SectionHeading({ children, count }: { children: ReactNode; count?: string }): ReactNode {
   return (
     <h3 className="mb-3 mt-9 flex items-baseline gap-3 border-b border-line pb-1.5 text-[13px] font-semibold uppercase tracking-wider text-muted">
       {children}
@@ -52,10 +52,16 @@ export interface DocumentViewProps {
   readonly copied: string | null;
   readonly onCopy: (text: string) => void;
   readonly onSelect: (docKey: string, ruleKey: string, open: boolean) => void;
+  /**
+   * For the domain document: its model drawn as cards, shown where the Model
+   * section is, with the YAML folded away beneath. Null while it is not
+   * loaded or cannot be read: the YAML is then shown as written.
+   */
+  readonly model?: ReactNode;
 }
 
 /** One document: what it is, its intent, its rules with examples, its other sections, its History. */
-export function DocumentView({ document: doc, combined, labels, tag = null, selectedRule, copied, onCopy, onSelect }: DocumentViewProps): ReactNode {
+export function DocumentView({ document: doc, combined, labels, tag = null, selectedRule, copied, onCopy, onSelect, model = null }: DocumentViewProps): ReactNode {
   const show = (label: RuleLabel): boolean => labels.size === 0 || labels.has(label);
   const eq = tag === null ? -1 : tag.indexOf("=");
   const tagged = (r: Document["rules"][number]): boolean => tag === null || (r.implementation?.tags[tag.slice(0, eq)] ?? []).includes(tag.slice(eq + 1));
@@ -120,6 +126,12 @@ export function DocumentView({ document: doc, combined, labels, tag = null, sele
           ) : null}
         </div>
         {doc.state !== "unreadable" ? <SizeLine size={doc.size} /> : null}
+        {doc.kind === "domain" ? (
+          <p className="mt-3 text-sm text-muted">
+            This document holds the domain model: its concepts, actors and transitions are drawn below and in{" "}
+            <a className="ref" href={formatRoute(WORLD)}>World</a>. Agents maintain it; the YAML it is written in is folded away under the drawing.
+          </p>
+        ) : null}
         {doc.links.length + doc.linkedFrom.length + doc.paths.length + doc.mentionedBy.length > 0 ? (
           <div className="mt-3 space-y-1 text-sm">
             <Links links={doc.links} incoming={false} combined={combined} />
@@ -157,7 +169,8 @@ export function DocumentView({ document: doc, combined, labels, tag = null, sele
         </section>
       ) : null}
 
-      {doc.rules.length > 0 || doc.state === "ok" ? (
+      {/* The domain document holds a model, not rules: an empty Requirements section says nothing there. */}
+      {doc.rules.length > 0 || (doc.state === "ok" && doc.kind !== "domain") ? (
         <section>
           <SectionHeading count={filtered ? `${shown} of ${doc.rules.length} shown` : `${doc.rules.length}`}>Requirements</SectionHeading>
           {groups.map(({ sub, rules }) =>
@@ -195,12 +208,22 @@ export function DocumentView({ document: doc, combined, labels, tag = null, sele
         </section>
       ) : null}
 
-      {doc.sections.map((section) => (
-        <section key={section.line}>
-          <SectionHeading>{section.name}</SectionHeading>
-          <RichBody rich={section.rich} className="text-[15px]" />
-        </section>
-      ))}
+      {doc.sections.map((section) =>
+        doc.kind === "domain" && section.name === "Model" && model !== null ? (
+          <section key={section.line} data-model-drawn="">
+            {model}
+            <details className="mt-8 rounded-lg border border-line bg-surface px-4 py-2.5" data-model-source="">
+              <summary className="cursor-pointer text-sm text-muted">The model as written (YAML)</summary>
+              <RichBody rich={section.rich} className="mt-2 text-[15px]" />
+            </details>
+          </section>
+        ) : (
+          <section key={section.line}>
+            <SectionHeading>{section.name}</SectionHeading>
+            <RichBody rich={section.rich} className="text-[15px]" />
+          </section>
+        ),
+      )}
 
       {history.length + looseHistory.length > 0 ? (
         <section>

@@ -27,6 +27,7 @@ rule_tags:
   VIEW-04: { feature: plan-view }
   VIEW-05: { feature: plan-view }
   ONT-01: { feature: ontology }
+  SKILL-03: { feature: ontology }
 ---
 
 ## Intent
@@ -35,6 +36,7 @@ A coding agent can take a request to agreed rules, a reviewed plan and finished 
 ## Requirements
 - [SKILL-01] Two agent skills carry the flow, one that goes from a request to agreed rules and a written plan and one that builds a plan, and each can be used in a session that has not seen the other.
 - [SKILL-02] The text of both skills ships with SpecKeeper, and an agent with its tools or a person on the command line gets the same text word for word in any project.
+- [SKILL-03] A third skill, `spec-read`, tells an agent how to read a specification for a task: start at the domain model, load the part of it the task touches, and open single rules and whole documents only as the task needs them; it ships and is served word for word like the planning and building skills, and those two point to it for their reading step.
 - [DRAFT-01] Planning records in the spec only rules the person asked for or agreed to, each with an example, keeps guesses as open questions, and stops for the person to review the plan before anything is built.
 - [DRAFT-02] A plan is a dated Markdown file in a plans folder outside the specification, is never served as a rule, and is never read as source by a documentation or sync run.
 - [DRAFT-03] A plan names its rules by address without repeating their text or their status, and gives the goal, the ordered slices with the files and tests of each, the risks and what is out of scope.
@@ -69,6 +71,7 @@ A coding agent can take a request to agreed rules, a reviewed plan and finished 
 - [VIEW-04] A plan names OVERHEAT-01, which was superseded by OVERHEAT-03: the slice says that the rule was replaced and by which. A file without a status is listed with that note.
 - [VIEW-05] `speckeeper plans` lists both plans with their counts, and `speckeeper plans 2026-12-29-overheat` shows its slices.
 - [ONT-01] When planning a new command, `spec-plan` calls `list_domain` and `check_impact`, adds the transition to `app.domain` pointing to the new rule in its owning feature document, and writes the plan slices.
+- [SKILL-03] Asked what happens when gravel lands on a player in bomberman, an agent with `spec-read` loads the outline of the world, then `player` and `block` with their neighbours, then opens `game.arena#GRAVEL-02`, and reads no other document; in a project without skill files `speckeeper guide read` prints the same text.
 
 ## Flow
 

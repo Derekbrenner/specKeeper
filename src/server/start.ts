@@ -26,7 +26,7 @@ import type { FastifyInstance } from "fastify";
 import { loadSpecSet } from "../documents/index.ts";
 import { fileStates, headCommit, openRepository } from "../git/index.ts";
 import { openModel } from "../model/index.ts";
-import { auditSpec, documentCode, importSession, normalizeRoot, pickFolders, planDocuments, surveyFiles, syncCommits, undoAudit, undoableAudit } from "../pipeline/index.ts";
+import { auditSpec, describeDomain, documentCode, importSession, normalizeRoot, pickFolders, planDocuments, surveyFiles, syncCommits, undoAudit, undoableAudit } from "../pipeline/index.ts";
 import type { SessionApprovalRequest, SessionReport, SyncApprovalRequest, SyncOptions, SyncReport } from "../pipeline/index.ts";
 import { ConfigError, DEFAULT_EXCLUDE, relativePathProblem } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
@@ -36,7 +36,8 @@ import { LockHeldError } from "../write/index.ts";
 import { HttpError, mutation, read, scoped } from "./app.ts";
 import { currentProject } from "./extras.ts";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { cleanPath, setUp } from "./projects.ts";
+import { cleanPath } from "../projects/track.ts";
+import { setUp } from "./projects.ts";
 import type { OpenProject, ProjectHost } from "./projects.ts";
 import { API } from "./shared/api.ts";
 import {
@@ -342,6 +343,52 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
       });
     });
 
+  /**
+   * Starts `speckeeper domain` (ONT-04 of the workspace) and resolves when its
+   * run waits for approval of what it would send, or is over, with the run's
+   * ID; with null when the specification has no rule, so that there is no
+   * run. Once that is approved it asks nothing further: every entry is
+   * checked by a program and written, and no result waits for anybody.
+   */
+  const launchDomain = (opened: OpenProject, p: Project, body: Extract<StartRunRequest, { command: "domain" }>): Promise<string | null> =>
+    new Promise<string | null>((resolve, reject) => {
+      const job: Job = { projectId: opened.entry.id, runId: null, stop: new AbortController(), answer: null, done: Promise.resolve() };
+      // As `speckeeper domain` records them.
+      const flags = [...(body.dryRun ? ["--dry-run"] : []), ...(body.model === undefined ? [] : [`--model=${body.model}`])];
+      const work = Promise.resolve().then(() =>
+        describeDomain(
+          p,
+          { dryRun: body.dryRun, model: body.model, args: flags, trigger: "manual", signal: job.stop.signal, env: options.env },
+          {
+            progress: (event) => {
+              if (event.type === "started") job.runId = event.runId;
+            },
+            approve: (asked) =>
+              new Promise<boolean>((answer) => {
+                job.answer = (approve) => {
+                  job.answer = null;
+                  answer(approve);
+                };
+                asked.signal.addEventListener("abort", () => (job.answer = null), { once: true });
+                resolve(asked.runId);
+              }),
+            confirmWrite: async () => body.acceptNoUndo === true,
+          },
+        ),
+      );
+      jobs.add(job);
+      job.done = work.then(
+        (report) => resolve(report.runId),
+        (e: unknown) => {
+          if (job.runId !== null) resolve(job.runId);
+          else reject(e);
+        },
+      ).finally(() => {
+        jobs.delete(job);
+        opened.workspace.refresh();
+      });
+    });
+
   /** A folder without Git: what a run writes there cannot be undone with Git, which the person has to have accepted (APP-04). */
   const refuseWithoutGit = async (p: Project, body: { readonly dryRun?: boolean | undefined; readonly acceptNoUndo?: boolean | undefined }, also = ""): Promise<void> => {
     if (!body.dryRun && !body.acceptNoUndo && (await openRepository(p.projectRoot)) === null) {
@@ -363,6 +410,22 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
       throw new HttpError(interrupted ? 409 : 400, interrupted ? "failed" : "invalid-request", message);
     }
     if (id === null) return { ok: true as const, run: null, preview: null, nothing: "the specification has no rules to audit; nothing was sent" };
+    const run = await record(opened, id);
+    return { ok: true as const, run: runSummary(run), preview: run.preview, nothing: null };
+  };
+
+  const startDomain = async (opened: OpenProject, body: Extract<StartRunRequest, { command: "domain" }>): Promise<{ ok: true; run: ReturnType<typeof runSummary> | null; preview: RunDetail["preview"]; nothing: string | null }> => {
+    const p = await project(opened);
+    await refuseWithoutGit(p, body);
+    let id: string | null;
+    try {
+      id = await launchDomain(opened, p, body);
+    } catch (e) {
+      if (e instanceof LockHeldError || e instanceof ConfigError) return fail(e);
+      // A wrong option, such as a model name that is not one.
+      throw new HttpError(400, "invalid-request", e instanceof Error ? e.message : String(e));
+    }
+    if (id === null) return { ok: true as const, run: null, preview: null, nothing: "the specification has no rules to make a domain model from; nothing was sent" };
     const run = await record(opened, id);
     return { ok: true as const, run: runSummary(run), preview: run.preview, nothing: null };
   };
@@ -455,6 +518,7 @@ export function registerStart(app: FastifyInstance, host: ProjectHost, options: 
     const opened = await host.of(request);
     if (body.command === "sync") return startSync(opened, body);
     if (body.command === "audit") return startAudit(opened, body);
+    if (body.command === "domain") return startDomain(opened, body);
     if (body.features === undefined && (body.about !== undefined || body.audit !== undefined)) throw new HttpError(400, "invalid-request", "about and audit go with a feature map; without features there is neither a product document nor a closing audit");
     for (const path of body.paths) {
       const root = normalizeRoot(path);

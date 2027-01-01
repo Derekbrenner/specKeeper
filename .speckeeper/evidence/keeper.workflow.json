@@ -321,16 +321,70 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:0286f29cc198923dffd4274431e7b06206b0e0e796a2e831ab70c64afeb5ef5b",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": ".claude/skills/spec-plan/SKILL.md",
+          "lines": [
+            20,
+            21
+          ],
+          "quote": "- `list_domain` first: the concepts, actors and transitions the spec is written about, and the canonical names to use in rules."
+        },
+        {
+          "path": ".claude/skills/spec-plan/SKILL.md",
+          "lines": [
+            40,
+            46
+          ],
+          "quote": "Feature rules stay in the feature documents that own them; the domain document only points to them."
+        },
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            15,
+            15
+          ],
+          "quote": "2. Call `list_domain`, then `check_impact` with the concepts and actors the plan is about"
+        },
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            56,
+            57
+          ],
+          "quote": "3. Check the invariants: read the changed code against every rule under `invariants` that `get_context` returns for the slice's files, and for its concepts with `check_impact`."
+        },
+        {
+          "path": "src/guide/index.ts",
+          "lines": [
+            30,
+            30
+          ],
+          "quote": "export const workflowText = (workflow: Workflow): string => read(`../../.claude/skills/spec-${workflow}/SKILL.md`);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "ONT-01: the planning and building skills start with list_domain and check_impact, keep the model with record_domain without waiting for anyone, check the invariants at each slice review, and are the same text from the tool and the command line"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:12:01.647Z",
+        "client": "claude-code 2.1.358",
+        "note": "In spec-build the two calls are step 2 of \"Before you start\", after reading the plan, which names the concepts to ask about."
       }
     },
     "SKILL-01": {
@@ -424,6 +478,60 @@
         "tool": "mcp.mark_implemented",
         "time": "2026-12-29T19:38:33.946Z",
         "client": "claude-code 2.1.358"
+      }
+    },
+    "SKILL-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T01:47:58.545Z",
+      "model": null,
+      "digest": "sha256:77ed50b266c7ee5b0a6b1778f73b8f78397af82e2b38ab58c28fcde6a13d71b7",
+      "sources": [
+        {
+          "path": "src/guide/index.ts",
+          "lines": [
+            24,
+            24
+          ],
+          "quote": "export const WORKFLOWS = [\"plan\", \"build\", \"read\"] as const;"
+        },
+        {
+          "path": "src/connect/index.ts",
+          "lines": [
+            25,
+            25
+          ],
+          "quote": "export const SKILLS = [\"spec-plan\", \"spec-build\", \"spec-read\"] as const;"
+        },
+        {
+          "path": ".claude/skills/spec-read/SKILL.md",
+          "lines": [
+            8,
+            8
+          ],
+          "quote": "Start at the world and end at the rule."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "SKILL-03: the reading skill starts at the domain model, opens rules and documents last, is the same text from the tool and the command line, and the other two point to it"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-01T01:47:58.545Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for a skill that guides an agent on the best way to read the spec, starting at the world rather than the raw spec."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T01:57:42.912Z",
+        "client": "claude-code 2.1.358",
+        "note": "The rule's example (an agent reading bomberman this way) has not been run with a live agent; the test checks the text and how it is served."
       }
     },
     "VIEW-01": {

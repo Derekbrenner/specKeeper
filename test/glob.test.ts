@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_EXCLUDE, globReachesInto, isExcluded, matchesGlob } from "../src/project/index.ts";
+import { DEFAULT_EXCLUDE, globReachesInto, globsCover, isExcluded, matchesGlob } from "../src/project/index.ts";
 
 test("globs match whole paths, segment by segment", () => {
   const cases: [string, string[], string[]][] = [
@@ -32,6 +32,16 @@ test("a glob reaches into the directories its files can be in", () => {
   for (const dir of ["lib", "src/combats"]) assert.equal(globReachesInto("src/combat/**", dir), false, dir);
   assert.equal(globReachesInto("src/*.ts", "src/x"), false);
   assert.equal(globReachesInto("src/combat", "src/combat/x"), true);
+});
+
+test("a glob for the files of a directory does not cover its subdirectories", () => {
+  const dir = { path: "src/enemies", tree: true };
+  assert.equal(globsCover(["src/*"], dir), false);
+  assert.equal(globsCover(["src/*"], { path: "src", tree: true }), true);
+  assert.equal(globsCover(["src/*"], { path: "src/main.ts", tree: false }), true);
+  for (const glob of ["src/**", "src/*/**", "src/*/enemy.ts", "src/enemies", "src/enemies/*"]) assert.equal(globsCover([glob], dir), true, glob);
+  // Deleted: nobody can tell whether it was a file.
+  assert.equal(globsCover(["src/*.ts"], { path: "src/gone.ts", tree: true, missing: true }), true);
 });
 
 test("PRV-01: the default exclusions cover secrets and dependencies", () => {

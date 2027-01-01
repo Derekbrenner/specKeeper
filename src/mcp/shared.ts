@@ -42,7 +42,7 @@ export const plain = (value: unknown): JsonObject => JSON.parse(JSON.stringify(v
 export async function project(context: { readonly selected: KnownProject }, writing: boolean): Promise<Project> {
   const found = await openSelected(context.selected);
   if (writing && !found.configured) {
-    throw new ToolError("not-a-project", `${found.projectRoot} is not set up as a SpecKeeper project yet. Run \`speckeeper init\` in that folder if you have a shell and the user asked you to work on its specification, or ask the user to; this server does not set projects up.`);
+    throw new ToolError("not-a-project", `${found.projectRoot} is not set up as a SpecKeeper project yet. If the user asked you to work on its specification, call add_project with that path, or run \`speckeeper init\` there.`);
   }
   return found;
 }

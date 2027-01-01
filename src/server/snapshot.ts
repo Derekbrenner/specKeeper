@@ -7,19 +7,27 @@
  * history. Nothing else in this file needs to change for them.
  */
 import { basename, posix } from "node:path";
-import { addSizes, documentSize, emptySize, examplesFor, formatAddress, isLocalId, sliceBytes } from "../documents/index.ts";
-import type { Diagnostic as SpecDiagnostic, Span, SpecDocument, SpecItem, SpecLocation, SpecSet } from "../documents/index.ts";
-import { NO_EXTRAS, statusInfo } from "./extras.ts";
+import { describeDomain } from "../authoring/index.ts";
+import type { DomainListing } from "../authoring/index.ts";
+import { addSizes, documentSize, emptySize, examplesFor, findMentions, formatAddress, isLocalId, sliceBytes } from "../documents/index.ts";
+import type { Diagnostic as SpecDiagnostic, Span, SpecDocument, SpecItem, SpecLocation, SpecSet, VocabularyEntry } from "../documents/index.ts";
+import { UNKNOWN_REVISION } from "../git/index.ts";
+import { NO_EXTRAS, domainExcerptKey, statusInfo } from "./extras.ts";
 import type { Extras } from "./extras.ts";
 import type { ReviewModel } from "../review/index.ts";
 import { toRich } from "./richtext.ts";
-import type { RefTarget, RichOptions } from "./richtext.ts";
+import type { RefTarget, RichOptions, TextMention } from "./richtext.ts";
 import { MODEL_VERSION, RULE_LABELS } from "./shared/model.ts";
 import type {
   Diagnostic,
   Document,
   DocumentLink,
   DocumentSummary,
+  Domain,
+  DomainEntryRef,
+  DomainPointer,
+  DomainSource,
+  DomainTransition,
   LabelCounts,
   LooseItem,
   Mention,
@@ -28,6 +36,7 @@ import type {
   RuleLabel,
   RuleRef,
   Section,
+  SourceExcerpt,
 } from "./shared/model.ts";
 
 export interface Snapshot {
@@ -36,6 +45,8 @@ export interface Snapshot {
   /** In reading order: product intent first, then by path. */
   readonly documents: readonly Document[];
   readonly byKey: ReadonlyMap<string, Document>;
+  /** The domain model as the World view draws it (ONT-01). Without a domain document its lists are empty and `document` is null. */
+  readonly domain: Domain;
   /** What `speckeeper status --json` prints, read with the snapshot. Null when it could not be read: `problem` says why. */
   readonly review: ReviewModel | null;
   /** Something beside the spec files that could not be read, in words for the page. */
@@ -137,6 +148,22 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
   const ruleAddress = (entry: DocEntry, item: SpecItem): string | null =>
     entry.doc.id !== null && item.id !== null && isLocalId(item.id) ? formatAddress(entry.doc.id, item.id) : null;
 
+  // The domain model's vocabulary: a concept or actor a text names becomes a reference to its page (ONT-03).
+  const model = set.domain;
+  const modelEntry = model ? (entryByPath.get(model.document.path) ?? null) : null;
+  const mentionsIn =
+    model && modelEntry
+      ? (text: string): TextMention[] =>
+          findMentions(text, model.vocabulary).mentions.map((m) => ({
+            start: m.start,
+            end: m.end,
+            text: m.text,
+            target: { kind: m.entry.type, docKey: modelEntry.key, ruleKey: null, slug: m.entry.slug, title: `${m.entry.type === "concept" ? "Concept" : "Actor"}: ${m.entry.name}` },
+          }))
+      : null;
+  /** The concepts and actors each rule names in its text or examples, in the order they first occur. */
+  const namedBy = new Map<Rule, VocabularyEntry[]>();
+
   // Pass 2: rich text, collecting what it mentions.
   const pending: PendingMention[] = [];
   const renderer = (entry: DocEntry, rule: SpecItem | null, section: string | null): RichOptions => {
@@ -181,6 +208,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
         const item = fragment !== undefined ? to.ruleById.get(fragment) : undefined;
         return item ? ruleTarget(to, item) : documentTarget(to);
       },
+      ...(mentionsIn ? { findMentions: mentionsIn } : {}),
     };
   };
 
@@ -271,7 +299,13 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
         diagnostics: lineDiagnostics(item.line, last),
         // Evidence, dispute details and (RESERVED) run history, through extras.ts.
         ...extras.ruleProvenance(doc, item),
+        // Filled in below, once every rule has its address.
+        domain: null,
       };
+      if (model) {
+        const found = findMentions([text, ...rule.examples.map((e) => e.text)].join("\n"), model.vocabulary).mentions.map((m) => m.entry);
+        namedBy.set(rule, [...new Set(found)]);
+      }
       rules.set(item, rule);
       return rule;
     };
@@ -494,6 +528,7 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
   for (const d of documents) {
     for (const r of [...d.rules, ...d.history]) if (r.address !== null && !byAddress.has(r.address)) byAddress.set(r.address, ruleRef(d, r));
   }
+  const domain = buildDomain(extras.domain?.listing ?? describeDomain(set, new Map()), extras.domain?.excerpts ?? new Map(), documents, byAddress, namedBy);
   const attention = extras.attention((address) => byAddress.get(address) ?? null);
   const regressions = new Set((attention.regressions ?? []).map((r) => r.address ?? ""));
 
@@ -513,10 +548,184 @@ export function buildSnapshot(set: SpecSet, location: SpecLocation, options: Sna
       notes,
       ...attention,
     },
+    domain: {
+      docKey: domain.document?.docKey ?? null,
+      readable: domain.readable,
+      entries: [...domain.concepts, ...domain.actors].map(({ type, slug, name }) => ({ type, slug, name })),
+      transitions: domain.transitions.length,
+    },
     ...extras.project(),
   };
 
-  return { revision, summary, documents, byKey: new Map(documents.map((d) => [d.key, d])), review: extras.review, problem: extras.problem };
+  return { revision, summary, documents, byKey: new Map(documents.map((d) => [d.key, d])), domain, review: extras.review, problem: extras.problem };
+}
+
+/**
+ * The domain model as the World view and a concept's page draw it (ONT-01,
+ * ONT-02), and each rule's place in it (ONT-03). Everything comes from the
+ * `Model` YAML as `describeDomain` read it: a lifecycle arrow is a transition
+ * that names an axis its concept stores, a `from` and a `to`; a cell of the
+ * matrix is an actor a transition names; a badge is a pointer under
+ * `invariants` or `rules`. Only the Mentioning Rules come from rule text, by
+ * `findMentions`. Nothing is inferred from prose, and no entry has a label
+ * or waits for anybody. Sets `domain` on the rules of `documents`.
+ */
+function buildDomain(
+  listing: DomainListing,
+  excerpts: ReadonlyMap<string, SourceExcerpt>,
+  documents: readonly Document[],
+  byAddress: ReadonlyMap<string, RuleRef>,
+  namedBy: ReadonlyMap<Rule, readonly VocabularyEntry[]>,
+): Domain {
+  const home = listing.path === null ? undefined : documents.find((d) => d.path === listing.path);
+  const said = new Set(listing.diagnostics.map((d) => `${d.code}\n${d.line}\n${d.message}`));
+  const base = {
+    document: home ? { docKey: home.key, id: home.id, title: home.title, path: home.path } : null,
+    readable: listing.readable,
+    diagnostics: documents.filter((d) => d.kind === "domain").flatMap((d) => d.diagnostics.filter((x) => said.has(`${x.code}\n${x.line}\n${x.message}`))),
+    notes: [...listing.notes],
+  };
+  if (!home || !listing.readable) {
+    return { ...base, concepts: [], actors: [], transitions: [], invariants: [], matrix: { actors: [], transitions: [], cells: [] }, rules: {} };
+  }
+
+  // A pointer leads to the rule in force, in the document that owns it.
+  const rules: Record<string, RuleRef> = {};
+  const use = (address: string | null): string | null => {
+    const ref = address === null ? undefined : byAddress.get(address);
+    if (!ref || address === null) return null;
+    rules[address] = ref;
+    return address;
+  };
+  const pointed = new Map(listing.invariants.map((r) => [r.address, r]));
+  const point = (address: string): DomainPointer => {
+    const inForce = use(pointed.get(address)?.inForce ?? null);
+    return { address, state: inForce === null ? "missing" : inForce === address ? "in-force" : "superseded", inForce };
+  };
+  const unique = <T,>(list: readonly T[]): T[] => [...new Set(list)];
+  const conceptNames = new Map(listing.concepts.map((c) => [c.slug, c.name]));
+  // Whoever a transition names under `actors`: an actor, or a concept that itself acts (ONT-07).
+  const actorNames = new Map([...listing.concepts, ...listing.actors].map((a) => [a.slug, a.name]));
+  const named = (names: ReadonlyMap<string, string>, slug: string): { slug: string; name: string } => ({ slug, name: names.get(slug) ?? slug });
+  const sourcesOf = (kind: "concepts" | "transitions", entry: DomainListing["concepts"][number] | DomainListing["transitions"][number]): { sources: DomainSource[]; commit: string | null; stale: boolean } => ({
+    sources: entry.sources.map((source, i) => ({
+      path: source.path,
+      startLine: source.lines[0],
+      endLine: source.lines[1],
+      quote: source.quote,
+      excerpt: excerpts.get(domainExcerptKey(kind, entry.slug, i)) ?? null,
+      state: source.state,
+      now: source.now ? [source.now[0], source.now[1]] : null,
+    })),
+    commit: entry.commit === null || entry.commit === UNKNOWN_REVISION ? null : entry.commit,
+    stale: entry.stale,
+  });
+
+  const transitions = listing.transitions.map((t): DomainTransition => {
+    const pointers = t.rules.map(point);
+    const axis = t.axis === null ? undefined : listing.concepts.find((c) => c.slug === t.concept)?.state[t.axis];
+    return {
+      slug: t.slug,
+      concept: named(conceptNames, t.concept),
+      axis: t.axis,
+      from: [...t.from],
+      to: t.to,
+      actors: t.actors.map((a) => named(actorNames, a)),
+      touches: t.touches.map((c) => named(conceptNames, c)),
+      rules: pointers,
+      check: t.check,
+      summary: t.summary,
+      line: t.line,
+      ...sourcesOf("transitions", t),
+      disputed: pointers.some((p) => p.inForce !== null && rules[p.inForce]?.label === "disputed"),
+      // Drawn only between two values the axis declares; anything else is listed.
+      drawn: axis !== undefined && t.to !== null && t.from.length > 0 && [...t.from, t.to].every((v) => axis.includes(v)),
+    };
+  });
+  const governing = (list: readonly DomainTransition[]): string[] => unique(list.flatMap((t) => t.rules.flatMap((p) => p.inForce ?? [])));
+
+  // The rules in force that name each entry, in reading order.
+  const mentioning = new Map<string, string[]>();
+  for (const d of documents) {
+    for (const rule of d.rules) {
+      if (rule.address === null || byAddress.get(rule.address)?.ruleKey !== rule.key) continue;
+      for (const entry of namedBy.get(rule) ?? []) mentioning.set(entry.slug, [...(mentioning.get(entry.slug) ?? []), rule.address]);
+    }
+  }
+  const others = (slug: string, listed: readonly string[]): string[] => (mentioning.get(slug) ?? []).filter((a) => !listed.includes(a)).flatMap((a) => use(a) ?? []);
+
+  const concepts = listing.concepts.map((c): Domain["concepts"][number] => {
+    const invariants = c.invariants.map(point);
+    const own = transitions.filter((t) => t.concept.slug === c.slug);
+    const touching = transitions.filter((t) => t.concept.slug !== c.slug && t.touches.some((x) => x.slug === c.slug));
+    const transitionRules = governing([...own, ...touching]);
+    return {
+      type: "concept",
+      slug: c.slug,
+      name: c.name,
+      kind: c.kind,
+      aliases: [...c.aliases],
+      identity: c.identity,
+      summary: c.summary,
+      line: c.line,
+      state: Object.entries(c.state).map(([name, values]) => ({ name, values: [...values] })),
+      derived: Object.entries(c.derived).map(([name, values]) => ({ name, values: [...values] })),
+      relations: Object.entries(c.relations).map(([name, r]) => ({ name, to: named(conceptNames, r.to), cardinality: r.cardinality, summary: r.summary })),
+      relatedFrom: listing.concepts.flatMap((o) => (o.slug === c.slug ? [] : Object.entries(o.relations).filter(([, r]) => r.to === c.slug).map(([relation]) => ({ slug: o.slug, name: o.name, relation })))),
+      ...sourcesOf("concepts", c),
+      invariants,
+      lifecycles: Object.entries(c.state).map(([axis, values]) => ({
+        axis,
+        states: values.map((value, i) => ({ value, initial: i === 0 })),
+        arrows: own.filter((t) => t.drawn && t.axis === axis).flatMap((t) => t.from.map((from) => ({ transition: t.slug, from, to: t.to!, disputed: t.disputed }))),
+      })),
+      transitions: own.map((t) => t.slug),
+      listed: own.filter((t) => !t.drawn).map((t) => t.slug),
+      touchedBy: touching.map((t) => t.slug),
+      transitionRules,
+      mentionedIn: others(c.slug, [...invariants.flatMap((p) => p.inForce ?? []), ...transitionRules]),
+    };
+  });
+  const actors = listing.actors.map((a): Domain["actors"][number] => {
+    const caused = transitions.filter((t) => t.actors.some((x) => x.slug === a.slug));
+    const transitionRules = governing(caused);
+    return { type: "actor", slug: a.slug, name: a.name, aliases: [...a.aliases], summary: a.summary, line: a.line, transitions: caused.map((t) => t.slug), transitionRules, mentionedIn: others(a.slug, transitionRules) };
+  });
+
+  // The columns of the matrix: every actor, then every concept a transition names under `actors`.
+  const caused = new Set(transitions.flatMap((t) => t.actors.map((x) => x.slug)));
+  const acting = [...actors.map((a) => a.slug), ...concepts.filter((c) => caused.has(c.slug)).map((c) => c.slug)];
+
+  // Every invariant the concepts name, once, with who names it.
+  const naming = new Map<string, { slug: string; name: string }[]>();
+  for (const c of concepts) for (const p of c.invariants) naming.set(p.address, [...(naming.get(p.address) ?? []), { slug: c.slug, name: c.name }]);
+
+  // Each rule's place in the model: the badges of ONT-03 and what its words name.
+  const entryRef = (e: { readonly type: "concept" | "actor"; readonly slug: string; readonly name: string }): DomainEntryRef => ({ type: e.type, slug: e.slug, name: e.name });
+  for (const d of documents) {
+    for (const rule of [...d.rules, ...d.history]) {
+      const inForce = rule.section === "requirements" && rule.address !== null && byAddress.get(rule.address)?.ruleKey === rule.key && byAddress.get(rule.address)?.docKey === d.key;
+      rule.domain = {
+        invariantOf: inForce ? concepts.filter((c) => c.invariants.some((p) => p.inForce === rule.address)).map(entryRef) : [],
+        transitionOf: inForce ? transitions.filter((t) => t.rules.some((p) => p.inForce === rule.address)).map((t) => ({ slug: t.slug, concept: { type: "concept" as const, ...t.concept } })) : [],
+        mentions: (namedBy.get(rule) ?? []).map(entryRef),
+      };
+    }
+  }
+
+  return {
+    ...base,
+    concepts,
+    actors,
+    transitions,
+    invariants: [...naming].map(([address, by]) => ({ ...point(address), concepts: by })),
+    matrix: {
+      actors: acting,
+      transitions: transitions.map((t) => t.slug),
+      cells: transitions.map((t) => acting.map((slug) => t.actors.some((x) => x.slug === slug))),
+    },
+    rules,
+  };
 }
 
 /** A rule as it is shown outside its document. */

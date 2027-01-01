@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { API } from "../../../server/shared/api.ts";
-import { DocumentListSchema, DocumentResponseSchema, ProjectSummarySchema, SearchResponseSchema } from "../../../server/shared/model.ts";
+import { DocumentListSchema, DocumentResponseSchema, DomainResponseSchema, ProjectSummarySchema, SearchResponseSchema } from "../../../server/shared/model.ts";
 import type { Capabilities, Document, ProjectSummary, Rule, RuleLabel } from "../../../server/shared/model.ts";
 import { Icon } from "../components/Icons.tsx";
 import { RichProvider } from "../components/RichText.tsx";
@@ -12,9 +12,11 @@ import { navigate, useCopy, useDebounced, useMediaQuery, useResource } from "../
 import { FILTER_LABELS, LABELS } from "../labels.ts";
 import { INBOX, formatRoute, targetRoute } from "../router.ts";
 import type { Route } from "../router.ts";
+import { ConceptView } from "./ConceptView.tsx";
 import { DocumentView } from "./DocumentView.tsx";
-import { AttentionLists, Overview } from "./Overview.tsx";
+import { AttentionLists, DomainButton, Overview } from "./Overview.tsx";
 import { Sidebar } from "./Sidebar.tsx";
+import { WorldBody, WorldView } from "./WorldView.tsx";
 
 type ReaderRoute = Extract<Route, { page: "reader" }>;
 
@@ -61,12 +63,18 @@ export function Reader({ route, revision, capabilities }: { route: ReaderRoute; 
   const docKey = route.view === "doc" || route.view === "all" ? route.docKey : null;
   const ruleKey = route.view === "doc" || route.view === "all" ? route.ruleKey : null;
   const q = route.view === "search" ? route.q : "";
+  /** The World view and the page of a concept or actor are drawn from the domain model, not from a document. */
+  const world = route.view === "world" || route.view === "concept";
+  const conceptSlug = route.view === "concept" ? route.slug : null;
   const labelParam = [...labels].join(",");
 
   // --- Data: kept while newer data loads, so a file change never blanks the page.
   const project = useResource(scoped(API.project), ProjectSummarySchema, revision);
   const single = useResource(route.view === "doc" ? scoped(`${API.document}?key=${encodeURIComponent(route.docKey)}`) : null, DocumentResponseSchema, revision);
   const everything = useResource(combined ? scoped(API.documents) : null, DocumentListSchema, revision);
+  // The domain document draws its model too, so the model is also read for that document and for the combined view.
+  const drawsModel = world || combined || (route.view === "doc" && project.data?.domain.docKey === route.docKey);
+  const model = useResource(drawsModel ? scoped(API.domain) : null, DomainResponseSchema, revision);
   const query = useDebounced(q, 60);
   const results = useResource(
     route.view === "search" ? scoped(`${API.search}?q=${encodeURIComponent(query)}${labelParam ? `&labels=${labelParam}` : ""}`) : null,
@@ -137,7 +145,7 @@ export function Reader({ route, revision, capabilities }: { route: ReaderRoute; 
   const arrived = useRef<string | null>(null);
   const ready = documents.length > 0;
   useEffect(() => {
-    const key = `${route.view}/${docKey ?? ""}/${ruleKey ?? ""}`;
+    const key = `${route.view}/${docKey ?? conceptSlug ?? ""}/${ruleKey ?? ""}`;
     if (arrived.current === key) return;
     if (route.view !== "doc" && route.view !== "all") {
       arrived.current = key;
@@ -163,7 +171,7 @@ export function Reader({ route, revision, capabilities }: { route: ReaderRoute; 
     } else {
       window.scrollTo({ top: 0 });
     }
-  }, [route.view, docKey, ruleKey, ready, combined]);
+  }, [route.view, docKey, ruleKey, conceptSlug, ready, combined]);
 
   // --- Keyboard
   useEffect(() => {
@@ -297,6 +305,21 @@ export function Reader({ route, revision, capabilities }: { route: ReaderRoute; 
         )}
       </div>
     );
+  } else if (world) {
+    // The World view (ONT-01) and a concept's page (ONT-02). A project without a model gets World's empty state.
+    const domain = model.data?.domain;
+    main = !domain ? (
+      <Message>{model.error ?? "Reading the domain model…"}</Message>
+    ) : (
+      <RichProvider value={{ combined: false, terms: [] }}>
+        {conceptSlug === null ? (
+          // A project that has rules can have its model built or refreshed from them (ONT-04).
+          <WorldView domain={domain} action={summary.totals.rules.confirmed + summary.totals.rules.observed + summary.totals.rules.disputed > 0 ? <DomainButton has={summary.domain.docKey !== null} bare /> : null} />
+        ) : (
+          <ConceptView domain={domain} slug={conceptSlug} />
+        )}
+      </RichProvider>
+    );
   } else if (documents.length === 0) {
     const failure = route.view === "doc" ? single.error : everything.error;
     main = <Message>{failure ? (route.view === "doc" ? `Cannot show ${route.docKey}: ${failure}` : failure) : "Reading…"}</Message>;
@@ -328,6 +351,7 @@ export function Reader({ route, revision, capabilities }: { route: ReaderRoute; 
               copied={copied}
               onCopy={copy}
               onSelect={select}
+              model={d.kind === "domain" && model.data?.domain.readable && model.data.domain.document?.docKey === d.key ? <WorldBody domain={model.data.domain} notes={false} /> : null}
             />
           ))}
         </div>

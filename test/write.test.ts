@@ -361,3 +361,41 @@ test("unified diffs apply with Git, whatever the shape of the change", () => {
     assert.equal(readText(dir, "a file.md"), b, diff);
   }
 });
+
+test("ONT-02: the code a domain model cites is written with its document, stays through other writes, and goes when the document is deleted", async () => {
+  const path = "specs/domain.md";
+  const file = ".speckeeper/evidence/app.domain.json";
+  const text = "---\nschema: 1\nid: app.domain\nkind: domain\nstatus: draft\ntitle: Words\n---\n\n## Intent\nWords.\n\n## Model\n\n```yaml\nconcepts:\n  bomb:\n    kind: entity\n```\n\n## Requirements\n\n## Examples\n";
+  const dir = repository({ [path]: text });
+  const read = (): EvidenceFile => {
+    const parsed = parseEvidence(readFileSync(join(dir, file)), "app.domain");
+    assert.ok(parsed.ok);
+    return parsed.file;
+  };
+  const domain = { concepts: { bomb: { commit: "unknown", time: null, sources: [{ path: "src/bomb.ts", lines: [1, 2] as [number, number], quote: "fuse" }] } }, transitions: {} };
+
+  // With no change to the Markdown only the evidence file is written, and the summary and diff say so.
+  const cited = await applyChanges(at(dir), { documents: [{ path, domain }] }, options());
+  assert.deepEqual([cited.outcome, cited.filesWritten], ["written", [file]]);
+  assert.match(cited.diff, /\+\s+"quote": "fuse"/);
+  assert.deepEqual(read().domain, domain);
+  assert.equal(readText(dir, path), text);
+  // The same again changes nothing; a write to a rule of the document keeps the citations.
+  assert.equal((await applyChanges(at(dir), { documents: [{ path, domain }] }, options())).outcome, "unchanged");
+  await applyChanges(at(dir), { documents: [{ path, steps: [LASER] }] }, options({ allowDirty: true }));
+  assert.deepEqual([Object.keys(read().rules), read().domain], [["LASER-01"], domain]);
+  // An entry that cites nothing is a mistake in the request.
+  await assert.rejects(applyChanges(at(dir), { documents: [{ path, domain: { concepts: { bomb: { commit: "unknown", time: null, sources: [] } }, transitions: {} } }] }, options()));
+
+  // Null takes the citations out and leaves the rule's evidence.
+  await applyChanges(at(dir), { documents: [{ path, domain: null }] }, options());
+  assert.deepEqual([Object.keys(read().rules), read().domain], [["LASER-01"], undefined]);
+
+  // A deleted domain document leaves no citation behind: with no rule either, no evidence file.
+  const other = repository({ [path]: text });
+  await applyChanges(at(other), { documents: [{ path, domain }] }, options());
+  commitAll(other);
+  const gone = await applyChanges(at(other), { documents: [{ path, delete: true }] }, options());
+  assert.deepEqual([gone.outcome, [...gone.filesWritten].sort()], ["written", [file, path].sort()]);
+  assert.deepEqual(Object.keys(tree(other)).filter((p) => p === path || p === file), []);
+});

@@ -3,7 +3,7 @@
  * default; the server keeps no "current project", because a request stands
  * alone in the protocol and a hidden one would send writes to the wrong place.
  *
- * Only the default project and those the person tracks can be chosen. A path
+ * Only the default project and the tracked ones can be chosen. A path
  * is compared with that list and never opened when it is not on it.
  */
 import { isAbsolute } from "node:path";
@@ -27,7 +27,7 @@ function choices(projects: readonly KnownProject[]): { text: string; detail: Jso
 
 const available = (known: KnownProjects): { text: string; detail: JsonObject } => {
   const { text, detail } = choices(known.projects);
-  const list = known.projects.length > 0 ? `Projects to choose from: ${text}.` : "No project is tracked yet; the user adds one in the workspace, `speckeeper serve`.";
+  const list = known.projects.length > 0 ? `Projects to choose from: ${text}.` : "No project is tracked yet; add_project adds one, and so does the user in the workspace, `speckeeper serve`.";
   return { text: known.problem === null ? list : `${known.projects.length > 0 ? `${list} ` : ""}Note that ${known.problem}.`, detail };
 };
 
@@ -37,14 +37,14 @@ export function selectProject(given: string | undefined, launch: Launch): KnownP
   if (given === undefined) {
     if (known.default !== null) return known.default;
     const { text, detail } = available(known);
-    throw new ToolError("not-a-project", `there is no default project: this server was started outside any project${launch.cwd === undefined ? "" : ` (in ${launch.cwd})`}. Pass project to say which one is meant. ${text} For a folder that is not set up, ask the user to run \`speckeeper init\` there; this server does not set projects up.`, detail);
+    throw new ToolError("not-a-project", `there is no default project: this server was started outside any project${launch.cwd === undefined ? "" : ` (in ${launch.cwd})`}. Pass project to say which one is meant. ${text} For a folder that is not set up, call add_project with its path, or run \`speckeeper init\` there.`, detail);
   }
   if (isAbsolute(given)) {
     const path = realPath(given);
     const found = known.projects.find((p) => p.path === path);
     if (found) return found;
     const { text, detail } = available(known);
-    throw new ToolError("refused", `${JSON.stringify(given)} is not the folder of a tracked project, and only tracked projects and the default can be used. The user can add it in the workspace, \`speckeeper serve\`. ${text}`, detail);
+    throw new ToolError("refused", `${JSON.stringify(given)} is not the folder of a tracked project, and only tracked projects and the default can be used. Call add_project with it when the user wants to work on that folder. ${text}`, detail);
   }
   const matches = known.projects.filter((p) => p.id === given || p.name === given);
   if (matches.length === 1) return matches[0]!;

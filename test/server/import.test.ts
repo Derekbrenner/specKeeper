@@ -12,7 +12,7 @@ import { test } from "node:test";
 import { coverageLines } from "../../src/cli/document.ts";
 import { coverageOf } from "../../src/pipeline/document.ts";
 import { API } from "../../src/server/shared/api.ts";
-import { ApiErrorSchema, ApproveRunResponseSchema, PickFoldersResponseSchema, PlanResponseSchema, RunResponseSchema, StartRunResponseSchema, UndoAuditResponseSchema } from "../../src/server/shared/model.ts";
+import { ApiErrorSchema, ApproveRunResponseSchema, PickFoldersResponseSchema, PlanResponseSchema, ProjectSummarySchema, RunResponseSchema, StartRunResponseSchema, UndoAuditResponseSchema } from "../../src/server/shared/model.ts";
 import type { PickFoldersResponse, PlanResponse, RunResponse, StartRunResponse } from "../../src/server/shared/model.ts";
 import { mappedImport } from "../../src/web/src/runs/import.ts";
 import { FakeClaude } from "../fake-claude.ts";
@@ -55,11 +55,13 @@ class Scripted extends FakeClaude {
   const plan = JSON.parse(fs.readFileSync(path.join(home, "plan.json"), "utf8"));
   const feature = /<feature-\\w+>\\n- ([^:\\n]+)/.exec(stdin)?.[1];
   const key = stdin.includes("<folders-") ? "pick" : /^Task: list what/m.test(stdin) ? "read:" + feature
-    : /^Task: write the rules of the/m.test(stdin) ? "write" : /^Task: (?:say what|name the few)/m.test(stdin) ? "overview" : "audit";
+    : /^Task: write the rules of the/m.test(stdin) ? "write" : /^Task: (?:say what|name the few)/m.test(stdin) ? "overview"
+    : /^Task: describe the domain/m.test(stdin) ? "domain" : "audit";
   fs.appendFileSync(path.join(home, "order.log"), key + "\\n");
   const findings = [...stdin.matchAll(/<finding-\\w+ number="(\\d+)"[^>]*>\\n(.*)\\n/g)];
   const echo = { intent: "What it does.", asked_for: [], rules: findings.map(([, n, text]) => ({ prefix: plan.prefixes[text] ?? "X", example: "Example: " + text, confirm_hint: null, text, findings: [Number(n)] })) };
   if (key === "write") answer.output = echo;
+  else if (key === "domain" && !(key in plan.answers)) answer.output = { concepts: [], actors: [], transitions: [] };
   else if (key in plan.answers) answer.output = plan.answers[key];
   else Object.assign(answer, { stdout: "", stderr: "no answer for " + key, code: 1 });`));
     chmodSync(executable, 0o755);
@@ -166,7 +168,7 @@ test("UI-14: an import started from the page with the feature map runs the flow 
   await approve(t, started.run!.id);
   const done = await ended(t, started.run!.id);
   assert.deepEqual([done.run.outcome, done.run.errors], ["succeeded", []], JSON.stringify(done.run.outcomeReason));
-  assert.deepEqual(fake.asked.slice(1).sort(), ["audit", "overview", "read:Cart", "read:Checkout", "write", "write", "write"]);
+  assert.deepEqual(fake.asked.slice(1).sort(), ["audit", "domain", "overview", "read:Cart", "read:Checkout", "write", "write", "write"]);
   // The audit moved the only rule of Checkout to Cart, which left that document without a rule: it is gone.
   assert.deepEqual(Object.keys(specs(dir)).filter((p) => p.startsWith("specs/")).sort(), ["specs/app/cart.md", "specs/app/decisions.md", "specs/app/product.md", "specs/implementation.md"]);
   assert.deepEqual([done.run.closing!.product!.state, done.run.closing!.decisions.map((d) => d.state), done.run.closing!.audit.outcome], ["written", ["written"], "corrected"]);
@@ -315,6 +317,75 @@ test("UI-15, UI-16: an audit is started from the page, waits with what it would 
   assert.equal(second.status, 409);
   assert.match(message(second.body), /nothing to undo/);
   assert.equal((await runOf(t, UndoAuditResponseSchema.parse(undone.body).runId)).run.outcome, "succeeded");
+});
+
+test("ONT-04: the domain model is built from the page from a `domain` start request, which waits once with what it would send and its cost, then runs without another answer; no import runs and no rule changes", async () => {
+  const dir = await shop();
+  const fake = new Scripted({});
+  const t = testApp(dir, { env: fake.env });
+  const domainOf = async (): Promise<{ docKey: string | null }> => ProjectSummarySchema.parse((await t.get(API.project)).body).domain;
+
+  // Without rules there is nothing to make it from, and no run.
+  const nothing = await start(t, { command: "domain" });
+  assert.deepEqual([nothing.run, fake.asked.length], [null, 0]);
+  assert.match(nothing.nothing!, /no rules to make a domain model from/);
+
+  const { plan, map } = await mapOf(t, fake);
+  const imported = await start(t, { command: "document", ...mappedImport(plan.documents, map.features, new Set(map.features.flatMap((f) => f.keys)))!, audit: false });
+  await approve(t, imported.run!.id);
+  assert.equal((await ended(t, imported.run!.id)).run.outcome, "succeeded");
+  commitAll(dir);
+  const before = specs(dir);
+  assert.equal((await domainOf()).docKey, null, "the import's own domain request proposed nothing, so the project has no model: the button builds one");
+
+  fake.script({ domain: {
+    concepts: [
+      { slug: "cart", kind: "entity", name: "Cart", invariants: ["app.cart#TOTAL-01", "app.cart#TOTAL-09"], evidence: [{ path: "src/cart/cart.ts", lines: [1, 3], quote: "Math.round(" }] },
+      { slug: "ghost", kind: "entity", invariants: ["app.ghosts#BOO-01"] },
+    ],
+    actors: [{ slug: "visitor", name: "Visitor" }],
+    transitions: [],
+  } });
+  const asked = fake.asked.length;
+  const started = await start(t, { command: "domain" });
+  assert.deepEqual([started.run!.command, started.run!.outcome, started.run!.args, started.preview!.approval], ["domain", "running", [], "pending"]);
+  assert.ok(started.preview!.items.some((i) => i.path.includes("app.cart")), JSON.stringify(started.preview!.items.map((i) => i.path)));
+  assert.ok(started.preview!.estimatedTokens! > 0);
+  const waiting = await runOf(t, started.run!.id);
+  assert.deepEqual([waiting.awaitsApprovalHere, fake.asked.length, specs(dir)], [true, asked, before], "nothing is sent or written before what would be sent is approved");
+
+  // Approved once, it runs to its end in the server: one request, and nobody is asked about any entry.
+  await approve(t, started.run!.id);
+  const done = await ended(t, started.run!.id);
+  assert.equal(done.run.outcome, "succeeded", JSON.stringify([done.run.outcomeReason, done.run.errors]));
+  assert.deepEqual(fake.asked.slice(asked), ["domain"], "no import ran: no file was read again and no document was written again");
+  const result = done.run.domain!;
+  assert.deepEqual([result.created, result.refresh, result.dryRun, result.parts], [true, false, false, 1]);
+  assert.deepEqual(result.entries.map((e) => `${e.type} ${e.slug}: ${e.outcome}`), ["concept cart: added", "actor visitor: added"]);
+  assert.deepEqual(result.dropped.map((d) => d.what), ["concept cart, pointer to app.cart#TOTAL-09", "concept ghost, pointer to app.ghosts#BOO-01", "concept ghost"]);
+
+  // Every rule is where and as it was; the only new files are the domain document and its evidence.
+  const after = specs(dir);
+  const added = Object.keys(after).filter((p) => !(p in before));
+  assert.deepEqual(added.sort(), [".speckeeper/evidence/app.domain.json", "specs/app/domain.md"]);
+  assert.deepEqual(Object.fromEntries(Object.entries(after).filter(([p]) => !added.includes(p))), before);
+  assert.match(after["specs/app/domain.md"]!, /cart:\n\s+kind: entity\n\s+name: Cart/);
+  assert.notEqual((await domainOf()).docKey, null, "from now on the button refreshes");
+
+  // A refresh from the same button: the Model goes along and the slugs stay.
+  fake.script({ domain: { concepts: [{ slug: "cart", kind: "entity", aliases: ["basket"] }], actors: [], transitions: [] } });
+  const again = await start(t, { command: "domain" });
+  await approve(t, again.run!.id);
+  const refreshed = await ended(t, again.run!.id);
+  assert.deepEqual([refreshed.run.outcome, refreshed.run.domain!.refresh, refreshed.run.domain!.entries.map((e) => `${e.slug}: ${e.outcome}`)], ["succeeded", true, ["cart: updated"]]);
+  assert.match(readText(dir, "specs/app/domain.md"), /name: Cart\n[\s\S]*aliases: \[basket\]/);
+
+  // A dry run from a request writes nothing.
+  const dry = await start(t, { command: "domain", dryRun: true });
+  assert.deepEqual(dry.run!.args, ["--dry-run"]);
+  const snapshot = specs(dir);
+  await approve(t, dry.run!.id);
+  assert.deepEqual([(await ended(t, dry.run!.id)).run.domain!.dryRun, specs(dir)], [true, snapshot]);
 });
 
 test("UI-15: without Git an audit starts only once that is accepted, and a dry run corrects nothing", async () => {

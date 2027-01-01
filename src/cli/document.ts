@@ -9,7 +9,7 @@ import { acquireLock, formatWriteSummary } from "../write/index.ts";
 import { formatAudit } from "./audit.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
-import { resolveProject } from "./project.ts";
+import { resolveProject, track, trackedLine } from "./project.ts";
 import { commitName, plural, printable } from "./text.ts";
 import { WRITE_FLAGS, parseFlags, writeOptions } from "./write.ts";
 
@@ -187,6 +187,8 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   const stop = new AbortController();
   const interrupt = (): void => stop.abort();
   process.once("SIGINT", interrupt);
+  // Once the import is approved and under way, so that the workspace can show it running.
+  let listed = values["dry-run"];
   let report: DocumentReport;
   let features: PickReport["features"] | undefined;
   let about: string | undefined;
@@ -252,6 +254,11 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
           // With --json and --yes nobody is asked, so stderr stays quiet too.
           if (event.type === "plan" && !(json && values.yes)) io.stderr(formatPlan(event.plan, event.preview));
           if (event.type === "step" && /^(?:Writing the (?:product|implementation)|Auditing)/.test(event.step) && !json) io.stderr(`${event.step}\n`);
+          if (!listed && event.type === "document" && event.document.state === "running") {
+            listed = true;
+            const line = trackedLine(track(io, project.projectRoot));
+            if (line !== null && !json) io.stderr(printable(`${line}\n`));
+          }
           if (event.type === "document" && event.document.state === "running" && !json) io.stderr(`Documenting ${event.document.id ?? event.document.key} (${event.index + 1} of ${event.total})\n`);
         },
         approve: async () => {

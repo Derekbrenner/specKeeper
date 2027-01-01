@@ -9,10 +9,11 @@
  * specification itself (AUDIT-08, AUDIT-09).
  */
 import { z } from "zod";
+import { DomainResponseSchema } from "./schema.ts";
 import { DOCUMENT_ID_PATTERN } from "../documents/index.ts";
 import { ItemTextSchema } from "../edits/index.ts";
 import type { OutboundItem } from "./outbound.ts";
-import { tagger } from "./prompts.ts";
+import { MODEL_GUIDE, tagger } from "./prompts.ts";
 import type { RequestType } from "./provider.ts";
 
 const SINGLE_LINE = /^[^\r\n\u2028\u2029]*$/;
@@ -85,6 +86,8 @@ export const AuditCorrectionSchema = z.discriminatedUnion("kind", [
 export const AuditResponseSchema = z.strictObject({
   documents: z.array(ProposedNewDocumentSchema).max(100).describe("Documents that do not exist yet and that a correction names as its target; empty when there is none"),
   corrections: z.array(AuditCorrectionSchema).max(5000).describe("Empty when nothing is wrong"),
+  /** What the domain model lacks or has wrong when held against the rules (ONT-01). Only asked for when the request carries the model. */
+  model: DomainResponseSchema.optional().describe("Entries of the given domain model to add to or correct; leave out when the request gives no model or it needs nothing"),
 });
 
 export type ProposedNewDocument = z.infer<typeof ProposedNewDocumentSchema>;
@@ -122,6 +125,8 @@ export interface AuditInput {
   readonly part: readonly [number, number];
   /** What of the project the request holds, for the preview: each document, and each file with cited lines. */
   readonly items: readonly OutboundItem[];
+  /** The domain document's ID and the YAML of its `Model` as written (ONT-01). Given, the answer may reconcile the model with the rules. */
+  readonly domain?: { readonly id: string; readonly yaml: string } | undefined;
 }
 
 const SYSTEM = `You put a written specification in order for SpecKeeper, a tool that keeps a specification true to a project's code. You answer once, with structured output only. You have no other tools and need none.
@@ -135,6 +140,7 @@ The documents were written one at a time by readers who did not see each other's
 What a specification in good order looks like:
 - One document of kind behavior per feature a user would name, such as "search" or "running the game", never one per folder or file. It holds what a user or caller can observe.
 - One document of kind product: what the application is for and what must always be true of it.
+- At most one document of kind domain: the project's vocabulary as a model of its concepts, actors and transitions. It holds no rule and never gets one: it points to rules by their addresses, and they stay in the documents that own them. It is never the target of a move, a merge or a combine.
 - A document of kind architecture where the parts and their responsibilities need saying.
 - At most one document of kind implementation, for what somebody outside the code depends on to run, configure or connect to the product: ports, setting names, file locations, endpoints. Controls are behavior and stay with their feature. Internal limits and timings belong in no document. A limit that defines the product for its user is behavior and stays with its feature.
 - Each behavior is stated once, in the document that owns it.
@@ -186,6 +192,19 @@ export const auditRequest: RequestType<AuditInput, AuditResponse> = {
         "",
         tag("all-documents", {}, input.outline.map((d) => JSON.stringify({ id: d.id, kind: d.kind, title: d.title, rules: d.rules, paths: d.paths })).join("\n")),
         ...(input.questions.length > 0 ? ["These questions are recorded already. Do not ask them again.", tag("open-questions", {}, input.questions.map((q) => JSON.stringify(q)).join("\n"))] : []),
+        ...(input.domain === undefined
+          ? []
+          : [
+              "",
+              `The domain model of ${input.domain.id} is given as domain-model: the concepts with the one name rules use for each, the actors, and the transitions between states, as YAML. Under model, reconcile it with the rules given here, and with nothing else:`,
+              "- A transition's rules: add the address of a rule that says when it may happen or what it does. Give the entry by its slug with the addresses to add; what it has stays.",
+              ...MODEL_GUIDE.map((line) => `- ${line}`),
+              "- A concept, a state value or a transition the rules speak of and the model lacks, with evidence: path and lines of a cited tag given here, quote copied from its text.",
+              "- aliases: another name the rules use for exactly the same concept or actor, never a kind, part, state or example of it (rock is no alias of block). A program then writes the canonical name into observed rules that use the alias; rules a person confirmed, disputed or worded are left as they are.",
+              "- Never move a rule into the domain document, never repeat or reword one there, and never invent an address. Keep slugs and names as given.",
+              "Leave model out when the model needs nothing. A program checks every entry and writes what holds at once; nobody approves it.",
+              tag("domain-model", { document: input.domain.id }, input.domain.yaml),
+            ]),
         "",
         ...input.documents.map((d) => renderAudited(d, tag)),
         "",

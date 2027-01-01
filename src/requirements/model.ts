@@ -8,7 +8,7 @@ import { examplesFor, formatAddress, tagsFor } from "../documents/index.ts";
 import type { SpecDocument, SpecSet, Tags } from "../documents/index.ts";
 import { evidencePath } from "../evidence/index.ts";
 import type { Entry, EvidenceMap, Implementation, RuleEvidence } from "../evidence/index.ts";
-import { globReachesInto, isExcluded, matchesAnyGlob } from "../project/index.ts";
+import { globsCover, isExcluded } from "../project/index.ts";
 import type { Project, TagDimension } from "../project/index.ts";
 import { addressedRules } from "../review/model.ts";
 import type { AddressedRule } from "../review/model.ts";
@@ -106,6 +106,8 @@ export interface CoveredPath {
   readonly path: string;
   /** Asks about everything below it. */
   readonly tree: boolean;
+  /** Nothing is there: it could have been a file as well as a directory. */
+  readonly missing?: boolean;
 }
 
 /** Each list keeps a requirement that matches any of its entries; the lists together must all match. */
@@ -177,10 +179,10 @@ export function requirementOrigin(entry: RuleEvidence | null): RequirementOrigin
 }
 
 /** Whether a document speaks about a path: through its `paths` globs, or because it is that spec file. */
-export function documentCovers(document: SpecDocument, { path, tree }: CoveredPath): boolean {
+export function documentCovers(document: SpecDocument, asked: CoveredPath): boolean {
+  const { path, tree } = asked;
   if (path === "" || document.path === path || (tree && document.path.startsWith(`${path}/`))) return true;
-  const globs = document.meta?.paths ?? [];
-  return matchesAnyGlob(globs, path) || (tree && globs.some((g) => globReachesInto(g, path)));
+  return globsCover(document.meta?.paths ?? [], asked);
 }
 
 const folded = (s: string): string => s.normalize("NFC").toLowerCase();

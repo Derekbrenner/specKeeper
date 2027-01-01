@@ -41,9 +41,9 @@ export const INSTRUCTIONS =
   "SpecKeeper keeps the specification of each of the user's projects: rules with examples, each labeled confirmed (a person's decision), observed (what the code did) or disputed, and each with an implementation status. " +
   "Call list_requirements to see what is not implemented yet, and get_context before changing code to read the rules that cover it. " +
   "Call add_requirement only for a requirement the user asked for or agreed to, and mark_implemented once the code (and ideally a test) is written. " +
-  "To write the specification itself there are write_document, add_requirements, move_requirements, record_decisions, adopt_edits (after editing spec files directly) and check_spec; what the code does is recorded as observed, never as confirmed. " +
+  "To write the specification itself there are write_document, add_requirements, move_requirements, record_domain, record_decisions, adopt_edits (after editing spec files directly) and check_spec; what the code does is recorded as observed, never as confirmed. " +
   "Requirements can carry tags such as feature; summarize_requirements counts what is left per tag and tag_requirements sets them. " +
-  "Every tool acts on the default project, the one the session's folder is in or the one named with --project when the server was registered, unless its project argument names another; list_projects shows which there are and which is the default. Nothing is remembered between calls: when working across projects, pass project explicitly in every call that writes. " +
+  "Every tool acts on the default project, the one the session's folder is in or the one named with --project when the server was registered, unless its project argument names another; list_projects shows which there are and which is the default. add_project sets up a folder, such as a fresh copy of a repository, and adds it to the list the user sees in the workspace: call it when asked to work on a project that is not listed. Nothing is remembered between calls: when working across projects, pass project explicitly in every call that writes. " +
   "Confirming observed rules, settling disputes and removing rules are the user's decisions and are not offered here.";
 
 /** The one prompt: the playbook as a task. For clients that show prompts to the person; the tool of the same name serves agents. */

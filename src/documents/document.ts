@@ -2,6 +2,8 @@ import { fromMarkdown } from "mdast-util-from-markdown";
 import type { Heading, List, ListItem as MdListItem, Nodes, RootContent } from "mdast";
 import type { Diagnostic, DiagnosticCode, Severity } from "./diagnostics.ts";
 import { compareDiagnostics } from "./diagnostics.ts";
+import { readModel } from "./domain.ts";
+import type { DomainModel, ModelBlock } from "./domain.ts";
 import { readFrontMatter } from "./frontmatter.ts";
 import type { DocumentLink, DocumentStatus, FrontMatter, FrontMatterData } from "./frontmatter.ts";
 import { isBarePrefix, isLocalId, nextLocalId, parseMarker } from "./ids.ts";
@@ -173,6 +175,14 @@ export interface SpecDocument {
   readonly examples: readonly SpecItem[];
   /** Items under History: marked items are archived rules, unmarked ones their examples. */
   readonly history: readonly SpecItem[];
+  /**
+   * The domain model of a document of kind `domain` (ONT-01): its concepts,
+   * actors and transitions. Null for every other document, and for a domain
+   * document whose `Model` YAML is missing or cannot be read.
+   */
+  readonly model: DomainModel | null;
+  /** The fenced `yaml` block under `## Model` of a domain document, also when its YAML is wrong; otherwise null. */
+  readonly modelBlock: ModelBlock | null;
   /** Problems found in this file alone. Cross-document problems come from `buildSpecSet`. */
   readonly diagnostics: readonly Diagnostic[];
   /** False when any diagnostic of this file blocks writes. */
@@ -206,6 +216,8 @@ export function parseDocument(bytes: Uint8Array, path: string): SpecDocument {
       rules: [],
       examples: [],
       history: [],
+      model: null,
+      modelBlock: null,
       diagnostics: [
         {
           severity: "error",
@@ -252,6 +264,10 @@ export function parseDocument(bytes: Uint8Array, path: string): SpecDocument {
     if (!ruleIds.has(id)) report("note", "tags-without-rule", `rule_tags names [${id}], which is not a rule in this document`, idSpan);
   }
 
+  // The model of a domain document. It is read beside the rules, never in place of them (ONT-01).
+  const domain = meta?.kind === "domain" ? readModel(src, path, sections) : null;
+  if (domain) diagnostics.push(...domain.diagnostics);
+
   const itemsOf = (role: SectionRole): SpecItem[] =>
     sections.filter((s) => s.role === role).flatMap((s) => s.items);
 
@@ -274,6 +290,8 @@ export function parseDocument(bytes: Uint8Array, path: string): SpecDocument {
     rules: itemsOf("requirements"),
     examples: itemsOf("examples"),
     history: itemsOf("history"),
+    model: domain?.model ?? null,
+    modelBlock: domain?.block ?? null,
     diagnostics,
     writable: !diagnostics.some((d) => d.blocksWrites),
   };
@@ -658,6 +676,24 @@ export function archivedRules(doc: SpecDocument): SpecItem[] {
   return [...doc.rules, ...doc.history].filter(
     (r) => r.role === "rule" && (r.label === "superseded" || r.label === "retired"),
   );
+}
+
+/**
+ * The rule in force that stands where this one stood: the rule itself when it
+ * is in force, otherwise the end of its `{superseded ID}` chain. Null when the
+ * chain ends in a retired rule, a missing one or a circle. This is how a
+ * pointer to a reworded rule finds its successor.
+ */
+export function ruleInForce(doc: SpecDocument, localId: string): SpecItem | null {
+  const seen = new Set<string>();
+  for (let id: string | null = localId; id !== null && !seen.has(id); ) {
+    seen.add(id);
+    const rule = findRule(doc, id);
+    if (!rule) return null;
+    if (rule.section === "requirements" && (rule.label === "confirmed" || rule.label === "observed" || rule.label === "disputed")) return rule;
+    id = rule.marker?.kind === "superseded" ? rule.marker.target : null;
+  }
+  return null;
 }
 
 /** The rule with this local ID: under Requirements first, then in History. */

@@ -4,7 +4,8 @@
  * fields, and never more than data (PRV-03).
  */
 import { z } from "zod";
-import { DOCUMENT_KINDS, LINK_RELS } from "../documents/index.ts";
+import { DOMAIN_DETAILS } from "../context/index.ts";
+import { CARDINALITIES, CONCEPT_KINDS, DOCUMENT_KINDS, LINK_RELS, PROPERTY_NAME_PATTERN, SLUG_PATTERN } from "../documents/index.ts";
 import { NewRuleIdSchema, PrefixSchema, SectionHeadingSchema, SubSectionNameSchema, SubSectionProseSchema, TagsInputSchema } from "../edits/index.ts";
 import { AddressSchema, CodeReferenceSchema, DocumentIdSchema, MAX_EXAMPLES, MAX_NOTE_CHARS, MAX_REFERENCES, TestReferenceInputSchema } from "../requirements/index.ts";
 import { NoteSchema, RequirementTextSchema } from "../requirements/schema.ts";
@@ -134,3 +135,147 @@ export const RecordDecisionsSchema = z
   })
   .refine((v) => (v.decisions?.length ?? 0) + (v.questions?.length ?? 0) > 0, { error: "give decisions, questions or both" });
 export type RecordDecisionsInput = z.input<typeof RecordDecisionsSchema>;
+
+// ---------------------------------------------------------------------------
+// The domain model (ONT-01)
+// ---------------------------------------------------------------------------
+
+export const MAX_DOMAIN_ENTRIES = 200;
+const MAX_DOMAIN_VALUES = 100;
+
+const slug = z.string({ error: "must be a string" }).max(100, { error: "must be at most 100 characters" }).regex(SLUG_PATTERN, { error: "must be a slug such as trust-label: lower case letters, digits, '-' and '_', starting with a letter" });
+const propertyName = z.string({ error: "must be a string" }).max(100, { error: "must be at most 100 characters" }).regex(PROPERTY_NAME_PATTERN, { error: "must be a name of letters, digits, '-' and '_', starting with a letter" });
+/** A name or an alias: what rule text calls the entry. */
+const term = line(200).refine((s) => !/[[\]`]/.test(s), { error: "must not hold brackets or backticks" });
+const stateValue = line(200);
+const words = z.string({ error: "must be a string" }).max(MAX_FIELD_CHARS, { error: `must be at most ${MAX_FIELD_CHARS} characters` }).trim().min(1, { error: "must not be blank" });
+const sources = z.array(CodeReferenceSchema).max(MAX_REFERENCES);
+const axes = z.record(propertyName, z.array(stateValue).max(MAX_DOMAIN_VALUES).nullable());
+const keyed = { remove: z.boolean().optional() };
+const notBoth = (v: { rename?: string | undefined; remove?: boolean | undefined }): boolean => !(v.remove === true && v.rename !== undefined);
+const notBothError = { error: "give rename or remove, not both", path: ["rename"] };
+
+/**
+ * One concept of `recordDomain`, found by its slug. A field left out keeps
+ * what the entry has, null takes it out, and a list replaces the list. A new
+ * concept needs `kind`. Nothing here waits for a person: an entry has no
+ * label and no approval (ONT-02).
+ */
+export const DomainConceptSchema = z
+  .strictObject({
+    /** The key other entries refer to it by. Identifies the entry. */
+    slug,
+    /** A new slug. Relations and transitions that name the old one follow, and so do its code sources. */
+    rename: slug.optional(),
+    ...keyed,
+    kind: z.enum(CONCEPT_KINDS, { error: `must be one of ${CONCEPT_KINDS.join(", ")}` }).optional(),
+    /** The canonical name in rule text; the slug stands in when there is none. */
+    name: term.nullable().optional(),
+    aliases: z.array(term).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    /** What tells one instance from another, in words. */
+    identity: words.nullable().optional(),
+    /** Stored state by axis. Each axis given replaces that axis's values, the first being the one an instance starts in; null takes the axis out. Axes not named stay. */
+    state: axes.nullable().optional(),
+    /** Derived properties by name, merged like `state`. */
+    derived: axes.nullable().optional(),
+    /** Relations by name, merged like `state`. */
+    relations: z.record(propertyName, z.strictObject({ to: slug, cardinality: z.enum(CARDINALITIES, { error: `must be one of ${CARDINALITIES.join(", ")}` }).optional(), summary: words.optional() }).nullable()).nullable().optional(),
+    /** Addresses of the rules that always hold for it. The rules stay in the documents that own them. */
+    invariants: z.array(AddressSchema).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    summary: words.nullable().optional(),
+    /** The code that shows it: path, lines and a quote, checked like a rule's citations and kept in the evidence file. Replaces what was cited; null or empty clears it. */
+    sources: sources.nullable().optional(),
+  })
+  .refine(notBoth, notBothError);
+
+/** One actor of `recordDomain`, found by its slug. */
+export const DomainActorSchema = z
+  .strictObject({
+    slug,
+    /** A new slug. Transitions that name the old one follow. */
+    rename: slug.optional(),
+    ...keyed,
+    name: term.nullable().optional(),
+    aliases: z.array(term).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    summary: words.nullable().optional(),
+  })
+  .refine(notBoth, notBothError);
+
+/** One transition of `recordDomain`, found by its slug. A new one needs `concept`. */
+export const DomainTransitionSchema = z
+  .strictObject({
+    slug,
+    rename: slug.optional(),
+    ...keyed,
+    /** The slug of the concept that changes. */
+    concept: slug.optional(),
+    /** The state axis of that concept it moves along. */
+    axis: propertyName.nullable().optional(),
+    /** The value or values it starts from; none for a transition that creates the instance. */
+    from: z.union([stateValue, z.array(stateValue).min(1, { error: "must name at least one value" }).max(MAX_DOMAIN_VALUES)], { error: "must be a state value or a list of them" }).nullable().optional(),
+    to: stateValue.nullable().optional(),
+    /** Slugs of the actors who can cause it. */
+    actors: z.array(slug).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    /** Slugs of other concepts it reads or changes. */
+    touches: z.array(slug).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    /** Addresses of the rules that govern it. */
+    rules: z.array(AddressSchema).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    /** The identifier of the check in the code that guards it. */
+    check: stateValue.nullable().optional(),
+    summary: words.nullable().optional(),
+    /** The code that carries it out, as for a concept. */
+    sources: sources.nullable().optional(),
+  })
+  .refine(notBoth, notBothError);
+
+export const RecordDomainSchema = z
+  .strictObject({
+    concepts: z.array(DomainConceptSchema).max(MAX_DOMAIN_ENTRIES).optional(),
+    actors: z.array(DomainActorSchema).max(MAX_DOMAIN_ENTRIES).optional(),
+    transitions: z.array(DomainTransitionSchema).max(MAX_DOMAIN_ENTRIES).optional(),
+    /** Only when the project has no domain document yet: the ID to give it. Default `<namespace>.domain`, beside the product document. */
+    document: DocumentIdSchema.optional(),
+  })
+  .refine((v) => (v.concepts?.length ?? 0) + (v.actors?.length ?? 0) + (v.transitions?.length ?? 0) > 0, { error: "give concepts, actors or transitions" });
+export type DomainConceptInput = z.input<typeof DomainConceptSchema>;
+export type DomainActorInput = z.input<typeof DomainActorSchema>;
+export type DomainTransitionInput = z.input<typeof DomainTransitionSchema>;
+export type RecordDomainInput = z.input<typeof RecordDomainSchema>;
+
+/** What to read of the domain model beyond its lean entries (ONT-05). */
+export const ListDomainSchema = z.strictObject({
+  /** `code`: cited code with quotes. `rules`: the text of the rules pointed to. `mentions`: the rules that name each entry. */
+  detail: z.array(z.enum(DOMAIN_DETAILS, { error: `must be one of ${DOMAIN_DETAILS.join(", ")}` })).max(DOMAIN_DETAILS.length).optional(),
+});
+export type ListDomainInput = z.input<typeof ListDomainSchema>;
+
+/** A concept or an actor by slug, name or alias, in any case. */
+export const InspectConceptSchema = z.strictObject({ name: line(200) });
+export type InspectConceptInput = z.input<typeof InspectConceptSchema>;
+
+export const CheckImpactSchema = z
+  .strictObject({
+    /** Concepts by slug, name or alias. */
+    concepts: z.array(line(200)).max(50).optional(),
+    /** Actors by slug, name or alias. */
+    actors: z.array(line(200)).max(50).optional(),
+  })
+  .refine((v) => (v.concepts?.length ?? 0) + (v.actors?.length ?? 0) > 0, { error: "name at least one concept or actor" });
+export type CheckImpactInput = z.input<typeof CheckImpactSchema>;
+
+/** How many steps around the focus `loadWorld` outlines at most. */
+export const MAX_WORLD_DEPTH = 3;
+export const WORLD_RULES = ["addresses", "text"] as const;
+
+/** What of the domain model to load as text (ONT-03, ONT-04). */
+export const LoadWorldSchema = z.strictObject({
+  /** Concepts and actors to give in full, by slug, name or alias. None: an outline of the whole model. */
+  focus: z.array(line(200)).max(50).optional(),
+  /** How many relations or transitions away from the focus an entry may be to be outlined. */
+  depth: z.int({ error: `must be a whole number from 0 to ${MAX_WORLD_DEPTH}` }).min(0, { error: "must be at least 0" }).max(MAX_WORLD_DEPTH, { error: `must be at most ${MAX_WORLD_DEPTH}` }).optional(),
+  /** Whether rules are given as text or by address. Left out: text for the focus, addresses elsewhere. */
+  rules: z.enum(WORLD_RULES, { error: `must be one of ${WORLD_RULES.join(", ")}` }).optional(),
+  /** The most tokens the text may have, by estimate. */
+  limit: z.int({ error: "must be a whole number of tokens" }).min(1, { error: "must be at least 1" }).optional(),
+});
+export type LoadWorldInput = z.input<typeof LoadWorldSchema>;

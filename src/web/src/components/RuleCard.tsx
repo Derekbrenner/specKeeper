@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import type { Diagnostic, Rule, RuleRef } from "../../../server/shared/model.ts";
 import { LABELS } from "../labels.ts";
-import { formatRoute, targetRoute } from "../router.ts";
+import { conceptRoute, formatRoute, targetRoute } from "../router.ts";
 import { Icon } from "./Icons.tsx";
 import { LabelChip } from "./Label.tsx";
 import { PlainRich, RichLine } from "./RichText.tsx";
@@ -54,6 +54,40 @@ export function DiagnosticLine({ diagnostic, href }: { diagnostic: Diagnostic; h
   );
 }
 
+/**
+ * The badges of a rule the domain model points to (ONT-03): `Invariant` with
+ * the concepts that name it under `invariants`, `Transition` with the
+ * transitions that name it under `rules`. Each name opens the concept's page.
+ * The word says what the badge is; nothing rests on its colour.
+ */
+export function DomainBadges({ domain }: { domain: Rule["domain"] }): ReactNode {
+  if (!domain || domain.invariantOf.length + domain.transitionOf.length === 0) return null;
+  const badge = "inline-flex flex-wrap items-center gap-x-1.5 rounded border border-line-strong bg-surface px-1.5 py-px text-xs";
+  const word = "font-semibold uppercase tracking-wider text-[10.5px] text-muted";
+  return (
+    <>
+      {domain.invariantOf.length > 0 ? (
+        <span data-domain-badge="invariant" className={badge} title="The domain model names this rule as an invariant: it always holds for the concept">
+          <span className={word}>Invariant</span>
+          <span className="sr-only">of</span>
+          {domain.invariantOf.map((c) => <a key={c.slug} className="ref" href={formatRoute(conceptRoute(c.slug))}>{c.name}</a>)}
+        </span>
+      ) : null}
+      {domain.transitionOf.length > 0 ? (
+        <span data-domain-badge="transition" className={badge} title="The domain model names this rule as governing a transition">
+          <span className={word}>Transition</span>
+          {domain.transitionOf.map((t) => (
+            <a key={t.slug} className="ref" href={formatRoute(conceptRoute(t.concept.slug))} title={`Transition ${t.slug} of ${t.concept.name}`}>
+              <span className="font-mono">{t.slug}</span>
+              <span className="sr-only"> of {t.concept.name}</span>
+            </a>
+          ))}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 export interface RuleCardProps {
   readonly docKey: string;
   readonly rule: Rule;
@@ -99,6 +133,7 @@ export function RuleCard({ docKey, rule, selected, combined, copied, onCopy, onS
         <LabelChip label={rule.label} detail={detail} />
         {rule.implementation ? <StatusChip status={rule.implementation.status} phrase={rule.implementation.phrase} /> : null}
         <Address address={rule.address} fallback={rule.id ?? `line ${rule.line}`} />
+        <DomainBadges domain={rule.domain} />
         {rule.address ? (
           <span className={`-my-1 ml-auto flex items-center transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${copied === rule.address ? "" : "opacity-0"}`}>
             <CopyButton text={rule.address} copied={copied === rule.address} onCopy={onCopy} label="Copy address" compact />

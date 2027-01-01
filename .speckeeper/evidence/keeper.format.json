@@ -672,17 +672,59 @@
     },
     "DOC-16": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:11:28.560Z",
       "model": null,
       "digest": "sha256:e9a2cce5e62d7b96e2a29d644a0d8dba14777c641e5cdcfc954de3f9e5d7aa78",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/documents/frontmatter.ts",
+          "lines": [
+            10,
+            10
+          ],
+          "quote": "export const DOCUMENT_KINDS = [\"product\", \"domain\", \"behavior\", \"architecture\", \"implementation\", \"decision\"] as const;"
+        },
+        {
+          "path": "src/documents/frontmatter.ts",
+          "lines": [
+            26,
+            38
+          ],
+          "quote": "schema: z.literal(SUPPORTED_SCHEMA),"
+        },
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            69,
+            76
+          ],
+          "quote": "report(doc, \"error\", \"duplicate-document-id\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-16: domain is a document kind; moving domain.md keeps its ID, and a second file with that ID reports both paths and blocks writes to either"
+        },
+        {
+          "path": "test/format.test.ts",
+          "name": "DOC-01: front matter fields are required and checked, with line numbers"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "reword",
         "time": "2026-12-31T22:11:28.560Z",
         "note": "Add domain document kind for application ontology"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T22:39:15.233Z",
+        "client": "claude-code 2.1.358",
+        "note": "Adds `domain` to the document kinds; the rest is DOC-01's code unchanged."
       },
       "replaces": {
         "id": "DOC-01",
@@ -724,47 +766,329 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:11:29.557Z",
       "model": null,
       "digest": "sha256:1b8e7dc461605a5949435da008f5913809e52edf3b9e5081cd8c164b98fa1c94",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/documents/domain.ts",
+          "lines": [
+            63,
+            113
+          ],
+          "quote": "export const ModelSchema = z.strictObject({"
+        },
+        {
+          "path": "src/documents/domain.ts",
+          "lines": [
+            260,
+            260
+          ],
+          "quote": "const fences = tree.children.filter((n): n is Code => n.type === \"code\" && /^ya?ml$/i.test(n.lang ?? \"\") && n.position !== undefined);"
+        },
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            147,
+            154
+          ],
+          "quote": "report(doc, \"error\", \"duplicate-domain-document\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-01: the fenced yaml block under Model defines typed concepts, actors and transitions, each at its place in the Markdown file"
+        },
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-01: a project has at most one document of kind domain"
+        },
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-01: a domain document without a Model is noted and has none; a second block is an error; a Model section of another kind is prose"
+        },
+        {
+          "path": "test/documents.test.ts",
+          "name": "ONT-01: a domain document keeps its rules under Requirements at their addresses, and the combined view shows its Model as written"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "add",
         "time": "2026-12-31T22:11:29.557Z",
         "note": "Domain Model YAML in Markdown"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T22:39:15.426Z",
+        "client": "claude-code 2.1.358",
+        "note": "Concepts, actors and transitions are mappings keyed by slug; `name` defaults to the slug so the rule's example parses as written."
       }
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:11:30.057Z",
       "model": null,
       "digest": "sha256:205c346ead9f4748f03f8dd05eb37b90222f65cdd6e2f98a53a0a31f601fe8da",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/authoring/domain.ts",
+          "lines": [
+            918,
+            921
+          ],
+          "quote": "const checked = await checkCitations(project, c.code, []);"
+        },
+        {
+          "path": "src/write/plan.ts",
+          "lines": [
+            331,
+            333
+          ],
+          "quote": "const cited = change.delete ? null : change.domain === undefined ? citedBefore : change.domain === null ? null : DomainEvidenceSchema.parse(change.domain);"
+        },
+        {
+          "path": "src/evidence/file.ts",
+          "lines": [
+            124,
+            128
+          ],
+          "quote": "out[\"domain\"] = { concepts: entries(file.domain!.concepts), transitions: entries(file.domain!.transitions) };"
+        },
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            193,
+            198
+          ],
+          "quote": "if (checked.state === \"missing\") say(\"domain-source-stale\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/authoring-domain.test.ts",
+          "name": "ONT-01, ONT-02: record_domain writes requirement and its checked citation, and a later agent call changes it with no approval gate"
+        },
+        {
+          "path": "test/authoring-domain.test.ts",
+          "name": "ONT-02: a change to citations alone is a recorded run that writes only the evidence file, and deleting the domain document takes its citations along"
+        },
+        {
+          "path": "test/write.test.ts",
+          "name": "ONT-02: the code a domain model cites is written with its document, stays through other writes, and goes when the document is deleted"
+        },
+        {
+          "path": "test/evidence.test.ts",
+          "name": "ONT-02: the code a domain model cites survives a round trip, by slug in order, and an evidence file may hold nothing else"
+        },
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-02: the evidence schema keeps the code sources of concepts and transitions by slug, and nothing that waits for a person"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "add",
         "time": "2026-12-31T22:11:30.057Z",
         "note": "Agent-managed domain entries with checked code citations"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:03:57.089Z",
+        "client": "claude-code 2.1.358",
+        "note": "recordDomain checks sources with checkCitations and hands them to the write path as DocumentChange.domain, so the run records the evidence file; check advises domain-source-stale when a quote is gone."
       }
     },
     "ONT-03": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
-      "time": "2026-12-31T22:11:30.551Z",
+      "commit": "unknown",
+      "time": "2027-01-01T02:49:52.156Z",
       "model": null,
-      "digest": "sha256:8482b2b4089951c307f6eb63caab596eb0bf9e47dc0859888965cb2c86404d95",
-      "sources": [],
-      "tests": [],
+      "digest": "sha256:8c2e9c925405730fed0ff38b613352eecd8e190f7b326a75c4268b8c20b7ca3d",
+      "sources": [
+        {
+          "path": "src/documents/domain.ts",
+          "lines": [
+            488,
+            488
+          ],
+          "quote": "if (!actors.has(actor.value) && !concepts.has(actor.value)) error(\"unknown-model-reference\","
+        },
+        {
+          "path": "src/documents/domain.ts",
+          "lines": [
+            507,
+            507
+          ],
+          "quote": "error(\"undeclared-state\","
+        },
+        {
+          "path": "src/documents/domain.ts",
+          "lines": [
+            418,
+            418
+          ],
+          "quote": "reportAt(problem.severity, problem.code, problem.message, start, indexOf(problem.at.span.end));"
+        },
+        {
+          "path": "src/documents/domain.ts",
+          "lines": [
+            541,
+            541
+          ],
+          "quote": "if (!moved.has(`${concept.slug}\\n${axis.name}`)) continue;"
+        },
+        {
+          "path": "src/documents/domain.ts",
+          "lines": [
+            729,
+            729
+          ],
+          "quote": "else unknown.push({ name, start, end });"
+        },
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            180,
+            180
+          ],
+          "quote": "report(doc, \"error\", \"unknown-concept-reference\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-03: an undeclared state fails check at its YAML line, a rule mentioning an unknown [[Name]] fails check, and an alias in a rule passes with advice naming the canonical name"
+        },
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-03: slugs, names and aliases are unique across concepts and actors"
+        },
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-03: relations and transitions name concepts and actors the model defines, and states the target axis declares"
+        },
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-03: invariants and rules addresses must name rules in force"
+        },
+        {
+          "path": "test/domain.test.ts",
+          "name": "ONT-03: writing an alias in place of the canonical name is drift, unless it is the name in another case or its plural"
+        },
+        {
+          "path": "test/domain-acting.test.ts",
+          "name": "ONT-07: a transition may name a concept among its actors: the model is valid, the concept is in the vocabulary and acts, and a name that is neither actor nor concept is still an error"
+        }
+      ],
       "entered": {
-        "via": "cli",
-        "tool": "add",
-        "time": "2026-12-31T22:11:30.551Z",
-        "note": "Deterministic YAML validation and concept binding"
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2027-01-01T02:49:52.156Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T02:50:26.532Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "ONT-03",
+        "text": "Validate the `Model` YAML with line and column diagnostics inside the Markdown file—requiring unique slugs, names and aliases, valid concept and actor references, transition states declared on the target axis and resolved in-force `invariants` and `rules` addresses—and resolve explicit `[[Name]]` references and unambiguous canonical names or aliases in rule text, reporting unknown `[[Name]]` references as errors and alias drift or unreachable states as advice.",
+        "sources": [
+          {
+            "path": "src/documents/domain.ts",
+            "lines": [
+              449,
+              518
+            ],
+            "quote": "error(\"undeclared-state\", `${where} names state \\`${state.value}\\`, which axis \\`${axis.name}\\` of concept ${concept.slug} does not declare (${axis.values.map((v) => v.value).join(\", \")})`, state);"
+          },
+          {
+            "path": "src/documents/domain.ts",
+            "lines": [
+              415,
+              418
+            ],
+            "quote": "reportAt(problem.severity, problem.code, problem.message, start, indexOf(problem.at.span.end));"
+          },
+          {
+            "path": "src/documents/domain.ts",
+            "lines": [
+              528,
+              544
+            ],
+            "quote": "if (!moved.has(`${concept.slug}\\n${axis.name}`)) continue;"
+          },
+          {
+            "path": "src/documents/domain.ts",
+            "lines": [
+              715,
+              749
+            ],
+            "quote": "else unknown.push({ name, start, end });"
+          },
+          {
+            "path": "src/documents/set.ts",
+            "lines": [
+              159,
+              183
+            ],
+            "quote": "report(doc, \"error\", \"unknown-concept-reference\","
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: an undeclared state fails check at its YAML line, a rule mentioning an unknown [[Name]] fails check, and an alias in a rule passes with advice naming the canonical name"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: YAML that does not parse or has the wrong shape is reported at its line and column in the Markdown file, and gives no model"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: slugs, names and aliases are unique across concepts and actors"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: relations and transitions name concepts and actors the model defines, and states the target axis declares"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: invariants and rules addresses must name rules in force"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: a stored state no transition reaches is advice on an axis some transition moves along; the first value of an axis is where an instance starts"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: a canonical name binds in any case and in its regular plural, also at the start of a sentence"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: an alias of one plain word binds only as the model writes it and never capitalized at the start of a sentence; several words and identifiers bind in any case"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: [[Name]] is always explicit: by slug, name or alias in any case, and an unknown one is returned"
+          },
+          {
+            "path": "test/domain.test.ts",
+            "name": "ONT-03: writing an alias in place of the canonical name is drift, unless it is the name in another case or its plural"
+          }
+        ],
+        "time": "2027-01-01T02:49:52.156Z"
       }
     },
     "SIZE-01": {

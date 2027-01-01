@@ -20,6 +20,6 @@ export {
   renderProjectConfig,
 } from "./config.ts";
 export type { ProjectConfig, ReviewMode } from "./config.ts";
-export { globReachesInto, isExcluded, matchesAnyGlob, matchesGlob } from "./glob.ts";
+export { globReachesInto, globsCover, isExcluded, matchesAnyGlob, matchesGlob } from "./glob.ts";
 export { findConfiguredRoot, loadProject } from "./project.ts";
 export type { ModelSettings, Project, RedactSettings, TagDimension } from "./project.ts";

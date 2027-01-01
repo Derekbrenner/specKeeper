@@ -676,44 +676,181 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:e648645aa789002d75d0f7c964516df7cadc6d618bf9d170ed19f400ddae7e63",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/authoring/domain.ts",
+          "lines": [
+            330,
+            330
+          ],
+          "quote": "export async function listDomain(project: Project, input: ListDomainInput = {}): Promise<DomainOutline> {"
+        },
+        {
+          "path": "src/authoring/domain.ts",
+          "lines": [
+            1147,
+            1147
+          ],
+          "quote": "export async function recordDomain(project: Project, input: RecordDomainInput, options: AuthoringOptions = {}): Promise<RecordDomainReport> {"
+        },
+        {
+          "path": "src/mcp/authoring.ts",
+          "lines": [
+            692,
+            692
+          ],
+          "quote": "const report = await recordDomain("
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/authoring-domain.test.ts",
+          "name": "ONT-01, ONT-02: record_domain writes requirement and its checked citation, and a later agent call changes it with no approval gate"
+        },
+        {
+          "path": "test/mcp.test.ts",
+          "name": "ONT-01, ONT-02: over stdio an agent records the domain model and changes it with no approval, reads it with list_domain, gets the touched part in get_context and get_document, and inspect_concept and check_impact say what a change puts at stake"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T02:46:53.095Z",
+        "client": "claude-code 2.1.358",
+        "note": "Re-cited after list_domain became lean by default (keeper.agents#ONT-05): invariants are given by address, and as rules with detail \"rules\"."
       }
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:a4c4960527a33acaa86d3325e5b02b4d72de4cba5c24d022dbec744a363ed3cf",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            161,
+            165
+          ],
+          "quote": "say(\"no-domain-document\", null,"
+        },
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            174,
+            176
+          ],
+          "quote": "for (const { mention, canonical } of aliasDrift(findMentions(rule.text, domain.vocabulary).mentions)) {"
+        },
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            179,
+            182
+          ],
+          "quote": "for (const { concept, axis, values } of unreachableStates(domain.model)) {"
+        },
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            183,
+            186
+          ],
+          "quote": "if (inForce !== null && inForce !== address) say(\"superseded-model-rule\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/authoring-domain.test.ts",
+          "name": "ONT-02: check_spec advises on a missing domain document, an alias in a rule, a state no transition reaches, a superseded pointer and a citation that went stale"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:00:35.307Z",
+        "client": "claude-code 2.1.358",
+        "note": "Advice codes no-domain-document, alias-in-rule, unreachable-state, superseded-model-rule in checkProject, which check_spec returns as is. The check_spec tool description does not list them yet (slice 3)."
       }
     },
     "ONT-03": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:15b7b33feaeee2445fcd4d2521e1c6925319642065a355ef734298da1089554b",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/guide/playbook.md",
+          "lines": [
+            29,
+            29
+          ],
+          "quote": "3. Record the domain model with `record_domain`, as below."
+        },
+        {
+          "path": "src/guide/playbook.md",
+          "lines": [
+            55,
+            55
+          ],
+          "quote": "Record it right after reading the code, then write every rule in its canonical names. Rules stay in the feature documents that own them: once they exist, point to them by address from a concept's `invariants` and a transition's `rules`, and never move a rule into `app.domain`."
+        },
+        {
+          "path": "src/guide/index.ts",
+          "lines": [
+            39,
+            39
+          ],
+          "quote": "Record the domain model first, with record_domain, right after reading the code: the concepts with their stored and derived state, the actors and the transitions."
+        },
+        {
+          "path": "src/describe/index.ts",
+          "lines": [
+            74,
+            74
+          ],
+          "quote": "Record the domain model with record_domain right after reading the code, before any feature document, write the rules in its names"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "the playbook is one text, served by the tool, the prompt, the command line and the headless job, and the tool list leads to it"
+        },
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "a whole documentation pass through MCP calls alone ends with the expected documents and a clean check"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:12:01.492Z",
+        "client": "claude-code 2.1.358"
       }
     },
     "PROSE-01": {

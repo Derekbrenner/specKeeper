@@ -107,7 +107,10 @@ export function openCitedRevision(location: SpecLocation): () => Promise<string>
     if (known?.evidence !== evidence) {
       let paths: string[] = [];
       try {
-        paths = citedPaths(await loadEvidence(location.projectRoot)).filter((p) => relativePathProblem(p) === null).sort().slice(0, MAX_WATCHED_CITED);
+        const evidenceNow = await loadEvidence(location.projectRoot);
+        // Code only the domain model cites is watched too, so that World is taken again when it changes.
+        const model = [...evidenceNow.values()].flatMap((e) => (e.ok && e.file.domain ? [...Object.values(e.file.domain.concepts), ...Object.values(e.file.domain.transitions)].flatMap((entry) => entry.sources.map((src) => src.path)) : []));
+        paths = [...new Set([...citedPaths(evidenceNow), ...model])].filter((p) => relativePathProblem(p) === null).sort().slice(0, MAX_WATCHED_CITED);
       } catch {
         // Evidence that cannot be read cites nothing that can be watched.
       }

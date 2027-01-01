@@ -1932,30 +1932,432 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
-      "time": "2026-12-31T22:12:51.745Z",
+      "commit": "unknown",
+      "time": "2027-01-01T02:49:52.156Z",
       "model": null,
-      "digest": "sha256:d1107e11dde3f810dde3a2b2004a2cfc459aeb4678c070a014cd46e50d806c93",
-      "sources": [],
-      "tests": [],
+      "digest": "sha256:fc29ca3c4fc898ae52f4468949a3db71329dae12d55c2d369b913ee25fd73e56",
+      "sources": [
+        {
+          "path": "src/context/index.ts",
+          "lines": [
+            511,
+            514
+          ],
+          "quote": "...(detail.has(\"rules\") ? { invariants: [...invariants].map(([address, { path, rule, referencedBy }]) => ({ address, path, referencedBy, rule })) } : {}),"
+        },
+        {
+          "path": "src/cli/context.ts",
+          "lines": [
+            77,
+            77
+          ],
+          "quote": "if (report.domain) lines.push(...domainLines(report.domain), \"\");"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/context.test.ts",
+          "name": "ONT-01: context for a source file returns the concepts its rules touch and the invariant rules they point to, ahead of the local rules"
+        },
+        {
+          "path": "test/context.test.ts",
+          "name": "ONT-01: files and words touch the model through cited code, pointers and names; the same question gives the same answer"
+        },
+        {
+          "path": "test/context.test.ts",
+          "name": "ONT-01: a concept every rule names does not flood the context"
+        }
+      ],
       "entered": {
-        "via": "cli",
-        "tool": "adopt",
-        "time": "2026-12-31T22:12:51.745Z"
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2027-01-01T02:49:52.156Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T02:50:26.362Z",
+        "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "ONT-01",
+        "text": "`speckeeper context` returns, ahead of the local rules matching the given paths or query, the domain concepts, actors and transitions those files or rules touch together with every invariant rule they reference in its owning document, calling no model.",
+        "sources": [
+          {
+            "path": "src/context/index.ts",
+            "lines": [
+              389,
+              396
+            ],
+            "quote": "invariants: [...invariants.values()].map(({ rule, referencedBy }) => ({ ...rule, referencedBy })),"
+          },
+          {
+            "path": "src/cli/context.ts",
+            "lines": [
+              76,
+              76
+            ],
+            "quote": "if (report.domain) lines.push(...domainLines(report.domain), \"\");"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/context.test.ts",
+            "name": "ONT-01: context for a source file returns the concepts its rules touch and the invariant rules they point to, ahead of the local rules"
+          },
+          {
+            "path": "test/context.test.ts",
+            "name": "ONT-01: files and words touch the model through cited code, pointers and names; the same question gives the same answer"
+          },
+          {
+            "path": "test/context.test.ts",
+            "name": "ONT-01: a concept every rule names does not flood the context"
+          }
+        ],
+        "time": "2027-01-01T02:49:52.156Z"
       }
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "c99c54ff901388cbe756941d6887f6e5ac1fa51f",
+      "commit": "unknown",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:7270dc788a89ecad062d26044700629cccb94df34019597ea106f30d2573b0a9",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1464,
+            1464
+          ],
+          "quote": "const model_ = await writeModel(project, verified, writing);"
+        },
+        {
+          "path": "src/pipeline/document.ts",
+          "lines": [
+            1473,
+            1473
+          ],
+          "quote": "const { changes } = wordingChanges(after, evidenceAfter, (address) => mine.has(address));"
+        },
+        {
+          "path": "src/model/domain.ts",
+          "lines": [
+            285,
+            285
+          ],
+          "quote": "const good = (given ?? []).filter((a) => checks.addresses.has(a)"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/document.test.ts",
+          "name": "ONT-02: an import writes the domain Model from checked findings, links invariants and transitions to the rules where they are, and drops and names what does not hold"
+        },
+        {
+          "path": "test/model.test.ts",
+          "name": "ONT-02, ONT-05: every entry proposed for the Model is checked: unknown rules, quotes that are not there and undeclared states are dropped and named, and the rest is kept"
+        }
+      ],
       "entered": {
         "via": "cli",
         "tool": "adopt",
         "time": "2026-12-31T22:12:51.745Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:37:55.898Z",
+        "client": "claude-code 2.1.358",
+        "note": "One domain request after the features are written, over rules with their cited lines and domain-level findings; checked by verifyDomain and written through recordDomain; rules this run wrote get canonical names mechanically."
+      }
+    },
+    "ONT-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-31T22:24:21.760Z",
+      "model": null,
+      "digest": "sha256:6b511b745fb47dd39f11478ad855f9f320c8b4e18ffa045810343532eb329ed4",
+      "sources": [
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            205,
+            205
+          ],
+          "quote": "const whole = domainInputOf(set, evidence, [], Number.POSITIVE_INFINITY).input;"
+        },
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            212,
+            212
+          ],
+          "quote": "model.prepare(domainRequest, { documents, findings: [], existing: input.existing })"
+        },
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            261,
+            261
+          ],
+          "quote": "const wrote = await writeModel(project, kept, {"
+        },
+        {
+          "path": "src/cli/domain.ts",
+          "lines": [
+            85,
+            86
+          ],
+          "quote": "name: \"domain\","
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/domain-command.test.ts",
+          "name": "ONT-03: a specification with no domain document gets one from its rules and their cited lines, and every other spec file is byte for byte as before"
+        },
+        {
+          "path": "test/domain-command.test.ts",
+          "name": "ONT-03: a refresh sends the Model there is and keeps its slugs"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-31T22:24:21.760Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for an action that adds the domain model to a project that already has a specification without analyzing the project again."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:53:20.340Z",
+        "client": "claude-code 2.1.358",
+        "note": "The request is built from the spec set and the evidence files only (rule text and the quotes recorded there); no source file is opened for it. The only writer is writeModel, so no rule text, label or address changes."
+      }
+    },
+    "ONT-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-31T22:24:21.760Z",
+      "model": null,
+      "digest": "sha256:310c96065325a07e629060608d3459ee7647b43af6d9d59415e2750c4fecb9a5",
+      "sources": [
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            226,
+            226
+          ],
+          "quote": "if (options.yes) approval(\"not-required\");"
+        },
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            285,
+            285
+          ],
+          "quote": "yaml = modelYaml("
+        },
+        {
+          "path": "src/cli/domain.ts",
+          "lines": [
+            67,
+            67
+          ],
+          "quote": "io.stderr(`Plan: send the rules of"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/domain-command.test.ts",
+          "name": "ONT-04: nothing is sent before the preview is accepted, and a dry run prints the YAML and changes no file under specs/ or .speckeeper/"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-31T22:24:21.760Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for an action that adds the domain model to a project that already has a specification without analyzing the project again."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:56:05.453Z",
+        "client": "claude-code 2.1.358",
+        "note": "A dry run leaves its run record under .speckeeper/local/runs/, as audit --dry-run does; spec and evidence files are unchanged."
+      }
+    },
+    "ONT-05": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2026-12-31T22:24:21.760Z",
+      "model": null,
+      "digest": "sha256:d2660456362eb380d6001c83649ac74af92952fe92db19404d3b75dc424957fa",
+      "sources": [
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            256,
+            256
+          ],
+          "quote": "const verified = verifyDomain(proposed, checksFor(input, current));"
+        },
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            264,
+            264
+          ],
+          "quote": "run.rejectEvidence(dropped.map((d) => ({ rule: `the domain model, ${d.what}`, reason: d.reason })));"
+        },
+        {
+          "path": "src/pipeline/domain.ts",
+          "lines": [
+            317,
+            318
+          ],
+          "quote": "saveRecord(project, record);"
+        },
+        {
+          "path": "src/cli/domain.ts",
+          "lines": [
+            20,
+            20
+          ],
+          "quote": "lines.push(`Dropped (${domain.dropped.length}):`"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/domain-command.test.ts",
+          "name": "ONT-05: a pointer to a rule that does not exist and a quote that is not in the code are dropped and named, the rest is written, and the run is in the activity list"
+        },
+        {
+          "path": "test/server/activity.test.ts",
+          "name": "ONT-05: a domain run is in the activity list, and its page carries the entries it wrote and the ones it dropped with the reason"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2026-12-31T22:24:21.760Z",
+        "client": "claude-code 2.1.358",
+        "note": "User asked for an action that adds the domain model to a project that already has a specification without analyzing the project again."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2026-12-31T23:53:14.131Z",
+        "client": "claude-code 2.1.358",
+        "note": "Entries written and dropped are kept in the run record as `domain` (DomainRecordSchema in src/runs/schema.ts) and shown by the command line and the run page."
+      }
+    },
+    "ONT-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T01:46:12.505Z",
+      "model": null,
+      "digest": "sha256:53b22ca55ba5c38f5fd592a3a62d587a1574a160b9dbc38e3b73d16d1c2d9282",
+      "sources": [
+        {
+          "path": "src/cli/world.ts",
+          "lines": [
+            12,
+            29
+          ],
+          "quote": "io.stdout(printable(world.text));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/cli.test.ts",
+          "name": "ONT-06: world prints the outline of the domain model, or the named entries in full, and fails for an unknown name or a missing model"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-01T01:46:12.505Z",
+        "client": "claude-code 2.1.358",
+        "note": "User: an agent should be able to load the world, or some part of it, into its context; the command line gives the same text."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T01:51:58.230Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ONT-07": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T02:11:57.313Z",
+      "model": null,
+      "digest": "sha256:a922e4cf43b06493c3e9665a04eb6da495f98f23819d97156897c308c0001648",
+      "sources": [
+        {
+          "path": "src/model/prompts.ts",
+          "lines": [
+            198,
+            202
+          ],
+          "quote": "\"actors: whoever the governing rule names as the doer, actor or concept."
+        },
+        {
+          "path": "src/model/domain.ts",
+          "lines": [
+            96,
+            96
+          ],
+          "quote": "${MODEL_GUIDE.map((line) => `- ${line}`).join(\"\\n\")}"
+        },
+        {
+          "path": "src/model/audit.ts",
+          "lines": [
+            201,
+            201
+          ],
+          "quote": "...MODEL_GUIDE.map((line) => `- ${line}`),"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/domain-acting.test.ts",
+          "name": "ONT-07: every request that writes or revises the model, and record_domain, asks for the doer among the actors, for invariants that hold whichever feature changes the concept, and for state that changes"
+        },
+        {
+          "path": "test/domain-acting.test.ts",
+          "name": "ONT-07: a transition may name a concept among its actors: the model is valid, the concept is in the vocabulary and acts, and a name that is neither actor nor concept is still an error"
+        },
+        {
+          "path": "test/domain-acting.test.ts",
+          "name": "ONT-07: a concept that acts is given as the cause by load_world, inspect_concept, check_impact, get_context and the workspace's matrix, and a rename takes the reference along"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-01T02:11:57.313Z",
+        "client": "claude-code 2.1.358",
+        "note": "From reading the model derived for a real project: a concept that acts was missing as an actor, invariants held every rule about a concept, and fixed kinds were recorded as state."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-01T02:46:09.114Z",
+        "client": "claude-code 2.1.358",
+        "note": "The example is model output, which no test produces: the derive, sync and audit prompts and record_domain's description ask for exactly it (MODEL_GUIDE), and the format now lets a transition's actors name a concept's slug. No live model was called."
       }
     }
   }

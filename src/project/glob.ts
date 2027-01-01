@@ -176,6 +176,17 @@ export function globReachesInto(glob: string, directory: string): boolean {
   return compile(glob).some((p) => [...advance(p, segments)].some((s) => s < p.length));
 }
 
+/**
+ * Whether the globs speak about a path someone asks about: a file they name,
+ * or a directory (`tree`) they can name a file below. `src/*` is the files
+ * directly in src, so it says nothing about the directory src/combat. A path
+ * that does not exist (`missing`) may have been either, and is taken as both.
+ */
+export function globsCover(globs: readonly string[], asked: { readonly path: string; readonly tree: boolean; readonly missing?: boolean | undefined }): boolean {
+  if (asked.tree && globs.some((g) => globReachesInto(g, asked.path))) return true;
+  return (!asked.tree || asked.missing === true) && matchesAnyGlob(globs, asked.path);
+}
+
 /** Whether project.toml excludes a path from being read as source (PRV-01). .gitignore is a separate question, for Git. */
 export function isExcluded(project: { readonly exclude?: readonly string[] }, path: string): boolean {
   return matchesAnyGlob(project.exclude ?? [], path);
