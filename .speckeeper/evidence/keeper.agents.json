@@ -54,24 +54,24 @@
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            248,
-            248
+            256,
+            256
           ],
           "quote": "const status = input.status === undefined ? [\"unimplemented\"]"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            341,
-            341
+            349,
+            349
           ],
           "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query,"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            503,
-            503
+            518,
+            518
           ],
           "quote": "const report = await markImplemented("
         }
@@ -109,16 +109,16 @@
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            349,
-            385
+            419,
+            419
           ],
           "quote": "acting: { via: \"agent\", tool: \"mcp.add_requirement\", client: context.client ?? undefined },"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            433,
-            469
+            492,
+            492
           ],
           "quote": "const acting = { via: \"agent\" as const, tool: \"mcp.mark_implemented\", client: context.client ?? undefined };"
         }
@@ -240,16 +240,16 @@
         {
           "path": "src/write/apply.ts",
           "lines": [
-            140,
-            156
+            162,
+            162
           ],
           "quote": "skip(p.path, \"uncommitted-changes\","
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            358,
-            375
+            421,
+            421
           ],
           "quote": "allowDirty: allowDirty === true,"
         }
@@ -308,7 +308,7 @@
     },
     "MCP-08": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.713Z",
       "model": null,
       "digest": "sha256:35e3f368e36bce8e3fbb87d2c3568162e8aea554485b2fa07da719b4a2fc6802",
@@ -316,8 +316,8 @@
         {
           "path": "src/mcp/authoring.ts",
           "lines": [
-            180,
-            418
+            426,
+            426
           ],
           "quote": "export const AUTHORING_TOOLS: readonly ProjectTool[] = ["
         }
@@ -338,7 +338,7 @@
     },
     "MCP-09": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.713Z",
       "model": null,
       "digest": "sha256:2b6e0cabff0a835c49cc129878598e25b1111ce7427074b5f735bf41cd1aaded",
@@ -346,8 +346,8 @@
         {
           "path": "src/guide/index.ts",
           "lines": [
-            20,
-            24
+            37,
+            37
           ],
           "quote": "call ${PLAYBOOK_TOOL} first and follow the playbook it returns"
         },
@@ -528,8 +528,8 @@
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            641,
-            663
+            681,
+            681
           ],
           "quote": "name: \"add_project\""
         },
@@ -586,8 +586,8 @@
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            344,
-            344
+            352,
+            352
           ],
           "quote": "...(report.domain === null ? {} : { domain: contextDomain(report.domain) }),"
         },
@@ -667,7 +667,7 @@
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:ebfc074ede1912437f21b779e17d31f9ba3d34b76a5c34826b15212d5fb9964c",
@@ -675,16 +675,16 @@
         {
           "path": "src/mcp/authoring.ts",
           "lines": [
-            611,
-            611
+            723,
+            723
           ],
           "quote": "const found = await inspectConcept(await project(context, false), input);"
         },
         {
           "path": "src/mcp/authoring.ts",
           "lines": [
-            639,
-            639
+            751,
+            751
           ],
           "quote": "const report = await checkImpact(await project(context, false), input);"
         }
@@ -710,7 +710,7 @@
     },
     "ONT-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2027-01-01T01:46:12.334Z",
       "model": null,
       "digest": "sha256:60cfb38f3761446a37945850fb90e72e6f9be63efec472e398d0155dfcbd028d",
@@ -718,8 +718,8 @@
         {
           "path": "src/authoring/domain.ts",
           "lines": [
-            551,
-            551
+            622,
+            622
           ],
           "quote": "export async function loadWorld(project: Project, input: LoadWorldInput = {}): Promise<WorldReport> {"
         }
@@ -751,7 +751,7 @@
     },
     "ONT-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2027-01-01T01:46:12.334Z",
       "model": null,
       "digest": "sha256:13d3b969d6a6932c837f5664b24174cb0e7d6f48197c58306cd7192e5190495c",
@@ -759,8 +759,8 @@
         {
           "path": "src/authoring/domain.ts",
           "lines": [
-            701,
-            721
+            790,
+            792
           ],
           "quote": "if (limit === undefined || out.tokens <= limit) break;\n    cut();\n    out = measured();"
         }

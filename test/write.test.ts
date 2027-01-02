@@ -7,7 +7,7 @@ import { digestText, loadEvidence, parseEvidence } from "../src/evidence/index.t
 import type { EvidenceFile, RuleEvidence } from "../src/evidence/index.ts";
 import { LOCK_PATH, LockHeldError, PathRejectedError, acquireLock, applyChanges, checkWritePath, formatWriteSummary, unifiedDiff } from "../src/write/index.ts";
 import type { ChangeStep, EvidenceDraft, WriteOptions } from "../src/write/index.ts";
-import { PROJECT_ROOT, spec, utf8 } from "./helpers.ts";
+import { PROJECT_ROOT, spec, utf8, withoutAdvice } from "./helpers.ts";
 import { commitAll, folder, git, put, readText, repository, run, tree } from "./temp.ts";
 
 const PATH = "specs/combat/weapons.md";
@@ -299,7 +299,7 @@ test("a tool run leaves confirmed, reworded and hand-written rules alone; a pers
   assert.equal(summary.outcome, "unchanged");
   assert.deepEqual(summary.rules.skipped.map((s) => s.reason), ["hand-edited"]);
   assert.match(readText(dir, PATH), /hits on the same tick/);
-  assert.match((await run(dir, "check")).out, /was edited by hand and will not be rewritten[^\n]*\[hand-edited-rule\]\nOK/);
+  assert.match(withoutAdvice((await run(dir, "check")).out), /was edited by hand and will not be rewritten[^\n]*\[hand-edited-rule\]\nOK/);
   assert.match((await run(dir, "check", "--fix")).out, /Nothing was written/);
 
   const person = await applyChanges(at(dir), { documents: [{ path: PATH, steps: [rewrite("LASER-01")] }] }, options({ actor: "person", allowDirty: true }));

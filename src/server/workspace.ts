@@ -16,7 +16,7 @@ import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { loadSpecSet } from "../documents/index.ts";
 import { loadEvidence } from "../evidence/index.ts";
-import { PLANS_DIR } from "../plans/index.ts";
+import { ANSWERS_PATH, PLANS_DIR } from "../plans/index.ts";
 import { CONFIG_PATH, EVIDENCE_DIR, relativePathProblem } from "../project/index.ts";
 import { citedPaths } from "../requirements/index.ts";
 import { SESSIONS_DIR } from "../sessions/index.ts";
@@ -68,6 +68,7 @@ export async function specRevision(location: SpecLocation): Promise<string> {
   await walk(EVIDENCE_DIR, ".json", false);
   await file(CONFIG_PATH);
   await walk(PLANS_DIR, ".md", false);
+  await file(ANSWERS_PATH);
   return hash.digest("hex").slice(0, 16);
 }
 

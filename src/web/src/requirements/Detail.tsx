@@ -324,7 +324,7 @@ export function RequirementDetail({ address, revision, dimensions, implement, co
           </div>
           <div data-fact="status">
             <dt className="text-[11px] font-semibold uppercase tracking-wider text-faint">Status · what is recorded</dt>
-            <dd className="mt-1"><StatusChip status={r.status} phrase={data.phrase} /><span className="mt-1 block text-[13px] leading-relaxed text-muted">{data.phrase.charAt(0).toUpperCase() + data.phrase.slice(1)}.{r.status === "verified" ? " A test is named for it; it was not run here." : ""}</span></dd>
+            <dd className="mt-1"><StatusChip status={r.status} phrase={data.phrase} /><span className="mt-1 block text-[13px] leading-relaxed text-muted">{data.phrase.charAt(0).toUpperCase() + data.phrase.slice(1)}.{r.status === "test-named" ? " A test is named for it; it was not run here." : ""}</span></dd>
           </div>
         </dl>
 

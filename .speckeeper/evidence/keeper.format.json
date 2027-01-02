@@ -50,7 +50,7 @@
     },
     "DOC-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:49.653Z",
       "model": null,
       "digest": "sha256:47bcd8a6e5556f5d8de23ddc3029afb604ff0ae82b4414373083d7149996bfe6",
@@ -58,8 +58,8 @@
         {
           "path": "src/documents/document.ts",
           "lines": [
-            350,
-            390
+            510,
+            510
           ],
           "quote": "label: role === \"rule\" ? (marker === null ? \"confirmed\" : marker.kind) : null,"
         }
@@ -88,7 +88,7 @@
     },
     "DOC-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:49.797Z",
       "model": null,
       "digest": "sha256:e581045de269931cb81607ae39682f209d91d150aaab5ed10cc0dbcf191fa5a7",
@@ -104,16 +104,16 @@
         {
           "path": "src/edits/apply.ts",
           "lines": [
-            425,
-            436
+            557,
+            557
           ],
           "quote": "moveToHistory(draft, rule, `superseded ${newId}`, expected);"
         },
         {
           "path": "src/edits/apply.ts",
           "lines": [
-            346,
-            349
+            473,
+            473
           ],
           "quote": "moveToHistory(draft, rule, \"retired\", expected);"
         }
@@ -138,7 +138,7 @@
     },
     "DOC-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:49.928Z",
       "model": null,
       "digest": "sha256:57b9aed318e623b14bd5cc7d536cab0303924bc16567556e7d30efc7f8f85bfc",
@@ -146,8 +146,8 @@
         {
           "path": "src/documents/document.ts",
           "lines": [
-            475,
-            502
+            609,
+            609
           ],
           "quote": "report(\"error\", \"orphan-example\","
         }
@@ -176,7 +176,7 @@
     },
     "DOC-05": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:50.061Z",
       "model": null,
       "digest": "sha256:c5cc7727169afeac694345f22ac00b8a581b26a6c0c97e73a3372552bfefe02b",
@@ -184,16 +184,16 @@
         {
           "path": "src/documents/set.ts",
           "lines": [
-            66,
-            78
+            84,
+            96
           ],
           "quote": "accepted ? \"error\" : \"note\","
         },
         {
           "path": "src/documents/set.ts",
           "lines": [
-            112,
-            124
+            130,
+            142
           ],
           "quote": "report(edge.doc, \"error\", \"refines-cycle\","
         }
@@ -222,7 +222,7 @@
     },
     "DOC-06": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:50.184Z",
       "model": null,
       "digest": "sha256:f5e2d2da67bcac014112c370aac61ab7415f8bca33cca585b5356d86487de382",
@@ -238,8 +238,8 @@
         {
           "path": "src/documents/document.ts",
           "lines": [
-            228,
-            238
+            296,
+            296
           ],
           "quote": "writable: !diagnostics.some((d) => d.blocksWrites),"
         }
@@ -268,7 +268,7 @@
     },
     "DOC-07": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:50.315Z",
       "model": null,
       "digest": "sha256:34349b3189c3f7d7802d8bda71c76a1d0fede158c73693e96b1e5af38379f4f2",
@@ -276,8 +276,8 @@
         {
           "path": "src/evidence/schema.ts",
           "lines": [
-            136,
-            156
+            175,
+            175
           ],
           "quote": "origin: z.enum(ORIGINS),"
         },
@@ -402,7 +402,7 @@
     },
     "DOC-11": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:50.710Z",
       "model": null,
       "digest": "sha256:f3557544d52c52e08848e3b044c3734a91c1fbc8534c76a101e9be6c21124840",
@@ -418,8 +418,8 @@
         {
           "path": "src/review/actions.ts",
           "lines": [
-            198,
-            206
+            212,
+            220
           ],
           "quote": "const operation = { op: \"remove\" as const, id: rule.id!, expectLabel: \"observed\" as const };"
         }
@@ -448,7 +448,7 @@
     },
     "DOC-12": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:23:28.843Z",
       "model": null,
       "digest": "sha256:6752979c785da0896f6d32b16cf106c82aaabb584a7a1e890767e380c58e644b",
@@ -464,16 +464,16 @@
         {
           "path": "src/documents/document.ts",
           "lines": [
-            205,
-            211
+            264,
+            264
           ],
           "quote": "if (!ruleIds.has(id)) report(\"note\", \"tags-without-rule\","
         },
         {
           "path": "src/edits/apply.ts",
           "lines": [
-            425,
-            436
+            564,
+            564
           ],
           "quote": "follow(draft, expected, op.id, newId);"
         }
@@ -556,7 +556,7 @@
     },
     "DOC-14": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T02:25:21.679Z",
       "model": null,
       "digest": "sha256:3fa247284c93e2cdde6603a9e69c481a131f25e662e963f62458d353fbc6fe0e",
@@ -564,8 +564,8 @@
         {
           "path": "src/documents/document.ts",
           "lines": [
-            350,
-            364
+            382,
+            382
           ],
           "quote": "const item = readItem(src, bodyStart, node, li, role, sub?.name ?? null);"
         },
@@ -610,7 +610,7 @@
     },
     "DOC-15": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T02:25:21.679Z",
       "model": null,
       "digest": "sha256:231b9de6e9eda1ece12cb0ea00d64c21a0a49075c67b471a916487b113e2dbfb",
@@ -626,8 +626,8 @@
         {
           "path": "src/edits/apply.ts",
           "lines": [
-            184,
-            185
+            200,
+            200
           ],
           "quote": "subsections: subs.map((s) => ({ name: s.name, heading: raw(s.headingSpan), prose: raw(s.proseSpan) })),"
         }
@@ -766,7 +766,7 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-31T22:11:29.557Z",
       "model": null,
       "digest": "sha256:1b8e7dc461605a5949435da008f5913809e52edf3b9e5081cd8c164b98fa1c94",
@@ -782,8 +782,8 @@
         {
           "path": "src/documents/domain.ts",
           "lines": [
-            260,
-            260
+            261,
+            261
           ],
           "quote": "const fences = tree.children.filter((n): n is Code => n.type === \"code\" && /^ya?ml$/i.test(n.lang ?? \"\") && n.position !== undefined);"
         },
@@ -839,16 +839,16 @@
         {
           "path": "src/authoring/domain.ts",
           "lines": [
-            918,
-            921
+            1266,
+            1266
           ],
           "quote": "const checked = await checkCitations(project, c.code, []);"
         },
         {
           "path": "src/write/plan.ts",
           "lines": [
-            331,
-            333
+            339,
+            339
           ],
           "quote": "const cited = change.delete ? null : change.domain === undefined ? citedBefore : change.domain === null ? null : DomainEvidenceSchema.parse(change.domain);"
         },
@@ -863,8 +863,8 @@
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            193,
-            198
+            215,
+            215
           ],
           "quote": "if (checked.state === \"missing\") say(\"domain-source-stale\","
         }
@@ -1093,7 +1093,7 @@
     },
     "SIZE-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T02:25:21.679Z",
       "model": null,
       "digest": "sha256:0f0d686d772195f33584ca6129ec700585fca9359a1876eccd103727ef03d8da",
@@ -1117,8 +1117,8 @@
         {
           "path": "src/review/model.ts",
           "lines": [
-            119,
-            119
+            123,
+            123
           ],
           "quote": "sizes: projectSize(set.documents),"
         },

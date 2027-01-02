@@ -169,7 +169,7 @@ const MarkInput = z.strictObject({
     .array(z.strictObject({ path: path.describe("The test file, relative to the project root."), name: z.string().min(1).max(500).describe("The test's name exactly as written in the file.") }))
     .max(MAX_REFERENCES)
     .optional()
-    .describe("Tests that cover the requirement. With at least one the status is verified, which means the test exists, not that it passes. Replaces the tests named before."),
+    .describe("Tests that cover the requirement. With at least one the status is test-named, which means the test exists, not that it passes. Replaces the tests named before."),
   note: z.string().max(MAX_NOTE_CHARS).optional().describe("Anything worth keeping about how it was implemented."),
 });
 
@@ -366,7 +366,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
     description:
       `Lists the plans in the project's ${PLANS_DIR}/ folder, newest first: title, status (draft, approved or done), date, and how many of the rules each names are implemented. With plan, returns that plan's slices in order, each with its rules, their wording, label and implementation status, and the slice's files, approach and tests. ` +
       "A plan says how and in what order rules are built. It is not a rule itself, and nobody maintains it once it is done. The counts are worked out from the specification at every call: implemented counts rules with code cited that is still there, stale and missing (replaced, retired or unknown) rules are counted apart. " +
-      "Each slice has implemented of total, and answer: null while a rule of it is not implemented, unanswered once all are and nobody has said whether its decisions and domain model changes were recorded (answer_slice does), and otherwise the answer given; unanswered_slices counts them. " +
+      "Each slice has implemented of total, and answer: null while a rule of it is not implemented or when the plan is done and nobody answered, unanswered once all are and nobody has said whether its decisions and domain model changes were recorded (answer_slice does), and otherwise the answer given; unanswered_slices counts them. " +
       "What is not as a plan should be is in problems. Read-only: to build a plan, mark each rule with mark_implemented and leave the plan's file to say what was planned.",
     input: PlansInput,
     annotations: READ,
@@ -479,7 +479,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       "Records the code that implements a confirmed requirement, and optionally the tests that cover it, after you have written them. " +
       "Every reference is checked before anything is recorded: the file exists, the lines are in it and the quote is inside those lines; a test's file exists and holds a test of that name. " +
       "If one does not hold, nothing is recorded and the reason is returned, so that you can correct it. The code may be uncommitted: whether it was committed is recorded as information. " +
-      "With code only the status becomes implemented. With at least one test it becomes verified, which means a test was created, never that it passes: no test is run. " +
+      "With code only the status becomes implemented. With at least one test it becomes test-named, which means a test was created, never that it passes: no test is run. " +
       "Calling it again replaces the citations, which is how a wrong one is corrected. It cannot clear them; the user does that with `speckeeper implement <address> --clear`. " +
       "An observed rule that cites no code yet, such as one typed into the file, can be cited too. Otherwise refused for an observed rule (the user confirms it first) and for a disputed rule (the user settles the dispute first). Only the evidence file changes; the specification text does not. " +
       "Citations of other rules whose code only moved are repaired with it, without a model: repaired lists each with the place before and after, and ambiguous those whose quote is now in several files, which you cite again. " +
@@ -537,7 +537,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
         ...(report.taken === null ? {} : { taken: report.taken }),
         outcome: report.outcome,
         status: report.status,
-        status_means: report.status === "verified" ? "the code is cited and a named test exists; whether the test passes is not known" : "the code is cited; no test is named",
+        status_means: report.status === "test-named" ? "the code is cited and a named test exists; whether the test passes is not known" : "the code is cited; no test is named",
         code: report.code.map((c) => `${c.path}:${c.lines[0]}-${c.lines[1]}`),
         tests: report.tests.map((t) => `${t.path} "${t.name}"`),
         code_state: report.codeState?.committed ? `committed at ${report.codeState.commit}` : "in the working tree, not committed",

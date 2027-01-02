@@ -39,7 +39,7 @@ Your review time goes only to the places where code and a human decision disagre
 
 **Follows your commits.** `speckeeper sync` reads the commits since the last run, rewrites observed rules and raises disputes on confirmed ones. With the workspace open it can do this automatically each time HEAD moves, within a daily spend limit.
 
-**Keeps a work list.** Every rule has an implementation status, worked out from its citations each time it is read: *unimplemented*, *implemented*, *verified* (a named test exists) or *stale* (the cited code is gone). Add a requirement before its code exists and it shows up as work to do. Reword or remove a rule and the list shows what has to change and what has to go.
+**Keeps a work list.** Every rule has an implementation status, worked out from its citations each time it is read: *unimplemented*, *implemented*, *test-named* (a named test exists) or *stale* (the cited code is gone). Add a requirement before its code exists and it shows up as work to do. Reword or remove a rule and the list shows what has to change and what has to go.
 
 **Gives coding agents the rules before they write.** `speckeeper mcp` serves every tracked project over the Model Context Protocol. An agent reads the rules covering the files it is about to touch, sees what is left to build, records a requirement you asked for and cites the code that implements it.
 
@@ -145,7 +145,7 @@ The Add a project page offers the same for a folder without Git, ticked from the
 
 SpecKeeper is version 0.7 and under active development. It is built for one developer working locally, and remote collaboration is out of scope for now.
 
-It keeps its own specification: the documents under [specs/](specs/) are maintained with SpecKeeper, about 180 rules, most of them verified against a test.
+It keeps its own specification: the documents under [specs/](specs/) are maintained with SpecKeeper, about 180 rules, most of them with a named test.
 
 Being built now:
 

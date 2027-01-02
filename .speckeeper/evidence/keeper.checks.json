@@ -4,7 +4,7 @@
   "rules": {
     "CHECK-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:55:26.144Z",
       "model": null,
       "digest": "sha256:5dafcef8eaaac661b188628b8767d3a0b291f6a40649518596cebcde42bdeed4",
@@ -20,8 +20,8 @@
         {
           "path": "src/checks/recheck.ts",
           "lines": [
-            158,
-            159
+            175,
+            175
           ],
           "quote": "test: digests.test!,"
         }
@@ -98,7 +98,7 @@
     },
     "CHECK-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:55:26.144Z",
       "model": null,
       "digest": "sha256:093f2d6eefb9b70befbd06a49584e0c477e50b40e192b1651c9d565172dae3bc",
@@ -106,8 +106,8 @@
         {
           "path": "src/checks/recheck.ts",
           "lines": [
-            140,
-            141
+            156,
+            156
           ],
           "quote": "const found = cited === null ? null : findQuote(cited, quote);"
         }
@@ -135,7 +135,7 @@
     },
     "CHECK-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:55:26.144Z",
       "model": null,
       "digest": "sha256:f83cfde5d6dc89e86fc8d39a4b35960df88e0785ea49bd70e1da768533a44390",
@@ -143,16 +143,16 @@
         {
           "path": "src/server/inbox.ts",
           "lines": [
-            143,
-            143
+            180,
+            180
           ],
           "quote": "for (const pair of pairs.filter(isWaiting)) {"
         },
         {
           "path": "src/checks/dismiss.ts",
           "lines": [
-            63,
-            63
+            70,
+            70
           ],
           "quote": "return overtaken ? current : withChecks(current!, [{ ...now!, dismissed: { reason, day } }]);"
         }
@@ -192,7 +192,7 @@
     },
     "CHECK-05": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:55:26.144Z",
       "model": null,
       "digest": "sha256:8177fe0b61d0599a54b25cca651c5465abec9155996a7fd72b8376de8360c88d",
@@ -208,8 +208,8 @@
         {
           "path": "src/checks/recheck.ts",
           "lines": [
-            359,
-            359
+            376,
+            376
           ],
           "quote": "await run.apply(request, { yes: options.yes === true, allowDirty: true"
         }

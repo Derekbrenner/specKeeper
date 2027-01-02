@@ -314,7 +314,7 @@ const WORLD_FILES: Record<string, string> = {
     "    state:",
     "      label: [observed, confirmed, disputed]",
     "    derived:",
-    "      status: [unimplemented, implemented, verified]",
+    "      status: [unimplemented, implemented, test-named]",
     "    relations:",
     "      id: { to: local-id }",
     "    invariants:",
@@ -388,7 +388,7 @@ test("ONT-01: World shows Requirement with stored label and derived status, its 
 
   const requirement = world.concepts[0]!;
   assert.deepEqual(requirement.state, [{ name: "label", values: ["observed", "confirmed", "disputed"] }], "stored");
-  assert.deepEqual(requirement.derived, [{ name: "status", values: ["unimplemented", "implemented", "verified"] }], "derived");
+  assert.deepEqual(requirement.derived, [{ name: "status", values: ["unimplemented", "implemented", "test-named"] }], "derived");
   assert.equal(requirement.identity, "Its address, the document ID and the local ID.");
   assert.deepEqual(requirement.relations, [{ name: "id", to: { slug: "local-id", name: "LocalId" }, cardinality: "one", summary: null }]);
   assert.deepEqual(world.concepts[1]!.relatedFrom, [{ slug: "requirement", name: "Requirement", relation: "id" }]);

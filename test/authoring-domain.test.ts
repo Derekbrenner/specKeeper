@@ -71,7 +71,7 @@ const REQUIREMENT: RecordDomainInput = {
       name: "Requirement",
       aliases: ["rule"],
       state: { label: ["observed", "confirmed", "disputed"] },
-      derived: { status: ["unimplemented", "implemented", "verified", "stale"] },
+      derived: { status: ["unimplemented", "implemented", "test-named", "stale"] },
       invariants: ["app.product#TRUST-02"],
       sources: [{ path: "src/documents/document.ts", lines: [1, 4], quote: "readonly label: 'observed' | 'confirmed' | 'disputed';" }],
     },
@@ -112,7 +112,7 @@ test("ONT-01, ONT-02: record_domain writes requirement and its checked citation,
   assert.deepEqual([first.ok, first.document, first.path, first.documentCreated, first.problems], [true, "app.domain", DOMAIN, true, []]);
   assert.deepEqual(first.results, [{ type: "concept", slug: "requirement", outcome: "added", message: null }]);
   assert.match(readText(dir, DOMAIN), /^kind: domain$/m);
-  assert.ok(readText(dir, DOMAIN).includes(["## Model", "", "```yaml", "concepts:", "  requirement:", "    kind: entity", "    name: Requirement", "    aliases: [rule]", "    state:", "      label: [observed, confirmed, disputed]", "    derived:", "      status: [unimplemented, implemented, verified, stale]", "    invariants: [app.product#TRUST-02]", "```", ""].join("\n")));
+  assert.ok(readText(dir, DOMAIN).includes(["## Model", "", "```yaml", "concepts:", "  requirement:", "    kind: entity", "    name: Requirement", "    aliases: [rule]", "    state:", "      label: [observed, confirmed, disputed]", "    derived:", "      status: [unimplemented, implemented, test-named, stale]", "    invariants: [app.product#TRUST-02]", "```", ""].join("\n")));
   // The verified range and quote are in the evidence of the domain document, and nowhere in the YAML.
   assert.deepEqual(first.evidence?.path, EVIDENCE);
   assert.equal(first.evidence?.written, true);

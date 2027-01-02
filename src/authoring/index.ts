@@ -49,7 +49,7 @@ export type {
 } from "./domain.ts";
 export { AdoptSchema, adoptEdits } from "./adopt.ts";
 export type { AdoptInput, AdoptReport, LabelChange, Unreconciled } from "./adopt.ts";
-export { adviseSet, checkProject, implementationNames } from "./advice.ts";
+export { adviseProject, adviseSet, checkProject, implementationNames } from "./advice.ts";
 export type { Advice, AdviceCode, ProjectCheck } from "./advice.ts";
 export {
   AddRequirementsSchema,

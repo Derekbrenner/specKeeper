@@ -1967,7 +1967,7 @@ export const ImplementResponseSchema = z.object({
   ok: z.boolean(),
   address: z.string(),
   outcome: z.enum(["recorded", "unchanged", "cleared", "refused"]),
-  /** The rule's status afterwards; null when it was refused. `verified` means a named test exists, never that it passes. */
+  /** The rule's status afterwards; null when it was refused. `test-named` means a named test exists, never that it passes. */
   status: z.string().nullable(),
   phrase: z.string().nullable(),
   message: z.string().nullable(),
@@ -2061,6 +2061,8 @@ export const PlanSummarySchema = z.object({
   written: z.string().nullable(),
   finished: z.string().nullable(),
   sliceCount: z.int().min(0),
+  /** Slices fully cited whose decisions and domain model nobody has answered for. */
+  unanswered: z.int().min(0),
   progress: PlanProgressSchema,
   /** What is not as a plan has it, in words. */
   problems: z.array(z.string()),
@@ -2090,10 +2092,19 @@ export const PlanRuleSchema = z.object({
 });
 export type PlanRule = z.infer<typeof PlanRuleSchema>;
 
+const answerValue = z.enum(["recorded", "none"]);
+/** What was answered for a slice's decisions and domain model. */
+export const PlanAnswerSchema = z.object({ decisions: answerValue, domain: answerValue, time: z.string(), note: z.string().nullable() });
+
 export const PlanSliceSchema = z.object({
   number: z.int().min(0).nullable(),
   title: z.string(),
   rules: z.array(PlanRuleSchema),
+  /** How many of its distinct rules are implemented, of how many. */
+  implemented: z.int().min(0),
+  total: z.int().min(0),
+  /** `unanswered`: every rule is implemented and nobody has answered. Null: nothing is asked yet, or the plan is done. */
+  answer: z.union([PlanAnswerSchema, z.literal("unanswered")]).nullable(),
   /** Its other lines, such as Files and Approach. `name` null: text that names nothing. */
   details: z.array(z.object({ name: z.string().nullable(), rich: RichSchema })),
 });

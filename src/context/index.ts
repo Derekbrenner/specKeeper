@@ -77,7 +77,7 @@ export interface ContextRule {
   readonly dispute: { readonly status: "open" | "regression"; readonly commit: string; readonly after: string } | null;
   /**
    * How far the code is known to carry the rule out: `unimplemented`,
-   * `implemented`, `verified` (a named test exists; never that it passes) or
+   * `implemented`, `test-named` (a named test exists; never that it passes) or
    * `stale`. A second axis beside `label`, and an open set of tags.
    */
   readonly status: RequirementStatus;

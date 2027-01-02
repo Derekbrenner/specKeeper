@@ -5,7 +5,7 @@ import { test } from "node:test";
 import type { CheckReport } from "../src/cli/check.ts";
 import { digestText, serializeEvidence } from "../src/evidence/index.ts";
 import type { RuleEvidence } from "../src/evidence/index.ts";
-import { spec } from "./helpers.ts";
+import { spec, withoutAdvice } from "./helpers.ts";
 import { folder, put, readText, repository, run, tree } from "./temp.ts";
 
 const PATH = "specs/combat/weapons.md";
@@ -34,7 +34,7 @@ test("NEW-07: check --fix numbers a [SHIELD] rule and example someone just typed
   assert.deepEqual(report.documents[0]!.rules, { confirmed: 1, observed: 1, disputed: 0, archived: 0 });
   assert.equal(readText(dir, PATH), SHIELD.replaceAll("[SHIELD]", "[SHIELD-01]"));
   assert.equal(readText(dir, EVIDENCE), HIT, "a confirmed rule needs no evidence");
-  assert.equal((await run(dir, "check", "--fix")).out, "Nothing was written.\nOK: 1 document under specs/, 0 errors, 0 notes\n");
+  assert.equal(withoutAdvice((await run(dir, "check", "--fix")).out), "Nothing was written.\nOK: 1 document under specs/, 0 errors, 0 notes\n");
 });
 
 test("check --fix keeps CRLF", async () => {
@@ -92,7 +92,7 @@ test("evidence of a document that cannot be read is not taken for orphaned", asy
 
 test("DOC-07: deleting the evidence leaves the document valid and check silent", async () => {
   const dir = repository({ [PATH]: BASE });
-  assert.equal((await run(dir, "check")).out, "OK: 1 document under specs/, 0 errors, 0 notes\n");
+  assert.equal(withoutAdvice((await run(dir, "check")).out), "OK: 1 document under specs/, 0 errors, 0 notes\n");
 });
 
 test("without Git check --fix shows the diff and needs --yes", async () => {
@@ -125,7 +125,7 @@ test("check --fix takes out rule_tags entries that name no rule, and leaves ever
   // A rule in History keeps its entry, a rule that just got its number takes its entry along, and the comment stays.
   const kept = "tags:\n  feature: combat\nrule_tags:\n  # kept\n  HIT-01: { layer: domain }\n  OLD-01: { layer: old }\n  SHIELD-01: { layer: shields }";
   assert.equal(readText(dir, PATH), spec({ extra: kept, body: body.replaceAll("[SHIELD]", "[SHIELD-01]") }));
-  assert.equal((await run(dir, "check", "--fix")).out, "Nothing was written.\nOK: 1 document under specs/, 0 errors, 0 notes\n");
+  assert.equal(withoutAdvice((await run(dir, "check", "--fix")).out), "Nothing was written.\nOK: 1 document under specs/, 0 errors, 0 notes\n");
 
   // Left with nothing in it, rule_tags goes too.
   const only = repository({ [PATH]: spec({ extra: "rule_tags:\n  GONE-01: { layer: ui }", body: body.replaceAll("SHIELD", "SHIELD-01") }), [EVIDENCE]: HIT });

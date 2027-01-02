@@ -4,7 +4,7 @@
   "rules": {
     "BUILD-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:9036661a634ba1de4713c40f76f80520b54e38886ea4c5a19b061cf8fcc988b9",
@@ -12,8 +12,8 @@
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            26,
-            26
+            27,
+            27
           ],
           "quote": "Do it now, not at the end."
         }
@@ -36,7 +36,7 @@
     },
     "BUILD-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:94634394867883249eccf9503d10bacd3a5b32333b23addcf9b33fabb58567b1",
@@ -44,8 +44,8 @@
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            35,
-            35
+            39,
+            39
           ],
           "quote": "All of them work on the same branch in the same checkout, without worktrees."
         }
@@ -68,7 +68,7 @@
     },
     "BUILD-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:6afb3a5b6bd0c25f2ce3b255591ef5554781e9261bc5b6c1cb25c4d12755a550",
@@ -76,16 +76,16 @@
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            54,
-            54
+            58,
+            58
           ],
           "quote": "compare every clause of the rule and its example with the cited code and with what the test asserts"
         },
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            55,
-            56
+            64,
+            64
           ],
           "quote": "Run the slice's tests yourself."
         }
@@ -160,7 +160,7 @@
     },
     "BUILD-05": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:fed6b417ff91473daf6b8ca8906ca443765ac5712ac1d5b2cbed74c440584e00",
@@ -168,10 +168,10 @@
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            57,
-            57
+            66,
+            66
           ],
-          "quote": "If it still does what the rule says, cite it again."
+          "quote": "If the code still does what the rule says, cite it again."
         }
       ],
       "tests": [],
@@ -183,16 +183,16 @@
         "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
       },
       "implemented": {
-        "commit": null,
+        "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T18:29:31.794Z",
+        "time": "2027-01-02T08:25:38.708Z",
         "client": "claude-code 2.1.358"
       }
     },
     "BUILD-06": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:29ec702ebf4a72608e05269b0f65e2c1262406ec32eae8e46102775db1e37325",
@@ -200,8 +200,8 @@
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            69,
-            69
+            80,
+            80
           ],
           "quote": "none of the plan's rules is unimplemented, and none is newly stale"
         }
@@ -486,7 +486,7 @@
     },
     "DRAFT-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:7f0dd6025a1aa45aec6f0ff219f209a3c96c8183f3f52d9ab089e4d2fae28a58",
@@ -494,16 +494,16 @@
         {
           "path": ".claude/skills/spec-plan/SKILL.md",
           "lines": [
-            41,
-            41
+            44,
+            44
           ],
           "quote": "Never record a guess as a rule."
         },
         {
           "path": ".claude/skills/spec-plan/SKILL.md",
           "lines": [
-            91,
-            91
+            97,
+            97
           ],
           "quote": "Do not start building until they approve."
         }
@@ -526,7 +526,7 @@
     },
     "DRAFT-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:fbb9f88387b2565503e3aaf9e7ae68e67097459d37eb583658fb0afe082bd15c",
@@ -534,8 +534,8 @@
         {
           "path": ".claude/skills/spec-plan/SKILL.md",
           "lines": [
-            57,
-            57
+            62,
+            62
           ],
           "quote": "at the project root, never in the spec folder"
         },
@@ -571,7 +571,7 @@
     },
     "DRAFT-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:ab52c1fb1cc91c27e8a0737e7ebbf5c7d50f2eae20ca8948465e4825bf84974f",
@@ -579,8 +579,8 @@
         {
           "path": ".claude/skills/spec-plan/SKILL.md",
           "lines": [
-            83,
-            83
+            88,
+            88
           ],
           "quote": "Name rules by address. Do not copy their text or note their status"
         }
@@ -603,7 +603,7 @@
     },
     "ONT-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:0286f29cc198923dffd4274431e7b06206b0e0e796a2e831ab70c64afeb5ef5b",
@@ -635,8 +635,8 @@
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            56,
-            57
+            59,
+            59
           ],
           "quote": "3. Check the invariants: read the changed code against every rule under `invariants` that `get_context` returns for the slice's files, and for its concepts with `check_impact`."
         },
@@ -671,7 +671,7 @@
     },
     "SKILL-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.029Z",
       "model": null,
       "digest": "sha256:3c7c43d3ec581448605d7a8554d361b6b38e6e509e095bff79c97ed6aaf13237",
@@ -679,8 +679,8 @@
         {
           "path": ".claude/skills/spec-plan/SKILL.md",
           "lines": [
-            93,
-            93
+            99,
+            99
           ],
           "quote": "here or in a new session given the plan's path"
         },
@@ -735,8 +735,8 @@
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            601,
-            601
+            635,
+            635
           ],
           "quote": "text: workflowText(workflow)"
         }
@@ -826,8 +826,8 @@
         {
           "path": "src/plans/load.ts",
           "lines": [
-            190,
-            196
+            225,
+            225
           ],
           "quote": "const plans = found.plans.sort((a, b) => (key(a) < key(b) ? 1 : -1))"
         },
@@ -875,24 +875,24 @@
         {
           "path": "src/plans/load.ts",
           "lines": [
-            157,
+            174,
             174
           ],
-          "quote": "rules: addresses.map(find)"
+          "quote": "const rules = addresses.map(find);"
         },
         {
           "path": "src/web/src/plans/Plans.tsx",
           "lines": [
-            138,
-            143
+            146,
+            146
           ],
           "quote": "<a href={formatRoute(targetRoute(false, r.link.docKey, r.link.ruleKey))}"
         },
         {
           "path": "src/web/src/plans/Plans.tsx",
           "lines": [
-            208,
-            208
+            230,
+            230
           ],
           "quote": "<RichBody rich={plan.rich} className=\"mt-4 text-[15px]\" />"
         }
@@ -918,7 +918,7 @@
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T18:32:19.375Z",
+        "time": "2027-01-02T08:25:38.900Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -932,10 +932,10 @@
         {
           "path": "src/plans/load.ts",
           "lines": [
-            148,
-            155
+            162,
+            168
           ],
-          "quote": "const implemented = having(\"implemented\", \"verified\");"
+          "quote": "const implemented = having(\"implemented\", \"test-named\");"
         },
         {
           "path": "src/server/workspace.ts",
@@ -948,8 +948,8 @@
         {
           "path": "src/web/src/plans/Plans.tsx",
           "lines": [
-            83,
-            83
+            88,
+            88
           ],
           "quote": "useResource(scoped(API.plans), PlanListResponseSchema, revision)"
         }
@@ -975,7 +975,7 @@
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T18:32:19.515Z",
+        "time": "2027-01-02T08:25:39.088Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -989,24 +989,24 @@
         {
           "path": "src/plans/load.ts",
           "lines": [
-            137,
-            143
+            157,
+            157
           ],
           "quote": "state: \"superseded\", text: old.text, supersededBy: by, problem: `${address} was replaced by ${by}.`"
         },
         {
           "path": "src/plans/load.ts",
           "lines": [
-            116,
-            122
+            132,
+            132
           ],
           "quote": "slices: [], problems: [problem]"
         },
         {
           "path": "src/plans/load.ts",
           "lines": [
-            170,
-            172
+            190,
+            190
           ],
           "quote": "problems: [...parsed.problems, ...new Set(rules.flatMap((r) => (r.problem === null ? [] : [r.problem])))]"
         }
@@ -1050,16 +1050,16 @@
         {
           "path": "src/cli/plans.ts",
           "lines": [
-            47,
-            47
+            80,
+            80
           ],
           "quote": "const list = await loadPlans(project);"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            390,
-            390
+            397,
+            397
           ],
           "quote": "const { plans, notes } = await loadPlans(found);"
         }

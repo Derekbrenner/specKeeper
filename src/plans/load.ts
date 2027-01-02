@@ -50,8 +50,8 @@ export interface PlanSlice {
   /**
    * What was answered for its decisions and domain model (BUILD-09), also
    * ahead of its last citation. Without an answer: `unanswered` when every
-   * rule it names is implemented, and null while one is not, or when it has
-   * no number to be answered by.
+   * rule it names is implemented, and null while one is not, when it has no
+   * number to be answered by, or when the plan is done: nobody is asked then.
    */
   readonly answer: SliceAnswer | "unanswered" | null;
 }
@@ -77,7 +77,7 @@ export interface PlanSummary {
   readonly written: string | null;
   readonly finished: string | null;
   readonly sliceCount: number;
-  /** How many slices are fully cited and not answered for (BUILD-09). */
+  /** How many slices are fully cited and not answered for (BUILD-09). None once the plan is done. */
   readonly unanswered: number;
   readonly progress: PlanProgress;
   readonly problems: readonly string[];
@@ -162,7 +162,7 @@ function finder(requirements: readonly Requirement[], set: SpecSet): FindRule {
 export function progressOf(rules: readonly PlanRule[]): PlanProgress {
   const distinct = [...new Map(rules.map((r) => [r.address, r])).values()];
   const having = (...statuses: string[]): number => distinct.filter((r) => r.status !== null && statuses.includes(r.status)).length;
-  const implemented = having("implemented", "verified");
+  const implemented = having("implemented", "test-named");
   const stale = having("stale");
   const missing = distinct.filter((r) => r.state !== "in-force").length;
   return { total: distinct.length, implemented, stale, missing, unimplemented: distinct.length - implemented - stale - missing };
@@ -174,7 +174,7 @@ function assemble(read: ReadPlan, find: FindRule, answers: SliceAnswers): Plan {
     const rules = addresses.map(find);
     const { implemented, total } = progressOf(rules);
     const given = slice.number === null ? null : answers.of(read.name, slice.number);
-    return { ...slice, rules, implemented, total, answer: given ?? (slice.number !== null && total > 0 && implemented === total ? "unanswered" : null) };
+    return { ...slice, rules, implemented, total, answer: given ?? (parsed.status !== "done" && slice.number !== null && total > 0 && implemented === total ? "unanswered" : null) };
   });
   const rules = slices.flatMap((s) => s.rules);
   return {

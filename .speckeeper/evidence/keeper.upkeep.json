@@ -4,7 +4,7 @@
   "rules": {
     "UPKEEP-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:c4ea7157caae16cb7529a3f0dbfe4b9313f290773f03b60c6e741acd3e839f20",
@@ -12,24 +12,24 @@
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            382,
-            387
+            500,
+            500
           ],
           "quote": "const report = await syncCommits(at, { ...common, from: base, allowDirty: true, args: [`--from=${base}`], upkeep: { branch: this.#settings.branch } }, { approve: async ({ preview }) => allow(preview) });"
         },
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            159,
-            159
+            205,
+            205
           ],
           "quote": "if (settings === null) return nothing;"
         },
         {
           "path": "src/upkeep/index.ts",
           "lines": [
-            54,
-            54
+            83,
+            83
           ],
           "quote": "if (remotes.length === 0) throw new Error(\"upkeep follows a branch of a Git remote, and this project has no remote;"
         }
@@ -160,7 +160,7 @@
     },
     "UPKEEP-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:de0a17d5fa8e2bb599cb4ccd522d9c359dbe90fe38ce16c175b1e97b20459aee",
@@ -168,16 +168,16 @@
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            152,
-            152
+            193,
+            193
           ],
           "quote": "...disputes.map((d) => `Disputed: ${d}`),"
         },
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            357,
-            357
+            440,
+            440
           ],
           "quote": "const pushed = await pushCommit(this.#git, remote, commit, branch, tip);"
         },
@@ -212,7 +212,7 @@
     },
     "UPKEEP-05": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:9021466bd092682deec7f2acd05590cb4be0bf55357c6438554c05155228e68d",
@@ -220,8 +220,8 @@
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            368,
-            368
+            451,
+            451
           ],
           "quote": "if (!arrived && pushed.kind === \"moved\" && tip !== before && this.#attempt < MAX_PUSHES) continue;"
         },
@@ -288,7 +288,7 @@
     },
     "UPKEEP-06": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:1024b50633cbb2fcd6048e48362dbf8543c285d4dea0b441ac7daa037e1bf048",
@@ -312,8 +312,8 @@
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            387,
-            387
+            500,
+            500
           ],
           "quote": "const report = await syncCommits(at,"
         }
@@ -340,7 +340,7 @@
     },
     "UPKEEP-07": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:bd69ca5b8a0ad9d9c2648994445ea0e87a2b2068efeac694088c9b6df32bb5cd",
@@ -348,16 +348,16 @@
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            299,
-            312
+            404,
+            404
           ],
           "quote": "this.#range = from === tip ? null : { from, to: tip };"
         },
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            387,
-            387
+            500,
+            500
           ],
           "quote": "const report = await syncCommits(at, { ...common, from: base,"
         }
@@ -384,7 +384,7 @@
     },
     "UPKEEP-08": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:20.508Z",
       "model": null,
       "digest": "sha256:cfde7158d0df0ce1a50fcebe33e24a2fa15e538e08179f28f2652cdfbb4a68a8",
@@ -392,16 +392,16 @@
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            132,
-            132
+            178,
+            178
           ],
           "quote": "const code = commits.filter((c) => c.files.some((f) => !below(specRoot, f) && !below(STATE_DIR, f))).length;"
         },
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            362,
-            363
+            377,
+            377
           ],
           "quote": "options.upkeep && !dryRun && uncovered.length === 0 && run.record.notAnalyzed.length === 0 && writes.every((w) => w.filesWritten.length === 0) ? VERIFIED : null;"
         }
@@ -512,7 +512,7 @@
     },
     "UPKEEP-10": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:19.413Z",
       "model": null,
       "digest": "sha256:689cfe0da9857069e956e4336ead89542a2268d75882ab8f73a4d63bd1ea0361",
@@ -520,16 +520,16 @@
         {
           "path": "src/git/upkeep.ts",
           "lines": [
-            286,
-            291
+            293,
+            293
           ],
           "quote": "if (!(await isAncestor(repo, from, commit))) return { kind: \"left\", reason: `the local ${branch} has commits that are not on ${remote}`, suggest: pull };"
         },
         {
           "path": "src/git/upkeep.ts",
           "lines": [
-            296,
-            296
+            303,
+            303
           ],
           "quote": "[\"merge\", \"--quiet\", \"--ff-only\", \"--no-squash\", \"--no-autostash\", \"--no-stat\", \"--no-overwrite-ignore\", commit]"
         }

@@ -336,7 +336,7 @@ export interface ImplementReport extends CarriedRepairs, CarriedSlices {
    * - `refused`: nothing was written; `message` and `problems` say why.
    */
   readonly outcome: "recorded" | "unchanged" | "cleared" | "refused";
-  /** The rule's status after this; null when it was refused. `verified` means a named test exists, never that it passes. */
+  /** The rule's status after this; null when it was refused. `test-named` means a named test exists, never that it passes. */
   readonly status: RequirementStatus | null;
   readonly message: string | null;
   /** Every reference that did not hold. Nothing is recorded while there is one. */
@@ -442,7 +442,7 @@ export async function markImplemented(project: Project, input: MarkImplementedIn
   const summary = await write(project, document.path, { [rule.id!]: update }, options, acting.tool, args);
   const message = failure(summary, [document.path, ...summary.filesSkipped.map((f) => f.path)], name);
   if (message !== null) return answer(summary, { message });
-  const status: RequirementStatus = checked.tests.length > 0 ? "verified" : "implemented";
+  const status: RequirementStatus = checked.tests.length > 0 ? "test-named" : "implemented";
   // Code was cited, so the code changed: the citations of other rules follow what only moved (CITE-03).
   const { repaired, ambiguous, repairNote } = await repairBeside(project, { dryRun: options.dryRun, yes: options.yes, confirm: options.confirm, lock: options.lock, now: options.now });
   // BUILD-07: after the repairs, so that a slice is not held open by a citation that only moved.

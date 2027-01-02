@@ -16,6 +16,7 @@ import type { ContextReport } from "../src/context/index.ts";
 import { loadSpecSet } from "../src/documents/index.ts";
 import { evidencePath, loadEvidence, parseEvidence, serializeEvidence } from "../src/evidence/index.ts";
 import type { RuleEvidence } from "../src/evidence/index.ts";
+import { TOOLS } from "../src/mcp/index.ts";
 import { REPLAY_VARIABLE } from "../src/model/index.ts";
 import type { SyncReport } from "../src/pipeline/index.ts";
 import {
@@ -67,7 +68,7 @@ async function project(): Promise<string> {
 // Status
 // ---------------------------------------------------------------------------
 
-test("status is worked out from the evidence and the cited files: unimplemented, implemented, verified, stale", () => {
+test("status is worked out from the evidence and the cited files: unimplemented, implemented, test-named, stale", () => {
   const file = "export function fire(target) {\n  target.health -= 10;\n}\n";
   const reader = (files: Record<string, string>): SourceReader => (path) => (path in files ? { ok: true, text: files[path]! } : { ok: false, reason: "missing" });
   const source = { path: "src/a.ts", lines: [2, 2] as [number, number], quote: "target.health -= 10;" };
@@ -77,7 +78,7 @@ test("status is worked out from the evidence and the cited files: unimplemented,
   assert.equal(ruleStatus(null, read).status, "unimplemented");
   assert.equal(ruleStatus({ sources: [], tests: [named] }, read).status, "unimplemented", "a test without code implements nothing");
   assert.equal(ruleStatus({ sources: [source], tests: [] }, read).status, "implemented");
-  assert.equal(ruleStatus({ sources: [source], tests: [named] }, read).status, "verified");
+  assert.equal(ruleStatus({ sources: [source], tests: [named] }, read).status, "test-named");
   // The test must exist under that name; otherwise the rule is implemented and no more.
   const renamed = ruleStatus({ sources: [source], tests: [{ ...named, name: "fires twice" }] }, read);
   assert.deepEqual([renamed.status, renamed.tests[0]!.state, renamed.notes], ["implemented", "missing", ['src/a.test.ts has no test named "fires twice"']]);
@@ -94,10 +95,10 @@ test("status is worked out from the evidence and the cited files: unimplemented,
   assert.equal(ruleStatus({ sources: [source], tests: [] }, () => ({ ok: false, reason: "excluded" })).status, "implemented");
   // Without a reader nothing is checked: the record alone.
   const recorded = ruleStatus({ sources: [source], tests: [named] }, null);
-  assert.deepEqual([recorded.status, recorded.code[0]!.state, recorded.tests[0]!.state], ["verified", "unchecked", "unchecked"]);
+  assert.deepEqual([recorded.status, recorded.code[0]!.state, recorded.tests[0]!.state], ["test-named", "unchecked", "unchecked"]);
 
   // An open set: every tag has a meaning to show, and none claims that a test passes.
-  assert.deepEqual(STATUS_TAGS.map((s) => s.tag), ["unimplemented", "implemented", "verified", "stale"]);
+  assert.deepEqual(STATUS_TAGS.map((s) => s.tag), ["unimplemented", "implemented", "test-named", "stale"]);
   assert.match(STATUS_TAGS[2].meaning, /whether it passes is not known/);
 });
 
@@ -106,11 +107,11 @@ test("requirements lists every rule with label, status, origin and citations, an
   const before = tree(dir);
   const all = await list(dir);
   assert.deepEqual(all.requirements.map((r) => [r.address, r.label, r.status, r.origin]), [
-    [HIT, "observed", "verified", "document"],
-    [LASER, "confirmed", "verified", "document"],
-    [AUTOCANNON, "observed", "verified", "document"],
+    [HIT, "observed", "test-named", "document"],
+    [LASER, "confirmed", "test-named", "document"],
+    [AUTOCANNON, "observed", "test-named", "document"],
   ]);
-  assert.deepEqual([all.checked, all.counts.total, all.counts.status, all.counts.label], [true, 3, { verified: 3 }, { observed: 2, confirmed: 1 }]);
+  assert.deepEqual([all.checked, all.counts.total, all.counts.status, all.counts.label], [true, 3, { "test-named": 3 }, { observed: 2, confirmed: 1 }]);
   const laser = all.requirements[1]!;
   assert.deepEqual(laser.code.map((c) => [c.path, c.lines, c.state]), [["src/combat/weapons.ts", [14, 17], "found"]]);
   assert.deepEqual(laser.tests, [{ ...TEST, state: "found" }]);
@@ -135,9 +136,30 @@ test("requirements lists every rule with label, status, origin and citations, an
   // The pure function gives the same from the same input, and the record alone without a reader.
   const found = await resolveProject(dir);
   const [set, evidence] = await Promise.all([loadSpecSet(found), loadEvidence(dir)]);
-  const recorded = buildRequirements({ projectId: found.id, exclude: found.exclude, set, evidence, readSource: null, filter: { status: ["verified"] } });
+  const recorded = buildRequirements({ projectId: found.id, exclude: found.exclude, set, evidence, readSource: null, filter: { status: ["test-named"] } });
   assert.deepEqual([recorded.checked, recorded.matched, recorded.requirements[0]!.code[0]!.state], [false, 3, "unchecked"]);
-  assert.equal(formatRequirements({ command: "requirements", ok: true, filter: { status: [], label: [], origin: [], document: [], path: [], text: null }, ...recorded }).split("\n")[0], "3 rules: 3 verified.");
+  assert.equal(formatRequirements({ command: "requirements", ok: true, filter: { status: [], label: [], origin: [], document: [], path: [], text: null }, ...recorded }).split("\n")[0], "3 rules: 3 test-named.");
+});
+
+test("REQ-11: a rule that names an existing test is test-named, and verified as a filter still finds it", async () => {
+  const dir = documented();
+  commitAll(dir);
+  const listed = async (status: string): Promise<RequirementsReport> => JSON.parse((await run(dir, "requirements", "--status", status, "--json")).out);
+  const now = await listed("test-named");
+  assert.deepEqual([now.matched, now.counts.status, now.requirements.map((r) => r.status)], [3, { "test-named": 3 }, ["test-named", "test-named", "test-named"]]);
+  assert.deepEqual(await listed("verified"), now);
+  const call = async (input: object): Promise<any> => {
+    const tool = TOOLS.find((t) => t.name === "list_requirements")!;
+    return tool.call(tool.input.parse(input) as never, { launch: { cwd: dir }, client: null } as never);
+  };
+  const old = await call({ status: ["verified"] });
+  assert.deepEqual([old.matched, old.counts.by_status, old.requirements[0].status], [3, { "test-named": 3 }, "test-named"]);
+  // --mark takes the same filters, and both names find the same rules.
+  const mark = async (status: string) => { const { code, out } = await run(dir, "implement", "--mark", "--status", status, "--dry-run"); return [code, out]; };
+  assert.deepEqual(await mark("verified"), await mark("test-named"));
+  assert.notDeepEqual(await mark("verified"), await mark("stale"));
+  const unknown = await run(dir, "requirements", "--status", "tested");
+  assert.deepEqual([unknown.code, /unimplemented, implemented, test-named, stale/.test(unknown.err), /verified/.test(unknown.err)], [2, true, false]);
 });
 
 // ---------------------------------------------------------------------------
@@ -278,9 +300,9 @@ test("implement checks every reference first: refused with the reason, then impl
   assert.deepEqual([recorded.commit, recorded.implemented!.commit, recorded.implemented!.by, recorded.implemented!.tool, recorded.entered!.via], ["unknown", null, "agent", "mcp.mark_implemented", "agent"]);
   assert.deepEqual((await loadRequirement(found, OVERHEAT))!.codeState, "working-tree");
 
-  // With the test: verified, which is "a test was created" and nothing about its result.
+  // With the test: test-named, which is "a test was created" and nothing about its result.
   const tested = await markImplemented(found, { address: OVERHEAT, tests: [{ path: "src/combat/heat.test.ts", name: "a sixth shot in a row does not fire" }] });
-  assert.deepEqual([tested.ok, tested.status, tested.code.length, tested.tests.length], [true, "verified", 1, 1]);
+  assert.deepEqual([tested.ok, tested.status, tested.code.length, tested.tests.length], [true, "test-named", 1, 1]);
   const text = (await run(dir, "implement", OVERHEAT, "--test", "src/combat/heat.test.ts::a sixth shot in a row does not fire")).out;
   assert.match(text, /combat\.weapons#OVERHEAT-01: implemented, test created \(not run\) \(already recorded\)\./);
   assert.doesNotMatch(text, /pass/i);
@@ -288,7 +310,7 @@ test("implement checks every reference first: refused with the reason, then impl
   // Committed: marking again records the commit. The same facts twice change no bytes.
   const head = commitAll(dir);
   const again = await json<ImplementReport>(dir, "implement", OVERHEAT, "--code", "src/combat/heat.ts:3-5", "--quote", "return shots >= OVERHEAT_SHOTS;");
-  assert.deepEqual([again.code, again.value.outcome, again.value.status, again.value.codeState], [0, "recorded", "verified", { committed: true, commit: head }]);
+  assert.deepEqual([again.code, again.value.outcome, again.value.status, again.value.codeState], [0, "recorded", "test-named", { committed: true, commit: head }]);
   recorded = entry(dir, "OVERHEAT-01")!;
   assert.deepEqual([recorded.commit, recorded.implemented!.commit, recorded.implemented!.by, recorded.tests.length], [head, head, "person", 1]);
   const bytes = readText(dir, EVIDENCE);
@@ -334,9 +356,9 @@ test("a citation goes stale when the code changes, shows as moved when it only s
   // context shows the status too, as fields added to what it printed before.
   const context = (await json<ContextReport>(dir, "context", "src/combat")).value.documents[0]!.rules;
   assert.deepEqual(context.map((r) => [r.address.split("#")[1], r.label, r.standing, r.status, r.origin]), [
-    ["HIT-01", "observed", "behavior", "verified", "document"],
-    ["LASER-01", "confirmed", "intent", "verified", "document"],
-    ["AUTOCANNON-01", "observed", "behavior", "verified", "document"],
+    ["HIT-01", "observed", "behavior", "test-named", "document"],
+    ["LASER-01", "confirmed", "intent", "test-named", "document"],
+    ["AUTOCANNON-01", "observed", "behavior", "test-named", "document"],
     ["OVERHEAT-01", "confirmed", "intent", "stale", "hand"],
   ]);
   assert.match((await run(dir, "context", "OVERHEAT")).out, /OVERHEAT-01 \[confirmed intent\] .*\n.*\n {4}Source: src\/combat\/heat\.ts:1-3\n {4}Status: citation stale\n/);
@@ -367,7 +389,7 @@ test("implement is for confirmed rules: observed and disputed ones are refused w
 
   // A confirmed rule that a run documented can be cited anew; its origin stays what it was.
   const laser = await markImplemented(found, { address: LASER, ...cite, tests: [TEST] });
-  assert.deepEqual([laser.ok, laser.status], [true, "verified"]);
+  assert.deepEqual([laser.ok, laser.status], [true, "test-named"]);
   assert.deepEqual([entry(dir, "LASER-01")!.origin, entry(dir, "LASER-01")!.implemented!.by], ["document", "person"]);
 
   // Disputed: the code contradicts the rule, and that is a person's to settle.

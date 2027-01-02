@@ -4,7 +4,7 @@
   "rules": {
     "REV-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:03.361Z",
       "model": null,
       "digest": "sha256:883cab1f3c279089296d7cb275b39fa0e1458a79322cde960ba63d16d681083d",
@@ -12,8 +12,8 @@
         {
           "path": "src/cli/status.ts",
           "lines": [
-            28,
-            64
+            69,
+            69
           ],
           "quote": "\"Provider requests: 0\","
         }
@@ -107,8 +107,8 @@
         {
           "path": "src/context/index.ts",
           "lines": [
-            126,
-            145
+            353,
+            353
           ],
           "quote": "standing: rule.label === \"confirmed\" ? \"intent\" : rule.label === \"observed\" ? \"behavior\" : \"disputed\","
         },
@@ -137,7 +137,7 @@
     },
     "REV-08": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:04.519Z",
       "model": null,
       "digest": "sha256:a10230641197e775760055633cf4799c99b1a8480bbca8aff3f8076892c9d4e8",
@@ -153,8 +153,8 @@
         {
           "path": "src/review/model.ts",
           "lines": [
-            183,
-            190
+            187,
+            194
           ],
           "quote": "add(model.totals.rules.awaitingReview, \"rule awaiting review\", \"rules awaiting review\");"
         }
@@ -179,7 +179,7 @@
     },
     "REV-09": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:04.797Z",
       "model": null,
       "digest": "sha256:9c1b2ced13c3de98c3b3578321423eb7aa1ed1fea59e40bd333962d84a8bcae3",
@@ -187,8 +187,8 @@
         {
           "path": "src/cli/main.ts",
           "lines": [
-            106,
-            130
+            147,
+            147
           ],
           "quote": "if (e instanceof UsageError) return fail(EXIT_USAGE, \"usage\", e.message, `Usage: ${command.usage}`);"
         },

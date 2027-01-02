@@ -103,7 +103,8 @@ test("UI-01: the requirements list is what `speckeeper requirements --json` prin
   const cases: [string, string[]][] = [
     ["", []],
     ["?status=unimplemented", ["--status", "unimplemented"]],
-    ["?status=verified,stale&label=observed", ["--status", "verified", "--status", "stale", "--label", "observed"]],
+    ["?status=test-named,stale&label=observed", ["--status", "test-named", "--status", "stale", "--label", "observed"]],
+    ["?status=verified", ["--status", "test-named"]],
     ["?origin=hand&document=combat.weapons", ["--origin", "hand", "--document", "combat.weapons"]],
     ["?text=overheats+five", ["--text", "overheats five"]],
     ["?tag=feature%3Dlasers&tag=feature%3Dheat", ["--tag", "feature=lasers", "--tag", "feature=heat"]],
@@ -115,10 +116,10 @@ test("UI-01: the requirements list is what `speckeeper requirements --json` prin
     assert.deepEqual((await list(t, query)).model, expected, `the list for ${query || "no filter"}`);
   }
   const all = await list(t);
-  assert.deepEqual([all.model.counts.total, all.model.counts.status, all.model.matched], [4, { verified: 3, unimplemented: 1 }, 4]);
+  assert.deepEqual([all.model.counts.total, all.model.counts.status, all.model.matched], [4, { "test-named": 3, unimplemented: 1 }, 4]);
   // Label and status are two fields, and the words for a status never say that a test passes (REV-05).
-  assert.deepEqual(all.model.requirements.map((r) => [r.ruleId, r.label, r.status]), [["HIT-01", "observed", "verified"], ["LASER-01", "confirmed", "verified"], ["AUTOCANNON-01", "observed", "verified"], ["OVERHEAT-01", "confirmed", "unimplemented"]]);
-  assert.deepEqual(all.statuses.map((s) => [s.tag, s.phrase]), [["unimplemented", "not implemented"], ["implemented", "implemented, no test recorded"], ["verified", NOT_RUN], ["stale", "citation stale"]]);
+  assert.deepEqual(all.model.requirements.map((r) => [r.ruleId, r.label, r.status]), [["HIT-01", "observed", "test-named"], ["LASER-01", "confirmed", "test-named"], ["AUTOCANNON-01", "observed", "test-named"], ["OVERHEAT-01", "confirmed", "unimplemented"]]);
+  assert.deepEqual(all.statuses.map((s) => [s.tag, s.phrase]), [["unimplemented", "not implemented"], ["implemented", "implemented, no test recorded"], ["test-named", NOT_RUN], ["stale", "citation stale"]]);
   assert.ok(!/pass/i.test(JSON.stringify(all.statuses.map((s) => s.phrase))));
   assert.deepEqual(all.links[OVERHEAT], { docKey: "combat.weapons", ruleKey: "OVERHEAT-01" });
   assert.deepEqual(all.documents.map((d) => [d.id, d.path, d.rules]), [["combat.weapons", SPEC, 4]]);
@@ -127,7 +128,7 @@ test("UI-01: the requirements list is what `speckeeper requirements --json` prin
   const grouped = await cli<{ groupedBy: unknown }>(dir, "requirements", "--group-by", "feature", "--label", "confirmed");
   const board = await list(t, "?groupBy=feature&label=confirmed");
   assert.deepEqual(board.grouped, grouped.groupedBy);
-  assert.deepEqual(board.grouped!.groups.map((g) => [g.value, g.rules, g.status]), [["heat", 1, { unimplemented: 1 }], ["lasers", 1, { verified: 1 }], [null, 0, {}]]);
+  assert.deepEqual(board.grouped!.groups.map((g) => [g.value, g.rules, g.status]), [["heat", 1, { unimplemented: 1 }], ["lasers", 1, { "test-named": 1 }], [null, 0, {}]]);
 
   for (const bad of ["?label=nonsense", "?tag=feature", "?groupBy=Not%20A%20Key", "?untagged=%3D"]) {
     assert.equal((await t.get(`${API.requirements}${bad}`)).status, 400, bad);
@@ -140,18 +141,18 @@ test("UI-07: status shows beside the label in the reader's rules, and in documen
   await add(t, overheat);
   const { document } = DocumentResponseSchema.parse((await t.get(`${API.document}?key=combat.weapons`)).body);
   assert.deepEqual(document.rules.map((r) => [r.id, r.label, r.implementation?.status, r.implementation?.phrase]), [
-    ["HIT-01", "observed", "verified", NOT_RUN],
-    ["LASER-01", "confirmed", "verified", NOT_RUN],
-    ["AUTOCANNON-01", "observed", "verified", NOT_RUN],
+    ["HIT-01", "observed", "test-named", NOT_RUN],
+    ["LASER-01", "confirmed", "test-named", NOT_RUN],
+    ["AUTOCANNON-01", "observed", "test-named", NOT_RUN],
     ["OVERHEAT-01", "confirmed", "unimplemented", "not implemented"],
   ]);
-  assert.deepEqual(document.statusCounts, { verified: 3, unimplemented: 1 });
+  assert.deepEqual(document.statusCounts, { "test-named": 3, unimplemented: 1 });
   const laser = document.rules[1]!.implementation!;
   assert.deepEqual([laser.code.map((c) => [c.path, c.state]), laser.tests.map((x) => x.state), laser.origin], [[[CODE, "found"]], ["found"], "document"]);
   const summary = ProjectSummarySchema.parse((await t.get(API.project)).body);
-  assert.deepEqual([summary.totals.status, summary.groups[0]!.documents[0]!.statusCounts], [{ verified: 3, unimplemented: 1 }, { verified: 3, unimplemented: 1 }]);
+  assert.deepEqual([summary.totals.status, summary.groups[0]!.documents[0]!.statusCounts], [{ "test-named": 3, unimplemented: 1 }, { "test-named": 3, unimplemented: 1 }]);
   const { projects } = ProjectListResponseSchema.parse((await t.get(API.projects)).body);
-  assert.deepEqual(projects[0]!.totals!.status, { verified: 3, unimplemented: 1 });
+  assert.deepEqual(projects[0]!.totals!.status, { "test-named": 3, unimplemented: 1 });
   // The review model the inbox serves is still exactly `status --json`: status lives beside it, never inside.
   const inbox = InboxResponseSchema.parse((await t.get(API.inbox)).body);
   const { command: _, ok: __, ...review } = await cli<Record<string, unknown>>(dir, "status");
@@ -230,17 +231,17 @@ test("marking implemented checks every reference first: refused with the reason,
   assert.deepEqual([detail.rule?.evidence?.sources[0]?.excerpt?.startLine, detail.rule?.evidence?.sources[0]?.excerpt?.quoteLines, detail.rule?.implementation?.status], [14, [16], "implemented"]);
   assert.deepEqual(detail.actions.map((a) => [a.command, a.what]), [["implement", "cited"]]);
 
-  // With a named test: verified, in words that never say it passes.
+  // With a named test: test-named, in words that never say it passes.
   const tested = await implement(t, { address: OVERHEAT, tests: [{ path: TESTS, name: "missed laser deals no damage" }] });
-  assert.deepEqual([tested.status, tested.phrase], ["verified", NOT_RUN]);
+  assert.deepEqual([tested.status, tested.phrase], ["test-named", NOT_RUN]);
   detail = await one(t, OVERHEAT);
-  assert.deepEqual([detail.requirement.status, detail.phrase, detail.requirement.tests], ["verified", NOT_RUN, [{ path: TESTS, name: "missed laser deals no damage", state: "found" }]]);
+  assert.deepEqual([detail.requirement.status, detail.phrase, detail.requirement.tests], ["test-named", NOT_RUN, [{ path: TESTS, name: "missed laser deals no damage", state: "found" }]]);
   assert.ok(!/\bpass/i.test(JSON.stringify([tested, detail.phrase, detail.requirement.notes])));
 
   // Code only in the working tree: said so, and no commit is claimed.
   put(dir, { "src/combat/heat.ts": "export const MAX_SHOTS = 5;\n" });
   const fresh = await implement(t, { address: OVERHEAT, code: [{ path: "src/combat/heat.ts", lines: [1, 1], quote: "export const MAX_SHOTS = 5;" }] });
-  assert.deepEqual([fresh.status, fresh.codeState], ["verified", { committed: false, commit: null }]);
+  assert.deepEqual([fresh.status, fresh.codeState], ["test-named", { committed: false, commit: null }]);
   detail = await one(t, OVERHEAT);
   assert.deepEqual([detail.requirement.codeState, detail.requirement.implemented?.commit, detail.requirement.commit], ["working-tree", null, "unknown"]);
 
@@ -250,11 +251,11 @@ test("marking implemented checks every reference first: refused with the reason,
   assert.deepEqual([detail.requirement.status, detail.requirement.code[0]!.state, detail.requirement.notes], ["stale", "missing", ["src/combat/heat.ts:1-1 no longer holds the cited quote"]]);
   assert.deepEqual((await list(t, "?status=stale")).model.requirements.map((r) => r.address), [OVERHEAT]);
   const reader = DocumentResponseSchema.parse((await t.get(`${API.document}?key=combat.weapons`)).body).document;
-  assert.deepEqual([reader.statusCounts, reader.rules.at(-1)!.implementation!.status], [{ verified: 3, stale: 1 }, "stale"]);
+  assert.deepEqual([reader.statusCounts, reader.rules.at(-1)!.implementation!.status], [{ "test-named": 3, stale: 1 }, "stale"]);
   // A quote that only moved is still implemented, and says where it is now.
   put(dir, { "src/combat/heat.ts": "// How many shots before it overheats.\nexport const MAX_SHOTS = 5;\n" });
   detail = await one(t, OVERHEAT);
-  assert.deepEqual([detail.requirement.status, detail.requirement.code[0]!.state, detail.requirement.code[0]!.now], ["verified", "moved", [2, 2]]);
+  assert.deepEqual([detail.requirement.status, detail.requirement.code[0]!.state, detail.requirement.code[0]!.now], ["test-named", "moved", [2, 2]]);
 
   // Clearing takes the citation back.
   const cleared = ImplementResponseSchema.parse((await t.post(API.clearImplementation, { address: OVERHEAT })).body);
@@ -395,7 +396,7 @@ test("UI-01: a requirement another process adds and marks implemented reaches an
   assert.ok(seen.includes("run:add:succeeded") && seen.includes("run:implement:succeeded"), seen.join(", "));
   // What the page then reads is what the other process wrote.
   const listed = RequirementsResponseSchema.parse(await get(`${API.requirements}?document=combat.weapons&text=overheats`));
-  assert.deepEqual(listed.model.requirements.map((r) => [r.address, r.label, r.status]), [[OVERHEAT, "confirmed", "verified"]]);
+  assert.deepEqual(listed.model.requirements.map((r) => [r.address, r.label, r.status]), [[OVERHEAT, "confirmed", "test-named"]]);
   assert.deepEqual(RunListResponseSchema.parse(await get(API.runs)).commands, ["add", "implement"]);
 });
 
@@ -407,8 +408,8 @@ test("the revision moves when a cited file changes, so a page shows stale withou
   writeFileSync(join(dir, CODE), readText(dir, CODE).replace(QUOTE, "target.health -= 2 * LASER_DAMAGE;"));
   const after = await list(t);
   assert.notEqual(after.revision, before);
-  assert.deepEqual(after.model.counts.status, { stale: 1, verified: 2 });
-  assert.deepEqual(ProjectSummarySchema.parse((await t.get(API.project)).body).totals.status, { stale: 1, verified: 2 });
+  assert.deepEqual(after.model.counts.status, { stale: 1, "test-named": 2 });
+  assert.deepEqual(ProjectSummarySchema.parse((await t.get(API.project)).body).totals.status, { stale: 1, "test-named": 2 });
   // A file nobody cites is not part of it.
   put(dir, { "src/other.ts": "export const OTHER = 1;\n" });
   assert.equal((await list(t)).revision, after.revision);
@@ -677,7 +678,7 @@ test("UI-05: the activity view offers the commands that have runs, the new ones 
   assert.ok(access.tools.some((x) => x.name === "list_projects" && !x.writes), "the tool that lists the projects is described too");
   // Every tool the MCP server offers, and which of them write: the page describes the server as it is.
   assert.deepEqual(access.tools.map((x) => x.name), TOOLS.map((x) => x.name));
-  assert.deepEqual(access.tools.filter((x) => x.writes).map((x) => x.name), ["add_requirement", "tag_requirements", "mark_implemented", "write_document", "add_requirements", "move_requirements", "remove_document", "record_decisions", "record_domain", "adopt_edits", "add_project"]);
+  assert.deepEqual(access.tools.filter((x) => x.writes).map((x) => x.name), ["add_requirement", "tag_requirements", "mark_implemented", "answer_slice", "write_document", "add_requirements", "move_requirements", "remove_document", "record_decisions", "record_domain", "adopt_edits", "add_project"]);
   assert.ok(access.tools.some((x) => x.name === "list_requirements" && !x.writes));
   assert.ok(access.cannot.length > 0 && access.cannot.every((c) => /^No tool /.test(c)));
   assert.deepEqual(access.runs.map((r) => [r.command, r.outcome]), [["mcp.add_requirement", "succeeded"]]);

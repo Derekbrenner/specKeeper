@@ -147,7 +147,8 @@ export function parseRoute(hash: string): Route {
     case "requirements": {
       const view = REQUIREMENT_VIEWS.find((v) => v === parts[1]) ?? "list";
       const list = (key: string): string[] => query.getAll(key).flatMap((v) => v.split(",")).map((v) => v.trim()).filter((v) => v !== "");
-      const status = list("status");
+      // `verified` is what `test-named` was called before: an old link still works (REQ-11).
+      const status = [...new Set(list("status").map((s) => (s === "verified" ? "test-named" : s)))];
       return {
         page: "requirements",
         view,

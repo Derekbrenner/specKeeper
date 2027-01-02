@@ -24,7 +24,7 @@ export interface StatusStyle {
 const KNOWN: Record<string, StatusStyle> = {
   unimplemented: { word: "Not implemented", icon: "todo", text: "text-muted", border: "border-dashed border-line-strong", fill: "bg-line-strong" },
   implemented: { word: "Implemented", icon: "code", text: "text-accent", border: "border-solid border-accent", fill: "bg-accent" },
-  verified: { word: "Test created", icon: "tested", text: "text-confirmed", border: "border-solid border-confirmed", fill: "bg-confirmed" },
+  "test-named": { word: "Test-named", icon: "tested", text: "text-confirmed", border: "border-solid border-confirmed", fill: "bg-confirmed" },
   stale: { word: "Stale", icon: "alert", text: "text-disputed", border: "border-double border-[3px] border-disputed", fill: "bg-disputed" },
 };
 
@@ -36,12 +36,12 @@ export function statusStyle(tag: string): StatusStyle {
 export const STATUS_PHRASES: Record<string, string> = {
   unimplemented: "not implemented",
   implemented: "implemented, no test recorded",
-  verified: "implemented, test created (not run)",
+  "test-named": "implemented, test created (not run)",
   stale: "citation stale",
 };
 
 /** The order statuses are listed in: what is left to do first. */
-export const STATUS_ORDER = ["unimplemented", "stale", "implemented", "verified"];
+export const STATUS_ORDER = ["unimplemented", "stale", "implemented", "test-named"];
 export function orderStatuses(tags: readonly string[]): string[] {
   return [...STATUS_ORDER.filter((t) => tags.includes(t)), ...tags.filter((t) => !STATUS_ORDER.includes(t))];
 }

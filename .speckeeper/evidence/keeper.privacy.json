@@ -4,7 +4,7 @@
   "rules": {
     "PRV-02": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:24:15.203Z",
       "model": null,
       "digest": "sha256:49d89930762ca7028c3358935eaed9e308fa2ca2764df8ca6e2b6c922d431598",
@@ -20,8 +20,8 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            370,
-            400
+            1189,
+            1189
           ],
           "quote": "return end(\"declined\", OFFLINE_REASON);"
         }
@@ -50,7 +50,7 @@
     },
     "PRV-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:24:15.335Z",
       "model": null,
       "digest": "sha256:1e5dacefb8facd178686e7c2266f06dfc8d8daa4fe7fd04dd4dbc845770ab16d",
@@ -58,8 +58,8 @@
         {
           "path": "src/model/prompts.ts",
           "lines": [
-            102,
-            108
+            181,
+            181
           ],
           "quote": "return `<${name}-${nonce}${extra}>\\n${content}\\n</${name}-${nonce}>`;"
         },
@@ -138,7 +138,7 @@
     },
     "PRV-07": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:24:15.593Z",
       "model": null,
       "digest": "sha256:e4392f77407f4e4d01c5b7c3c3b1610cef99f3ca18b1dbe3154be853960fc6b4",
@@ -162,8 +162,8 @@
         {
           "path": "src/server/index.ts",
           "lines": [
-            112,
-            120
+            120,
+            128
           ],
           "quote": "await app.listen({ port, host: LOOPBACK });"
         }
@@ -243,7 +243,7 @@
     },
     "PRV-09": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:36:59.884Z",
       "model": null,
       "digest": "sha256:a1407d42404fcab4e3d4bd5ebf5285890be3c308c312e91d3a29d7412094c072",
@@ -267,8 +267,8 @@
         {
           "path": "src/describe/index.ts",
           "lines": [
-            394,
-            395
+            404,
+            404
           ],
           "quote": "const approved = options.yes === true || (options.approve !== undefined && (await options.approve(statement)));"
         }

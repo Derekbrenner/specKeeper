@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "plans": {
+    "2027-01-01-build-upkeep": {
+      "1": {
+        "decisions": "recorded",
+        "domain": "recorded",
+        "by": "person",
+        "tool": "plans",
+        "time": "2027-01-02T08:25:54.253Z"
+      },
+      "2": {
+        "decisions": "recorded",
+        "domain": "recorded",
+        "by": "person",
+        "tool": "plans",
+        "time": "2027-01-02T08:25:54.776Z"
+      },
+      "3": {
+        "decisions": "recorded",
+        "domain": "recorded",
+        "by": "person",
+        "tool": "plans",
+        "time": "2027-01-02T08:25:55.296Z"
+      },
+      "4": {
+        "decisions": "none",
+        "domain": "none",
+        "by": "person",
+        "tool": "plans",
+        "time": "2027-01-02T08:25:55.813Z",
+        "note": "The model's derived status already read test-named; the choices were in the plan."
+      },
+      "5": {
+        "decisions": "recorded",
+        "domain": "none",
+        "by": "person",
+        "tool": "plans",
+        "time": "2027-01-02T08:25:56.363Z"
+      }
+    }
+  }
+}

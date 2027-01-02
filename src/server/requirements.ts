@@ -481,7 +481,7 @@ const BIN = LAUNCHER;
 /** What no tool of the MCP server does. Each line is true of src/mcp/tools.ts and the actions it calls. */
 const CANNOT = [
   "No tool calls a model or sends code anywhere: they read the spec and evidence files and write to them.",
-  "No tool runs code, tests or shell commands. A named test is looked for by name in its file and never run, so \"verified\" means \"implemented, test created (not run)\".",
+  "No tool runs code, tests or shell commands. A named test is looked for by name in its file and never run, so \"test-named\" means \"implemented, test created (not run)\".",
   "No tool commits, stages or changes Git state, and none edits your code: they write only spec files and .speckeeper/evidence/.",
   "No tool confirms, rejects or rewords a rule, or settles a dispute. Those decisions stay with you, here or in a terminal.",
   "No tool marks an observed or a disputed rule implemented, and none records a citation whose file, lines or quote do not hold.",

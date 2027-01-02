@@ -4,7 +4,7 @@
   "rules": {
     "ADOPT-01": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.777Z",
       "model": null,
       "digest": "sha256:4ea3a7c07f69d596b240f4cd199fc0b9b30e8bfa3b59a2644cc177b8aff88cd6",
@@ -12,24 +12,24 @@
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            161,
-            163
+            294,
+            294
           ],
           "quote": "return { ...empty, ok: errors.length === 0, clean: true, errors"
         },
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            182,
-            191
+            320,
+            320
           ],
           "quote": "operation: { op: \"allocate-ids\" as const }"
         },
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            269,
-            282
+            423,
+            423
           ],
           "quote": "for (const u of added) put(u.document, u.rule.id!"
         }
@@ -54,7 +54,7 @@
     },
     "ADOPT-02": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.777Z",
       "model": null,
       "digest": "sha256:a342571e5cc89b160cd127d37c5ae020f3e85974c0b5467b63ee5b12d20bfb65",
@@ -62,24 +62,24 @@
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            216,
-            231
+            355,
+            355
           ],
           "quote": "if (exact.length === 1 && rivals.length === 0) {"
         },
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            202,
-            211
+            284,
+            284
           ],
           "quote": "const told = carry.get(o.address);"
         },
         {
           "path": "src/cli/adopt.ts",
           "lines": [
-            45,
-            49
+            63,
+            63
           ],
           "quote": "--carry takes <old address>=<new address>"
         }
@@ -100,7 +100,7 @@
     },
     "ADOPT-03": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.777Z",
       "model": null,
       "digest": "sha256:0ebafa9f6363107fc67093ab0ef68a2c6f447f77769fb7fb27a4f7a8b79a158c",
@@ -108,16 +108,16 @@
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            99,
-            99
+            147,
+            147
           ],
           "quote": "!set.readOnlyPaths.has(d.path)"
         },
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            330,
-            331
+            495,
+            495
           ],
           "quote": "ok: errors.length === 0 && failed.length === 0 && unreconciled.length === 0,"
         }
@@ -138,7 +138,7 @@
     },
     "ADOPT-04": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.777Z",
       "model": null,
       "digest": "sha256:8463516465a75943bd048547d35bfa270c39f7da01b7b6e88e609aee03b5d047",
@@ -146,8 +146,8 @@
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            164,
-            173
+            297,
+            297
           ],
           "quote": "dry run: nothing was written. New and removed rules are listed before any is matched as moved"
         }
@@ -176,16 +176,16 @@
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            132,
-            144
+            263,
+            263
           ],
           "quote": "ok: errors === 0,"
         },
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            114,
-            117
+            144,
+            144
           ],
           "quote": "say(\"no-decisions\", record.document"
         }
@@ -206,7 +206,7 @@
     },
     "BATCH-01": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.379Z",
       "model": null,
       "digest": "sha256:b9183f1bbfa40dde23d5a71c8a995632620baada6a10f847a3201a0576850aa0",
@@ -214,16 +214,16 @@
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            128,
-            132
+            134,
+            134
           ],
           "quote": "await checkCitations(project, r.code ?? [], r.tests ?? [])"
         },
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            81,
-            82
+            83,
+            83
           ],
           "quote": "const label = basis === \"code\" ? \"observed\" : \"confirmed\";"
         }
@@ -244,7 +244,7 @@
     },
     "BATCH-02": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.379Z",
       "model": null,
       "digest": "sha256:b702cb9973659fb3bbdda4f5d4576406e7006aa03aa1dda98fe2954934b2b3a2",
@@ -252,8 +252,8 @@
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            136,
-            139
+            141,
+            141
           ],
           "quote": "basis is request, so the requirement starts unimplemented and cites nothing"
         }
@@ -274,7 +274,7 @@
     },
     "BATCH-03": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.379Z",
       "model": null,
       "digest": "sha256:a6bc5a071c482b67053aad70f4ad9b4f5d2a8fe4afe12cb5b03e8b3785f9abe5",
@@ -290,8 +290,8 @@
         {
           "path": "src/mcp/authoring.ts",
           "lines": [
-            285,
-            298
+            539,
+            539
           ],
           "quote": "if (report.written === 0) throw refusal("
         }
@@ -312,7 +312,7 @@
     },
     "BATCH-04": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.379Z",
       "model": null,
       "digest": "sha256:3011046bff7bb503ddaeb3dd91aacfa0f6739494f0168a4a895016357017ce6b",
@@ -328,8 +328,8 @@
         {
           "path": "src/authoring/documents.ts",
           "lines": [
-            107,
-            113
+            117,
+            117
           ],
           "quote": "{ refined_by: by }"
         }
@@ -358,8 +358,8 @@
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            148,
-            149
+            152,
+            152
           ],
           "quote": "const place = r.subsection === undefined ? {} : { subsection: r.subsection, ...(r.description === undefined ? {} : { description: r.description }) };"
         },
@@ -374,8 +374,8 @@
         {
           "path": "src/requirements/actions.ts",
           "lines": [
-            181,
-            181
+            178,
+            178
           ],
           "quote": "...(subsection === undefined ? {} : { subsection }), ...(description === undefined ? {} : { description })"
         }
@@ -404,7 +404,7 @@
     },
     "DECIDE-01": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.777Z",
       "model": null,
       "digest": "sha256:8c6c23ed9c90a783ac1c796ecd0b7f899c683265b509b309466a0a7a1d598d9f",
@@ -420,8 +420,8 @@
         {
           "path": "src/authoring/decisions.ts",
           "lines": [
-            324,
-            325
+            328,
+            328
           ],
           "quote": "the choice today, why, what depends on it and where to change it"
         },
@@ -450,7 +450,7 @@
     },
     "DECIDE-02": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.777Z",
       "model": null,
       "digest": "sha256:3a51bd3d16539161ad3ffe4d64fa14485347cffe8cc01f4672a1990ff8bc7036",
@@ -466,8 +466,8 @@
         {
           "path": "src/authoring/decisions.ts",
           "lines": [
-            344,
-            347
+            348,
+            348
           ],
           "quote": "if (refused.length > 0) {"
         }
@@ -504,24 +504,24 @@
         {
           "path": "src/cli/guide.ts",
           "lines": [
-            11,
-            15
+            22,
+            22
           ],
           "quote": "playbook: PLAYBOOK }, null, 2) + \"\\n\" : PLAYBOOK);"
         },
         {
           "path": "src/mcp/authoring.ts",
           "lines": [
-            190,
-            196
+            441,
+            441
           ],
           "quote": "playbook: PLAYBOOK,"
         },
         {
           "path": "src/guide/index.ts",
           "lines": [
-            26,
-            29
+            48,
+            48
           ],
           "quote": "return `${PLAYBOOK}\\n---\\n\\nDocument this project now"
         }
@@ -550,8 +550,8 @@
         {
           "path": "src/mcp/authoring.ts",
           "lines": [
-            190,
-            210
+            443,
+            443
           ],
           "quote": "set_up: found.configured,"
         },
@@ -596,16 +596,16 @@
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            241,
-            259
+            260,
+            260
           ],
           "quote": "evidence: carried as EvidenceDraft"
         },
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            271,
-            274
+            287,
+            287
           ],
           "quote": "run.moved(moves.filter("
         },
@@ -638,7 +638,7 @@
     },
     "MOVE-02": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.777Z",
       "model": null,
       "digest": "sha256:48d29733224b24a1855c7591bff227005b4b72712d516fa8efa69014160d225f",
@@ -646,16 +646,16 @@
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            214,
-            235
+            249,
+            249
           ],
           "quote": "if (problems.length > 0) return report(await nothing(), { problems, message: `nothing was moved:"
         },
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            278,
-            281
+            294,
+            294
           ],
           "quote": "still names ${from} in its text; it is ${to} now"
         }
@@ -740,32 +740,32 @@
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            161,
-            165
+            179,
+            179
           ],
           "quote": "say(\"no-domain-document\", null,"
         },
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            174,
-            176
+            189,
+            189
           ],
           "quote": "for (const { mention, canonical } of aliasDrift(findMentions(rule.text, domain.vocabulary).mentions)) {"
         },
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            179,
-            182
+            194,
+            194
           ],
           "quote": "for (const { concept, axis, values } of unreachableStates(domain.model)) {"
         },
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            183,
-            186
+            204,
+            204
           ],
           "quote": "if (inForce !== null && inForce !== address) say(\"superseded-model-rule\","
         }
@@ -855,7 +855,7 @@
     },
     "PROSE-01": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.379Z",
       "model": null,
       "digest": "sha256:b770df0746b583313b8e69de4f71b8d20fee067b0c3b6b56d1ab5562151ec43f",
@@ -863,16 +863,16 @@
         {
           "path": "src/authoring/documents.ts",
           "lines": [
-            168,
-            178
+            190,
+            190
           ],
           "quote": "op: \"set-section\", heading: s.heading, body: s.body"
         },
         {
           "path": "src/authoring/documents.ts",
           "lines": [
-            157,
-            157
+            167,
+            167
           ],
           "quote": "and a new document needs a title"
         }
@@ -893,7 +893,7 @@
     },
     "PROSE-02": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.379Z",
       "model": null,
       "digest": "sha256:0d335edffd713a33a1ed4c2701228132c00729c39fcbaec2f26041eab81e2529",
@@ -901,16 +901,16 @@
         {
           "path": "src/edits/operations.ts",
           "lines": [
-            201,
-            208
+            241,
+            241
           ],
           "quote": "Requirements, Examples and History hold rules and are changed only by operations on rules"
         },
         {
           "path": "src/authoring/documents.ts",
           "lines": [
-            161,
-            164
+            179,
+            179
           ],
           "quote": "in the decisions document has a fixed shape; record entries with record_decisions"
         }
@@ -931,7 +931,7 @@
     },
     "PROSE-03": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:09.379Z",
       "model": null,
       "digest": "sha256:574efdb925fa9b2416a00cda38aa1d54e864c8647c9c1ee341208840e39d8151",
@@ -939,16 +939,16 @@
         {
           "path": "src/authoring/documents.ts",
           "lines": [
-            211,
-            213
+            232,
+            232
           ],
           "quote": "if (linking.length > 0) return report(await nothing()"
         },
         {
           "path": "src/write/plan.ts",
           "lines": [
-            193,
-            193
+            208,
+            208
           ],
           "quote": "if (inForce > 0) return { ok: false, reason: \"has-rules\""
         }

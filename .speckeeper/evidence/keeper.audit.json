@@ -42,7 +42,7 @@
     },
     "AUDIT-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:f1583460dd4776e7bd529895b446969db4962cf0e02f82d5f489a872e04892fa",
@@ -50,16 +50,16 @@
         {
           "path": "src/pipeline/audit.ts",
           "lines": [
-            494,
-            494
+            519,
+            519
           ],
           "quote": "if (options.yes) approval(\"not-required\");"
         },
         {
           "path": "src/pipeline/audit.ts",
           "lines": [
-            533,
-            537
+            668,
+            668
           ],
           "quote": "return end(\"dry-run\", \"dry run: nothing was written\");"
         }
@@ -87,7 +87,7 @@
     },
     "AUDIT-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:9646d9739ae851bb121d54fd304498ed565b02a10a2c93a9986828d7f8c969aa",
@@ -95,8 +95,8 @@
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            457,
-            457
+            459,
+            459
           ],
           "quote": "sources: distinct(filled.flatMap((p) => p.sources), sourceKey)"
         }
@@ -128,7 +128,7 @@
     },
     "AUDIT-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:4a0f315b3dbb471c20cb929c3ecebf8b7f0fd80a23d0b200805395c90e3fc447",
@@ -136,8 +136,8 @@
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            842,
-            845
+            910,
+            910
           ],
           "quote": "for (const r of all) for (const value of lostValues([r.item.text, ...r.examples].join(\"\\n\"), remaining)) lost.set(value, [...(lost.get(value) ?? []), r.address]);"
         }
@@ -169,7 +169,7 @@
     },
     "AUDIT-05": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:4bd86fd1d70d7ba36a0aaccf5e8e74f1ad375f2892e5a886da5db74494a989a4",
@@ -177,16 +177,16 @@
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            710,
-            710
+            713,
+            713
           ],
           "quote": "home.out.push(cut);"
         },
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            728,
-            728
+            734,
+            734
           ],
           "quote": "taker.paths = [...new Set([...taker.paths, ...(d.document.meta!.paths ?? [])])];"
         }
@@ -218,7 +218,7 @@
     },
     "AUDIT-06": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T00:39:41.400Z",
       "model": null,
       "digest": "sha256:6b14abc0a4c37c9dc08b36508342a7ddefa167229c97ed1705011377a80624e4",
@@ -226,24 +226,24 @@
         {
           "path": "src/model/audit.ts",
           "lines": [
-            147,
-            147
+            154,
+            154
           ],
           "quote": "not-behavior: anything else that nobody who wanted this product would have asked for, because whoever built it was free to decide it."
         },
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            693,
-            693
+            695,
+            695
           ],
           "quote": "operation: { op: \"remove\", id: g.rule.id, expectLabel: \"observed\" }"
         },
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            800,
-            800
+            855,
+            855
           ],
           "quote": "w.reject.push({ ...r, id: r.id === null ? null : (ids.get(r.id) ?? r.id) });"
         }
@@ -293,7 +293,7 @@
     },
     "AUDIT-07": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:4e323a857ecbde3825d18851415158b40dd55fdc3969173bfea6f5be57ce80b7",
@@ -301,16 +301,16 @@
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            341,
-            344
+            345,
+            345
           ],
           "quote": "if (!shown) { drop("
         },
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            829,
-            829
+            894,
+            894
           ],
           "quote": "questions.set(a.at, { title, question: a.question, today: a.today, rules, document: decisionsId, recorded: true });"
         }
@@ -342,7 +342,7 @@
     },
     "AUDIT-08": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:d6616436f14152976dbb22d08b52483a6e062502e981b53cc222f24b509344ea",
@@ -358,8 +358,8 @@
         {
           "path": "src/pipeline/audit-plan.ts",
           "lines": [
-            998,
-            998
+            1116,
+            1116
           ],
           "quote": "broken(r.address, \"changes\");"
         }
@@ -391,7 +391,7 @@
     },
     "AUDIT-09": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:472fff5f7dfbee2ee424f61572131125311de388f5eccee9298c154f632e1bfe",
@@ -407,8 +407,8 @@
         {
           "path": "src/pipeline/audit.ts",
           "lines": [
-            392,
-            392
+            398,
+            398
           ],
           "quote": "restoreFiles(project, copy, new Set(group.files.map((f) => f.path)));"
         }
@@ -542,7 +542,7 @@
     },
     "AUDIT-12": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:db72bcf571300891d1c0a4c2108ff39ee0127e490ee762f519c0b846d04488da",
@@ -550,8 +550,8 @@
         {
           "path": "src/pipeline/audit.ts",
           "lines": [
-            478,
-            479
+            501,
+            501
           ],
           "quote": "part: [i + 1, parts.length]"
         },
@@ -587,7 +587,7 @@
     },
     "AUDIT-13": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.197Z",
       "model": null,
       "digest": "sha256:2ef9dc60e18679b0c032f29a36a8d14a48bd5de88518e3bf070b5d863b67190f",
@@ -595,8 +595,8 @@
         {
           "path": "src/pipeline/audit.ts",
           "lines": [
-            545,
-            545
+            684,
+            684
           ],
           "quote": "\"unchanged: nothing needed correcting\""
         }
@@ -624,7 +624,7 @@
     },
     "AUDIT-14": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T00:39:41.400Z",
       "model": null,
       "digest": "sha256:e7aa338e4f2b787f154751dcddc726902be116523e00145dd318c7c6b3232404",
@@ -632,8 +632,8 @@
         {
           "path": "src/model/audit.ts",
           "lines": [
-            144,
-            144
+            151,
+            151
           ],
           "quote": "and so do rules that each state a detail of one capability: the one that stays then states the capability."
         }

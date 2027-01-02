@@ -363,7 +363,7 @@ function Board({ route, revision }: { route: RequirementsRoute; revision: string
               <ul className="mt-3 space-y-2" aria-label={`Groups by ${by}`}>
                 {grouped.groups.map((g) => {
                   const href = formatRoute({ ...ALL_REQUIREMENTS, status: route.status, label: route.label, tags: g.value === null ? [] : [`${by}=${g.value}`], untagged: g.value === null ? [by] : [] });
-                  const done = (g.status["implemented"] ?? 0) + (g.status["verified"] ?? 0);
+                  const done = (g.status["implemented"] ?? 0) + (g.status["test-named"] ?? 0);
                   return (
                     <li key={g.value ?? NONE} data-group={g.value ?? ""}>
                       <a href={href} className={`block rounded-lg border bg-surface px-4 py-3 no-underline hover:border-line-strong ${g.value === null ? "border-dashed border-line-strong" : "border-line"}`} title={g.value === null ? `Requirements with no ${by}` : `Requirements tagged ${by}=${g.value}`}>

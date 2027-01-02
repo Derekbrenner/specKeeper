@@ -1,6 +1,7 @@
 /** Plans in the workspace: the list, one plan, and an open page hearing of changes. No model is called. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { answerSlice } from "../../src/plans/index.ts";
 import { API, projectApi } from "../../src/server/shared/api.ts";
 import { PlanDetailResponseSchema, PlanListResponseSchema } from "../../src/server/shared/model.ts";
 import { HIT, LASER, PROJECT_TOML, documented, fixtureText } from "../documented.ts";
@@ -49,7 +50,7 @@ test("one plan has its slices with the rules' wording, status and page, and its 
   const { plan } = await detail(testApp(dir), "2026-12-29-overheat");
   assert.deepEqual(plan.slices[0]!.rules.map((r) => [r.address, r.label, r.status, r.link]), [
     [OVERHEAT, "confirmed", "unimplemented", { docKey: "combat.weapons", ruleKey: "OVERHEAT-01" }],
-    [LASER, "confirmed", "verified", { docKey: "combat.weapons", ruleKey: "LASER-01" }],
+    [LASER, "confirmed", "test-named", { docKey: "combat.weapons", ruleKey: "LASER-01" }],
   ]);
   assert.equal(plan.slices[0]!.rules[0]!.text, "A laser overheats after five shots in a row.");
   const text = JSON.stringify(plan.rich);
@@ -57,6 +58,24 @@ test("one plan has its slices with the rules' wording, status and page, and its 
   assert.match(text, /"kind":"missing-rule"/);
   assert.match(text, /"t":"raw","v":"<script>"/);
   assert.deepEqual(tree(dir), before);
+});
+
+test("VIEW-06, BUILD-09: a slice has its counts and its answer, a plan how many are unanswered, and an open page hears of an answer", async () => {
+  const cited = TEXT.replace(`${OVERHEAT}, `, "");
+  const t = testApp(await project({ [PLAN]: `${TEXT.replace("## Risks", `### 2. Hits\n- Rules: ${LASER}\n\n## Risks`)}`, "plans/2026-01-02-done.md": cited.replace("approved", "done 2026-01-09").replace("2026-12-29", "2026-01-02") }), { pollMs: 25 });
+  const slices = async (name: string) => (await detail(t, name)).plan.slices.map((s) => [s.implemented, s.total, s.answer]);
+  assert.deepEqual((await list(t)).plans.map((p) => p.unanswered), [1, 0]);
+  assert.deepEqual(await slices("2026-12-29-overheat"), [[1, 2, null], [1, 1, "unanswered"]]);
+  assert.deepEqual(await slices("2026-01-02-done"), [[1, 1, null]], "nobody is asked about a plan that is done");
+
+  const { workspace } = await t.host.open(t.id);
+  const { revision } = await list(t);
+  await answerSlice(workspace.location as never, { plan: "2026-12-29-overheat", slice: 2, decisions: "recorded", domain: "none", note: "Hits." });
+  const after = await list(t);
+  assert.notEqual(after.revision, revision, "an open page asks again");
+  assert.equal(after.plans[0]!.unanswered, 0);
+  const answer = (await detail(t, "2026-12-29-overheat")).plan.slices[1]!.answer;
+  assert.deepEqual({ ...(answer as object), time: null }, { decisions: "recorded", domain: "none", time: null, note: "Hits." });
 });
 
 test("a plan whose rule was replaced links to both, and a file that is no plan is shown with what is wrong", async () => {

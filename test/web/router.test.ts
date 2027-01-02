@@ -51,9 +51,11 @@ test("requirements routes: the work list opens on what is not implemented, and e
   // The board counts every status unless told otherwise.
   assert.deepEqual((parseRoute("#/requirements/board") as typeof list).status, []);
   assert.equal(formatRoute(parseRoute("#/requirements/board?by=layer")), "#/requirements/board?by=layer");
-  const full: Route = { ...list, status: ["stale", "verified"], label: ["confirmed"], origin: ["agent"], document: ["combat.weapons"], tags: ["feature=lasers & more", "layer=sim"], untagged: ["owner"], text: "five shots", rule: "combat.weapons#LASER-01", implement: true };
+  const full: Route = { ...list, status: ["stale", "test-named"], label: ["confirmed"], origin: ["agent"], document: ["combat.weapons"], tags: ["feature=lasers & more", "layer=sim"], untagged: ["owner"], text: "five shots", rule: "combat.weapons#LASER-01", implement: true };
   assert.deepEqual(parseRoute(formatRoute(full)), full);
   for (const view of ["add", "copy", "session", "agent"]) assert.equal(formatRoute(parseRoute(`#/requirements/${view}`)), `#/requirements/${view}`);
+  // A link from before the status was renamed (REQ-11).
+  assert.deepEqual((parseRoute("#/requirements?status=verified,stale") as typeof list).status, ["test-named", "stale"]);
   // Nothing in a fragment becomes anything but a filter value.
   assert.deepEqual((parseRoute("#/requirements/nonsense?tag=novalue&do=implement") as typeof list), { ...list });
 });

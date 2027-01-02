@@ -105,7 +105,7 @@
     },
     "APP-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:51.091Z",
       "model": null,
       "digest": "sha256:6c6c8d2767317159b28defc2da348102cae37e334b6fe100914306912bdeeb4e",
@@ -113,16 +113,16 @@
         {
           "path": "src/edits/apply.ts",
           "lines": [
-            225,
-            240
+            338,
+            338
           ],
           "quote": "appendItem(draft, \"examples\","
         },
         {
           "path": "src/edits/apply.ts",
           "lines": [
-            250,
-            268
+            388,
+            388
           ],
           "quote": "draft.splice(item.textSpan.start, item.textSpan.end - item.textSpan.start, gap + text);"
         }
@@ -151,7 +151,7 @@
     },
     "APP-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:51.220Z",
       "model": null,
       "digest": "sha256:d46196c17cceec39c2c7f3687a0f93e9ac466396ba30e804fb2d58e189c61870",
@@ -167,10 +167,10 @@
         {
           "path": "src/write/apply.ts",
           "lines": [
-            222,
+            245,
             245
           ],
-          "quote": "planDocument(change, read(plan.path), readEvidence, context)"
+          "quote": "planDocument(change, read(plan.path), readEvidence, contextOf(plan.path))"
         }
       ],
       "tests": [
@@ -184,10 +184,10 @@
         }
       ],
       "implemented": {
-        "commit": null,
+        "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:22:51.220Z",
+        "time": "2027-01-02T08:25:38.286Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -269,7 +269,7 @@
     },
     "APP-07": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.579Z",
       "model": null,
       "digest": "sha256:ca073f547b31182b61616a8c12c62241c63c688629900169aafca2d02c88ebc4",
@@ -277,16 +277,16 @@
         {
           "path": "src/write/apply.ts",
           "lines": [
-            143,
-            156
+            160,
+            160
           ],
           "quote": "if (own !== null && p.base !== null && sameAsOwn(own, p.path, p.base)) return true;"
         },
         {
           "path": "src/write/own.ts",
           "lines": [
-            33,
-            34
+            57,
+            57
           ],
           "quote": "own.get(path) === digest(bytes);"
         },

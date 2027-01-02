@@ -93,8 +93,8 @@
         {
           "path": "src/requirements/actions.ts",
           "lines": [
-            445,
-            445
+            447,
+            447
           ],
           "quote": "await repairBeside(project, { dryRun: options.dryRun, yes: options.yes, confirm: options.confirm, lock: options.lock, now: options.now });"
         },
@@ -117,8 +117,8 @@
         {
           "path": "src/cli/check.ts",
           "lines": [
-            143,
-            143
+            150,
+            150
           ],
           "quote": "await repairBeside(location, options);"
         }
@@ -187,7 +187,7 @@
     },
     "RENEW-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.200Z",
       "model": null,
       "digest": "sha256:012f09b2da41e95717a461fa718e3fa5a8040a659f760e04750c1fab68a0719d",
@@ -195,16 +195,16 @@
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            174,
-            174
+            184,
+            184
           ],
-          "quote": "r.status === \"stale\" && r.label !== \"disputed\""
+          "quote": "stale(r) && r.label !== \"disputed\""
         },
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            195,
-            195
+            214,
+            214
           ],
           "quote": "if (stale.length === 0) {"
         }
@@ -227,10 +227,10 @@
         "note": "Owner asked for citation renewal as a headless Sonnet job"
       },
       "implemented": {
-        "commit": null,
+        "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T18:29:29.890Z",
+        "time": "2027-01-02T08:25:38.500Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -277,7 +277,7 @@
     },
     "RENEW-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.200Z",
       "model": null,
       "digest": "sha256:53867891e42955c04e9e48987add9a151e6488ea0a35e4cd5458fb03e2dfbff3",
@@ -285,16 +285,16 @@
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            306,
-            306
+            326,
+            326
           ],
           "quote": "const checked = checkEvidence(sent, e);"
         },
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            317,
-            317
+            337,
+            337
           ],
           "quote": "const now = await checkCitations(project, sources, []);"
         }
@@ -326,7 +326,7 @@
     },
     "RENEW-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.200Z",
       "model": null,
       "digest": "sha256:8ca6279d475230196cba2ee94598c2547c673c54dd7ee1ad4faac250220e1d86",
@@ -334,8 +334,8 @@
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            295,
-            296
+            316,
+            316
           ],
           "quote": "settle(rule.address, answer.verdict, answer.reason);"
         }
@@ -363,7 +363,7 @@
     },
     "RENEW-05": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.200Z",
       "model": null,
       "digest": "sha256:4657ed5b599f35d106f4089e81efa831e9112b0fad3ebd9f0d1e41b819318f7a",
@@ -371,8 +371,8 @@
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            192,
-            192
+            208,
+            208
           ],
           "quote": "model: options.model ?? RENEW_MODEL"
         }
@@ -400,7 +400,7 @@
     },
     "RENEW-06": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:22:14.200Z",
       "model": null,
       "digest": "sha256:a2b5d582b8b158e3ad57fb00d178b592503a4448361840e09e0adc525066d34c",
@@ -408,16 +408,16 @@
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            235,
-            237
+            256,
+            256
           ],
           "quote": "approval(\"declined\");"
         },
         {
           "path": "src/pipeline/renew.ts",
           "lines": [
-            140,
-            140
+            146,
+            146
           ],
           "quote": "cannot be read: ${explainUnreadable(file.reason)}"
         }

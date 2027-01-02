@@ -31,7 +31,7 @@ const EXAMPLE = [
   "    kind: entity",
   "    aliases: [rule]",
   "    state: {label: [observed, confirmed, disputed]}",
-  "    derived: {status: [unimplemented, implemented, verified, stale]}",
+  "    derived: {status: [unimplemented, implemented, test-named, stale]}",
   "    invariants: [keeper.product#TRUST-02]",
 ].join("\n");
 
@@ -46,7 +46,7 @@ const FULL = [
   "    state:",
   "      label: [observed, confirmed, disputed]",
   "    derived:",
-  "      status: [unimplemented, implemented, verified, stale]",
+  "      status: [unimplemented, implemented, test-named, stale]",
   "    relations:",
   "      document: {to: document}",
   "      labels: {to: trust-label, cardinality: many, summary: every label it has had}",
@@ -100,7 +100,7 @@ test("ONT-01: the fenced yaml block under Model defines typed concepts, actors a
     { slug: "requirement", kind: "entity", name: "requirement", aliases: ["rule"] },
   );
   assert.deepEqual(requirement.state.map((a) => [a.name, a.values.map((v) => v.value)]), [["label", ["observed", "confirmed", "disputed"]]]);
-  assert.deepEqual(requirement.derived.map((a) => [a.name, a.values.map((v) => v.value)]), [["status", ["unimplemented", "implemented", "verified", "stale"]]]);
+  assert.deepEqual(requirement.derived.map((a) => [a.name, a.values.map((v) => v.value)]), [["status", ["unimplemented", "implemented", "test-named", "stale"]]]);
   assert.deepEqual(requirement.invariants.map((r) => r.value), ["keeper.product#TRUST-02"]);
   assert.equal(example.meta?.kind, "domain");
 

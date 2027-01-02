@@ -201,14 +201,14 @@
         ]
       },
       "plan": {
-        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "commit": "unknown",
         "time": "2027-01-02T07:54:01.899Z",
         "sources": [
           {
             "path": "src/plans/load.ts",
             "lines": [
-              190,
-              196
+              221,
+              227
             ],
             "quote": "const plans = found.plans.sort((a, b) => (key(a) < key(b) ? 1 : -1))"
           }
@@ -313,16 +313,16 @@
         ]
       },
       "slice": {
-        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
-        "time": "2027-01-02T07:54:01.899Z",
+        "commit": "unknown",
+        "time": "2027-01-02T08:26:17.588Z",
         "sources": [
           {
             "path": "src/plans/load.ts",
             "lines": [
-              157,
-              174
+              172,
+              178
             ],
-            "quote": "rules: addresses.map(find)"
+            "quote": "const rules = addresses.map(find);"
           }
         ]
       },
@@ -503,8 +503,8 @@
           {
             "path": "src/requirements/actions.ts",
             "lines": [
-              374,
-              393
+              396,
+              396
             ],
             "quote": "const checked = await checkCitations(project, code, tests);"
           }
@@ -567,14 +567,14 @@
         ]
       },
       "decline-approval": {
-        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
         "time": "2027-01-02T07:54:01.899Z",
         "sources": [
           {
             "path": "src/pipeline/renew.ts",
             "lines": [
-              239,
-              239
+              256,
+              256
             ],
             "quote": "approval(\"declined\");"
           }
@@ -763,14 +763,14 @@
         ]
       },
       "renew-citation": {
-        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
         "time": "2027-01-02T07:54:01.899Z",
         "sources": [
           {
             "path": "src/pipeline/renew.ts",
             "lines": [
-              320,
-              320
+              337,
+              337
             ],
             "quote": "const now = await checkCitations(project, sources, []);"
           }

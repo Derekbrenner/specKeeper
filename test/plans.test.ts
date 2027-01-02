@@ -101,7 +101,7 @@ test("a rule that is no longer in force says so: replaced and by which, retired,
     [AUTOCANNON, "retired", null, null],
     ["combat.weapons#NOPE-01", "unknown", null, null],
     ["no.such#RULE-01", "unknown", null, null],
-    [HIT, "in-force", null, "verified"],
+    [HIT, "in-force", null, "test-named"],
   ]);
   assert.equal(read.slices[0]!.rules[0]!.text, "A laser overheats after five shots in a row.");
   assert.deepEqual(read.progress, { total: 5, implemented: 1, unimplemented: 0, stale: 0, missing: 4 });
@@ -169,7 +169,7 @@ test("the command and the agent tool give the same plans and progress, and chang
   assert.deepEqual([listed["total"], listed["next_cursor"], listed["plans"][0].name, listed["plans"][0].rules], [2, "1", "2026-12-29-overheat", json.plans[0].progress]);
   assert.equal((await call({ cursor: "1" }))["plans"][0].name, "notes");
   const detail = (await call({ plan: "2026-12-29-overheat" }))["plan"];
-  assert.deepEqual(detail.slices.map((s: any) => s.rules.map((r: any) => [r.address, r.status])), [[[LASER, "verified"], [OVERHEAT, "unimplemented"]], [[HIT, "verified"], [LASER, "verified"]]]);
+  assert.deepEqual(detail.slices.map((s: any) => s.rules.map((r: any) => [r.address, r.status])), [[[LASER, "test-named"], [OVERHEAT, "unimplemented"]], [[HIT, "test-named"], [LASER, "test-named"]]]);
   assert.deepEqual([detail.unanswered_slices, detail.slices.map((s: any) => [s.implemented, s.total, s.answer])], [1, [[1, 2, null], [2, 2, "unanswered"]]]);
   assert.equal((await call({ plan: "notes" }))["plan"].text, "Just some notes.\n");
   await assert.rejects(call({ plan: "../notes" }), /there is no plan/);
@@ -196,4 +196,7 @@ test("VIEW-06: each slice shows how many of its rules are implemented, and the c
   // Marked done it is never advised about, whatever is unanswered.
   put(dir, { [path]: plan({ head: "Status: done 2026-12-30\nWritten: 2026-12-29", slices: SLICES }) });
   assert.deepEqual((await checkProject(project_)).advice.filter((a) => a.code === "plan-built" || a.code === "slice-unanswered"), []);
+  assert.deepEqual((await loadPlan(project_, "2026-12-29-overheat"))!.plan.slices.map((s) => [s.implemented, s.total, s.answer]), [[2, 2, null], [2, 2, null]]);
+  assert.equal((await loadPlans(project_)).plans[0]!.unanswered, 0);
+  assert.doesNotMatch((await plans(dir)).out, /Unanswered/);
 });

@@ -1,6 +1,8 @@
 # Self-repairing citations, forgiving rule addresses, slice-end answers and an honest status name
 
-Status: approved
+Status: done
+Finished: 2027-01-02
+Went differently: slice 1 grew to every command that takes a rule's address and to allocation in the write path; CITE-02 leaves spec documents and `.speckeeper/` out of the search; only the build skill needed rewriting in slice 5; slice 4 also prints advice in `speckeeper check` and shows answers on the workspace plan page.
 Written: 2027-01-01
 
 ## Goal

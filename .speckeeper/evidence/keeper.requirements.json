@@ -135,8 +135,8 @@
         {
           "path": "src/authoring/advice.ts",
           "lines": [
-            131,
-            134
+            137,
+            137
           ],
           "quote": "say(\"shared-rule-id\", null,"
         }
@@ -184,8 +184,8 @@
         {
           "path": "src/requirements/mark.ts",
           "lines": [
-            93,
-            99
+            109,
+            109
           ],
           "quote": "const { implemented: _, digest: __, ...rest } = current;"
         },
@@ -200,8 +200,8 @@
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            436,
-            457
+            498,
+            498
           ],
           "quote": "const marked = await markUncited("
         },
@@ -262,32 +262,32 @@
         {
           "path": "src/requirements/status.ts",
           "lines": [
-            164,
-            170
+            167,
+            173
           ],
           "quote": "return { status: \"implemented\", code, tests, notes, marked: true };"
         },
         {
           "path": "src/requirements/status.ts",
           "lines": [
-            36,
-            38
+            39,
+            41
           ],
           "quote": "if (marked && status === \"implemented\") return \"implemented, no code cited\";"
         },
         {
           "path": "src/cli/requirements.ts",
           "lines": [
-            39,
-            42
+            50,
+            50
           ],
           "quote": "No code cited: marked implemented by"
         },
         {
           "path": "src/requirements/mark.ts",
           "lines": [
-            82,
-            88
+            99,
+            99
           ],
           "quote": "sources: [], implemented: mark };"
         }
@@ -323,24 +323,24 @@
         {
           "path": "src/requirements/actions.ts",
           "lines": [
-            411,
-            421
+            432,
+            432
           ],
           "quote": "implemented: same ? before : implemented,"
         },
         {
           "path": "src/evidence/file.ts",
           "lines": [
-            110,
-            114
+            147,
+            147
           ],
           "quote": "if (entry.sources.length === 0 && entry.implemented === undefined) return entry;"
         },
         {
           "path": "src/requirements/planning.ts",
           "lines": [
-            110,
-            112
+            114,
+            114
           ],
           "quote": "const built = old !== null && (old.sources.length > 0 || old.implemented !== undefined);"
         }
@@ -368,7 +368,7 @@
     },
     "PLAN-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:15:41.918Z",
       "model": null,
       "digest": "sha256:10f51f84c8f74ad32802f5fc202ad1b9023ede5f1c52ba885312efe8f3b3601f",
@@ -384,16 +384,16 @@
         {
           "path": "src/requirements/planning.ts",
           "lines": [
-            108,
-            114
+            115,
+            115
           ],
           "quote": "const replaces = old === null ? undefined : built ? { id: superseded!.id, text: superseded!.text, sources: old.sources, tests: old.tests, time } : old.replaces;"
         },
         {
           "path": "src/evidence/file.ts",
           "lines": [
-            110,
-            114
+            149,
+            149
           ],
           "quote": "return { ...rest, sources: [], tests: [], replaces: { id: was.id, text: was.text, sources: entry.sources, tests: entry.tests, time: was.time } } as unknown as T;"
         }
@@ -434,16 +434,16 @@
         {
           "path": "src/requirements/status.ts",
           "lines": [
-            99,
-            103
+            102,
+            106
           ],
           "quote": "return supplant(entry, { id: rule.id, text: null, time: entry.implemented?.time ?? entry.time ?? \"1970-01-01T00:00:00.000Z\" });"
         },
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            270,
-            282
+            433,
+            433
           ],
           "quote": "return decided ? supplant(next, { id: rule.id!, text: was, time }) : next;"
         },
@@ -466,8 +466,8 @@
         {
           "path": "src/review/actions.ts",
           "lines": [
-            153,
-            157
+            166,
+            166
           ],
           "quote": "return supplant({ ...rest, origin: \"hand\" as const, model: null, time, digest }, { id: rule.id!, text: null, time });"
         }
@@ -536,16 +536,16 @@
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            283,
-            312
+            451,
+            451
           ],
           "quote": "if (before !== null ? before.rule.label === \"observed\" : o.entry.origin !== \"hand\") continue;"
         },
         {
           "path": "src/write/plan.ts",
           "lines": [
-            308,
-            320
+            336,
+            336
           ],
           "quote": "removed = removed.filter((r) => !dismissed.has(r.id));"
         }
@@ -598,40 +598,40 @@
         {
           "path": "src/cli/requirements.ts",
           "lines": [
-            28,
-            34
+            42,
+            42
           ],
           "quote": "for (const c of r.replaces.code) lines.push(`    Implemented today, for the wording before: ${codeAt(c)}`);"
         },
         {
           "path": "src/cli/requirements.ts",
           "lines": [
-            58,
-            62
+            96,
+            96
           ],
           "quote": "to remove.`);"
         },
         {
           "path": "src/cli/requirements.ts",
           "lines": [
-            75,
-            85
+            107,
+            107
           ],
           "quote": "To remove: these rules were removed and the code they cited is still there."
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            170,
-            175
+            190,
+            190
           ],
           "quote": "...(r.change === null ? {} : { change: r.change }),"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            253,
-            256
+            276,
+            276
           ],
           "quote": "to_remove: model.toRemove.map(compactRemoved)"
         },
@@ -691,16 +691,16 @@
         {
           "path": "src/requirements/actions.ts",
           "lines": [
-            411,
-            421
+            430,
+            430
           ],
           "quote": "sources: checked.sources,"
         },
         {
           "path": "src/requirements/planning.ts",
           "lines": [
-            115,
-            119
+            121,
+            121
           ],
           "quote": "op: \"supersede\""
         }
@@ -737,8 +737,8 @@
         {
           "path": "src/authoring/rules.ts",
           "lines": [
-            128,
-            130
+            133,
+            133
           ],
           "quote": "basis is code, so cite the code that shows it"
         },
@@ -753,8 +753,8 @@
         {
           "path": "src/authoring/adopt.ts",
           "lines": [
-            270,
-            282
+            427,
+            427
           ],
           "quote": "const decided = u.rule.label === \"confirmed\";"
         }
@@ -791,12 +791,37 @@
       "time": "2027-01-02T07:30:43.842Z",
       "model": null,
       "digest": "sha256:2120b40b7ab499d011eb6d2b0768d325869df7d1ddb822f6ad55df056dfc7665",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            163,
+            186
+          ],
+          "quote": "return { status: tested ? \"test-named\" : \"implemented\", code, tests, notes, marked: false };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, test-named, stale"
+        },
+        {
+          "path": "test/requirements.test.ts",
+          "name": "a citation goes stale when the code changes, shows as moved when it only shifted, and can be cleared or replaced"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2027-01-02T07:30:43.842Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:19:38.920Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {
@@ -835,16 +860,16 @@
         {
           "path": "src/requirements/actions.ts",
           "lines": [
-            374,
-            393
+            396,
+            396
           ],
           "quote": "const checked = await checkCitations(project, code, tests);"
         },
         {
           "path": "src/requirements/actions.ts",
           "lines": [
-            465,
-            486
+            489,
+            489
           ],
           "quote": "return { ...rest, digest: current.digest, sources: [], tests: [] };"
         }
@@ -877,12 +902,41 @@
       "time": "2027-01-02T07:30:43.842Z",
       "model": null,
       "digest": "sha256:9d9ec2c0a19a9886dd048968216f339d6dccbf3142420976e70abb4c37abdbb2",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            46,
+            47
+          ],
+          "quote": "return \"implemented, test created (not run)\";"
+        },
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            140,
+            143
+          ],
+          "quote": "return plain(content).includes(plain(name));"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, test-named, stale"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.adopt_edits",
         "time": "2027-01-02T07:30:43.842Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:19:39.110Z",
         "client": "claude-code 2.1.358"
       },
       "replaces": {
@@ -925,8 +979,8 @@
         {
           "path": "src/cli/requirements.ts",
           "lines": [
-            145,
-            163
+            191,
+            191
           ],
           "quote": "const model = await loadRequirements(project, { filter, check: !values[\"no-check\"] });"
         },
@@ -1009,8 +1063,8 @@
         {
           "path": "src/requirements/model.ts",
           "lines": [
-            173,
-            177
+            178,
+            178
           ],
           "quote": "return via === \"agent\" || via === \"import\" ? via : entry.origin;"
         }
@@ -1219,18 +1273,47 @@
     },
     "REQ-11": {
       "origin": "hand",
-      "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+      "commit": "unknown",
       "time": "2027-01-02T07:30:30.799Z",
       "model": null,
       "digest": "sha256:7525601173f7a50ca21dc26c781728ad570f9993628fa8698fb3909584e1e016",
-      "sources": [],
-      "tests": [],
+      "sources": [
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            34,
+            34
+          ],
+          "quote": "(tag === \"verified\" ? \"test-named\" : tag)"
+        },
+        {
+          "path": "src/requirements/status.ts",
+          "lines": [
+            185,
+            185
+          ],
+          "quote": "status: tested ? \"test-named\" : \"implemented\""
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/requirements.test.ts",
+          "name": "REQ-11: a rule that names an existing test is test-named, and verified as a filter still finds it"
+        }
+      ],
       "entered": {
         "via": "agent",
         "tool": "mcp.add_requirements",
         "time": "2027-01-02T07:30:30.799Z",
         "client": "claude-code 2.1.358",
         "note": "Owner asked for rule addresses that are easy to get right, and a status name that does not overstate (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:19:38.724Z",
+        "client": "claude-code 2.1.358"
       }
     }
   }

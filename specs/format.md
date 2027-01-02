@@ -63,7 +63,7 @@ A developer or agent can read the current design, and how far to trust each rule
 - [DOC-15] Adding a rule with prefix SHAPE and no place named puts SHAPE-06 right after SHAPE-05 inside `### Blast shapes`. Removing all five shape rules leaves the heading and its two sentences standing.
 - [SIZE-01] A project of 42 rules shows rules 3,740 characters and about 935 tokens, examples 4,093 and about 1,020, prose 2,100 and about 525, decisions 3,650 and about 910, and a total. Two imports are compared by these lines.
 - [DOC-16] Moving domain.md to core/ retains app.domain, and a second file with that ID reports both paths and blocks writes to either.
-- [ONT-01] Under `## Model` in `app.domain`, a fenced `yaml` block defines `requirement` (`kind: entity`, `aliases: [rule]`, `state: {label: [observed, confirmed, disputed]}`, `derived: {status: [unimplemented, implemented, verified, stale]}`, `invariants: [keeper.product#TRUST-02]`).
+- [ONT-01] Under `## Model` in `app.domain`, a fenced `yaml` block defines `requirement` (`kind: entity`, `aliases: [rule]`, `state: {label: [observed, confirmed, disputed]}`, `derived: {status: [unimplemented, implemented, test-named, stale]}`, `invariants: [keeper.product#TRUST-02]`).
 - [ONT-02] Recording `requirement` with a citation to `src/documents/document.ts` stores the verified range and quote in `.speckeeper/evidence/app.domain.json`, and an agent can update its state axes in a later run without waiting for approval.
 - [ONT-03] A transition naming undeclared state `archived` on `label` fails `speckeeper check` at its YAML line in `specs/domain.md`, a rule mentioning `[[NoSuchThing]]` fails `check`, and a rule writing the alias `marker` instead of `TrustLabel` passes with advice naming `TrustLabel`.
 

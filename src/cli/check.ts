@@ -1,3 +1,5 @@
+import { adviseProject } from "../authoring/index.ts";
+import type { Advice } from "../authoring/index.ts";
 import { activeRules, archivedRules, isBarePrefix, loadSpecSet, staleTagIds } from "../documents/index.ts";
 import type { Diagnostic, DiagnosticCode, SpecLocation, SpecSet } from "../documents/index.ts";
 import { inspectEvidence, loadEvidence } from "../evidence/index.ts";
@@ -39,11 +41,13 @@ export interface CheckReport extends Partial<CarriedRepairs> {
   }[];
   /** Problems in the documents, evidence that disagrees with them and tags project.toml does not list, by path and line. */
   readonly diagnostics: readonly CheckDiagnostic[];
+  /** What is missing or could be closed, as `check_spec` gives it. Never an error: it changes neither `ok` nor the exit code. */
+  readonly advice: readonly Advice[];
   /** Only with `--fix`, as `repaired`, `ambiguous` and `repairNote` are (CITE-03): what was written. The rest of the report describes the files afterwards. */
   readonly fix?: WriteSummary;
 }
 
-export function checkReport(set: SpecSet, specRoot: string, evidence: readonly EvidenceFinding[] = [], tags: readonly TagFinding[] = []): CheckReport {
+export function checkReport(set: SpecSet, specRoot: string, evidence: readonly EvidenceFinding[] = [], tags: readonly TagFinding[] = [], advice: readonly Advice[] = []): CheckReport {
   const diagnostics: CheckDiagnostic[] = [...set.diagnostics, ...evidence, ...tags].map(({ severity, code, message, path, line, column }) => ({
     severity,
     code,
@@ -77,6 +81,7 @@ export function checkReport(set: SpecSet, specRoot: string, evidence: readonly E
       };
     }),
     diagnostics,
+    advice,
   };
 }
 
@@ -88,6 +93,7 @@ export function formatCheckReport(report: CheckReport): string {
   const lines = report.diagnostics.map(
     (d) => `${d.path}:${d.line}:${d.column}: ${d.severity}: ${d.message} [${d.code}]`,
   );
+  lines.push(...report.advice.map((a) => printable(`advice: ${a.subject === null ? "" : `${a.subject}: `}${a.message} [${a.code}]`)));
   const { documents, errors, notes } = report.counts;
   lines.push(
     `${report.ok ? "OK" : "FAILED"}: ${plural(documents, "document")} under ${report.specRoot}/, ${plural(errors, "error")}, ${plural(notes, "note")}`,
@@ -97,7 +103,8 @@ export function formatCheckReport(report: CheckReport): string {
 
 async function inspect(location: Project): Promise<CheckReport> {
   const set = await loadSpecSet(location);
-  return checkReport(set, location.specRoot, inspectEvidence(set, await loadEvidence(location.projectRoot)), inspectTags(set, location.tagDimensions ?? []));
+  const evidence = await loadEvidence(location.projectRoot);
+  return checkReport(set, location.specRoot, inspectEvidence(set, evidence), inspectTags(set, location.tagDimensions ?? []), await adviseProject(location, set, evidence));
 }
 
 /**

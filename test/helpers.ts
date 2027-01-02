@@ -102,3 +102,6 @@ export function assertSpansExact(doc: SpecDocument): void {
   }
   assert.equal(all.length > 0, true);
 }
+
+/** What `check` printed without its advice, which is of no concern to a test about diagnostics. */
+export const withoutAdvice = (out: string): string => out.replace(/^advice: .*\n/gm, "");

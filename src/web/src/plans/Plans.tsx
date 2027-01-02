@@ -57,6 +57,11 @@ function Progress({ progress: p }: { progress: PlanProgress }): ReactNode {
   );
 }
 
+function Unanswered({ count }: { count: number }): ReactNode {
+  if (count === 0) return null;
+  return <span className="mt-1.5 block text-[13px] leading-relaxed text-muted" data-plan-unanswered={count}>{plural(count, "slice")} fully cited, decisions and domain model not answered yet</span>;
+}
+
 function Problems({ problems, max = Infinity }: { problems: readonly string[]; max?: number }): ReactNode {
   if (problems.length === 0) return null;
   const left = problems.length - max;
@@ -110,6 +115,7 @@ function PlanList({ revision }: { revision: string }): ReactNode {
                       <span className="ml-auto"><Dates plan={plan} /></span>
                     </span>
                     <Progress progress={plan.progress} />
+                    <Unanswered count={plan.unanswered} />
                     <Problems problems={plan.problems} max={3} />
                   </a>
                 </li>
@@ -155,10 +161,25 @@ function Rule({ rule: r }: { rule: PlanRule }): ReactNode {
   );
 }
 
+/** How far the slice is, and what was answered for it once its rules were cited (BUILD-09, VIEW-06). */
+function SliceState({ slice: { implemented, total, answer } }: { slice: PlanSlice }): ReactNode {
+  if (total === 0 && answer === null) return null;
+  return (
+    <p className="mt-1 text-[13px] leading-relaxed text-muted [overflow-wrap:anywhere]" data-slice-progress={`${implemented}/${total}`} data-slice-answer={answer === null ? "" : answer === "unanswered" ? answer : "answered"}>
+      {total > 0 ? <span className="tabular-nums">{implemented} of {total} implemented</span> : null}
+      {total > 0 && answer !== null ? " · " : null}
+      {answer === null ? null : answer === "unanswered" ? "decisions and domain model not answered yet" : (
+        <>answered <time dateTime={answer.time}>{answer.time.slice(0, 10)}</time>: decisions {answer.decisions}, domain model {answer.domain}{answer.note !== null ? `. ${answer.note}` : ""}</>
+      )}
+    </p>
+  );
+}
+
 function Slice({ slice }: { slice: PlanSlice }): ReactNode {
   return (
     <li data-plan-slice={slice.number ?? ""} className="border-t border-line pt-5">
       <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{slice.number !== null ? <span className="mr-1.5 tabular-nums text-muted">{slice.number}.</span> : null}{slice.title}</h3>
+      <SliceState slice={slice} />
       {slice.rules.length > 0 ? <ul className="mt-3 space-y-2" aria-label={`Rules of ${slice.title}`}>{slice.rules.map((r) => <Rule key={r.address} rule={r} />)}</ul> : <p className="mt-2 text-sm text-muted">Names no rules.</p>}
       {slice.details.length > 0 ? (
         <dl className="mt-3 space-y-2 text-sm">
@@ -193,6 +214,7 @@ function PlanPage({ name, revision }: { name: string; revision: string }): React
             <span className="font-mono text-xs text-muted [overflow-wrap:anywhere]">{plan.path}</span>
           </p>
           <Progress progress={plan.progress} />
+          <Unanswered count={plan.unanswered} />
           <Problems problems={plan.problems} />
           {error !== null ? <p role="alert" className="mt-3 text-sm text-error [overflow-wrap:anywhere]">This page may be out of date. {error}</p> : null}
           <Notes notes={data.notes} />

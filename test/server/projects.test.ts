@@ -337,7 +337,7 @@ test("the project list says what is in each project, and says so when the regist
   );
   assert.deepEqual([first!.totals!.documents, first!.totals!.rules], [1, { confirmed: 1, observed: 2, disputed: 0, superseded: 0, retired: 0, unknown: 0 }]);
   // Implementation status is a second set of totals beside the labels: the fixture's rules all cite code and a named test.
-  assert.deepEqual([first!.totals!.status, first!.totals!.statuses.map((s) => s.tag)], [{ verified: 3 }, ["unimplemented", "implemented", "verified", "stale"]]);
+  assert.deepEqual([first!.totals!.status, first!.totals!.statuses.map((s) => s.tag)], [{ "test-named": 3 }, ["unimplemented", "implemented", "test-named", "stale"]]);
   assert.deepEqual([first!.lastRun!.command, first!.lastRun!.outcome], ["confirm", "succeeded"]);
   assert.deepEqual([second!.git, second!.totals!.rules.confirmed, second!.lastRun, second!.inbox], [false, 1, null, 0]);
 });

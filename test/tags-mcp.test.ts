@@ -76,13 +76,13 @@ test("over stdio an agent tags requirements, finds the dimensions in use, filter
   const summary = (await call("summarize_requirements", { by: "feature" })).data;
   assert.deepEqual([summary["by"], summary["total"], summary["multi_valued"], summary["groups"]], [
     "feature",
-    { requirements: 4, by_status: { verified: 3, unimplemented: 1 }, by_label: { observed: 2, confirmed: 2 } },
+    { requirements: 4, by_status: { "test-named": 3, unimplemented: 1 }, by_label: { observed: 2, confirmed: 2 } },
     1,
     [
-      { value: "combat", requirements: 2, by_status: { verified: 2 }, by_label: { observed: 1, confirmed: 1 } },
-      { value: "lasers", requirements: 1, by_status: { verified: 1 }, by_label: { confirmed: 1 } },
+      { value: "combat", requirements: 2, by_status: { "test-named": 2 }, by_label: { observed: 1, confirmed: 1 } },
+      { value: "lasers", requirements: 1, by_status: { "test-named": 1 }, by_label: { confirmed: 1 } },
       { value: "mines", requirements: 1, by_status: { unimplemented: 1 }, by_label: { confirmed: 1 } },
-      { value: null, requirements: 1, by_status: { verified: 1 }, by_label: { observed: 1 } },
+      { value: null, requirements: 1, by_status: { "test-named": 1 }, by_label: { observed: 1 } },
     ],
   ]);
   const left = (await call("summarize_requirements", { by: "feature", status: ["unimplemented"] })).data;

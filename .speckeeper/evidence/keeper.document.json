@@ -131,7 +131,7 @@
     },
     "CONNECT-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T19:12:41.990Z",
       "model": null,
       "digest": "sha256:ebde5aa767dccd210d8e95403bf6bc91ebb4cd72c6879b6a8ae33b728045a33b",
@@ -139,8 +139,8 @@
         {
           "path": "src/cli/init.ts",
           "lines": [
-            30,
-            32
+            33,
+            33
           ],
           "quote": "dryRun ? connector.inspect(result.projectRoot) : await connector.connect(result.projectRoot);"
         }
@@ -213,7 +213,7 @@
     },
     "DESCRIBE-01": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.193Z",
       "model": null,
       "digest": "sha256:19cb4175c42ebadb3276d7ceba00442fd2f6ae9a9c2c09a28de04d5947ef52e0",
@@ -229,8 +229,8 @@
         {
           "path": "src/describe/index.ts",
           "lines": [
-            416,
-            420
+            430,
+            430
           ],
           "quote": "input: describePrompt(project.specRoot, options.focus ?? \"\"),"
         }
@@ -251,7 +251,7 @@
     },
     "DESCRIBE-02": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.193Z",
       "model": null,
       "digest": "sha256:a48d0df231f967918c5580f1dcbfc3687256f0eb9af1dba494087133d6e6f69b",
@@ -267,16 +267,16 @@
         {
           "path": "src/describe/index.ts",
           "lines": [
-            378,
-            378
+            387,
+            387
           ],
           "quote": "dry run: nothing was started and nothing was sent"
         },
         {
           "path": "src/describe/index.ts",
           "lines": [
-            391,
-            395
+            405,
+            405
           ],
           "quote": "if (!approved) return { ...base, outcome: \"declined\""
         }
@@ -301,7 +301,7 @@
     },
     "DESCRIBE-03": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.193Z",
       "model": null,
       "digest": "sha256:7c2e000d721fe2335fbec4d2cedf2ba47193ff9dd6ddee743f026bac371d432d",
@@ -309,16 +309,16 @@
         {
           "path": "src/describe/index.ts",
           "lines": [
-            397,
-            400
+            408,
+            408
           ],
           "quote": "await initProject(cwd, {});"
         },
         {
           "path": "src/describe/index.ts",
           "lines": [
-            223,
-            223
+            232,
+            232
           ],
           "quote": "This folder is not set up for SpecKeeper yet"
         }
@@ -339,7 +339,7 @@
     },
     "DESCRIBE-04": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.193Z",
       "model": null,
       "digest": "sha256:9922292c64ffd4f41bbe11a8129ffe759d3815ad7282699d7058c59360f7c2db",
@@ -347,16 +347,16 @@
         {
           "path": "src/describe/index.ts",
           "lines": [
-            402,
-            405
+            416,
+            416
           ],
           "quote": "[PARENT_LOCK_ENV]: run.lock.token"
         },
         {
           "path": "src/describe/index.ts",
           "lines": [
-            455,
-            468
+            470,
+            470
           ],
           "quote": "adopted = await adoptEdits(project, {}, {"
         },
@@ -385,7 +385,7 @@
     },
     "DESCRIBE-05": {
       "origin": "document",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:46:10.193Z",
       "model": null,
       "digest": "sha256:dfe0e8b5ad2674173114e9c598a17f224fc5fa865733893fda33724fecfac470",
@@ -401,8 +401,8 @@
         {
           "path": "src/describe/index.ts",
           "lines": [
-            290,
-            294
+            301,
+            301
           ],
           "quote": "serverFailed = true;"
         }
@@ -692,7 +692,7 @@
     },
     "NEW-02": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:23:29.789Z",
       "model": null,
       "digest": "sha256:559ad93984fae107f67fef6a9e6ffbb5096b5cd13a4f9e1c7ac941b5196639eb",
@@ -708,8 +708,8 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            370,
-            400
+            1203,
+            1203
           ],
           "quote": "if (!agreed) return end(\"declined\", \"what would be sent was not approved\");"
         }
@@ -738,7 +738,7 @@
     },
     "NEW-03": {
       "origin": "hand",
-      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T22:23:21.628Z",
       "model": null,
       "digest": "sha256:1026230c2bf6cc91faa32b543f9d69f89d3c5c92ddbadd1db9f5c4cd88004548",
@@ -746,24 +746,24 @@
         {
           "path": "src/model/prompts.ts",
           "lines": [
-            131,
-            131
+            135,
+            135
           ],
           "quote": "Each rule is one whole capability or mechanic with the conditions that matter, not one detail of it"
         },
         {
           "path": "src/model/prompts.ts",
           "lines": [
-            77,
-            77
+            81,
+            81
           ],
           "quote": "- Do not narrate the implementation. Do not name private functions, variables or data structures."
         },
         {
           "path": "src/model/prompts.ts",
           "lines": [
-            223,
-            223
+            239,
+            239
           ],
           "quote": "input.maxRules === undefined ? []"
         }
@@ -824,7 +824,7 @@
     },
     "NEW-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:23:30.044Z",
       "model": null,
       "digest": "sha256:3be45ce63ff9c3be6d8e3da0cfc76ad4ee632de37e2118a5d1f645efaff4a424",
@@ -840,8 +840,8 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            870,
-            870
+            1232,
+            1232
           ],
           "quote": "operation: { op: \"add\", prefix: rule.prefix, label: \"observed\", text: rule.text, example: rule.example,"
         }
@@ -908,7 +908,7 @@
     },
     "NEW-06": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:23:30.300Z",
       "model": null,
       "digest": "sha256:c95b1aaab9f1a69cbc90292b203597f6ad5a1da108cbaceae4752c2e51c58e77",
@@ -916,8 +916,8 @@
         {
           "path": "src/review/model.ts",
           "lines": [
-            160,
-            180
+            164,
+            184
           ],
           "quote": "slice(0, MAX_WORTH_CONFIRMING);"
         }
@@ -958,8 +958,8 @@
         {
           "path": "src/cli/check.ts",
           "lines": [
-            108,
-            122
+            115,
+            129
           ],
           "quote": "{ op: \"allocate-ids\" as const }"
         }
@@ -984,7 +984,7 @@
     },
     "NEW-08": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:23:30.554Z",
       "model": null,
       "digest": "sha256:76f57278df29e2a5de6ce46f708b29a09c200adb166a64b1636ea9fdade87520",
@@ -992,8 +992,8 @@
         {
           "path": "src/review/actions.ts",
           "lines": [
-            98,
-            125
+            127,
+            127
           ],
           "quote": "operation: { op: \"set-marker\", id: rule.id!, label: \"confirmed\", expectLabel: \"observed\" },"
         }
@@ -1018,7 +1018,7 @@
     },
     "NEW-09": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "unknown",
       "time": "2026-12-29T06:23:30.676Z",
       "model": null,
       "digest": "sha256:387b674c6f285fb7187806ffc06c2cb73837b53dd470472328a662a0d2edd42b",
@@ -1026,8 +1026,8 @@
         {
           "path": "src/context/index.ts",
           "lines": [
-            110,
-            145
+            378,
+            378
           ],
           "quote": "if (!paths.some((p) => covers(document, p)) && !matches()) continue;"
         }
@@ -1052,7 +1052,7 @@
     },
     "NEW-10": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:23:30.803Z",
       "model": null,
       "digest": "sha256:5ccc60f445bc1b0cf5c59ff977528749f588c583d63043139fb56d919524ea1e",
@@ -1060,8 +1060,8 @@
         {
           "path": "src/review/actions.ts",
           "lines": [
-            180,
-            215
+            217,
+            217
           ],
           "quote": "const operation = { op: \"remove\" as const, id: rule.id!, expectLabel: \"observed\" as const };"
         }
@@ -1216,7 +1216,7 @@
     },
     "NEW-13": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:ab7e83d101c06913dc6f387f8fdf34c121e9e1ed4efd4d024ba59b360f62939b",
@@ -1232,8 +1232,8 @@
         {
           "path": "src/model/findings.ts",
           "lines": [
-            147,
-            150
+            163,
+            163
           ],
           "quote": "- Leave behavior that belongs to another feature to that feature, also when findings show it."
         }
@@ -1261,7 +1261,7 @@
     },
     "NEW-14": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T00:39:41.400Z",
       "model": null,
       "digest": "sha256:0e88dd126f1a77d4b936be28b951f43da383a2710443715931e389337b9f871b",
@@ -1269,24 +1269,24 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1107,
-            1107
+            1537,
+            1537
           ],
           "quote": "values.push(...verified.findings.filter((f) => f.level === \"implementation\"));"
         },
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1167,
-            1167
+            1603,
+            1603
           ],
           "quote": "const answer = await askForRules(null, values, to.id, got);"
         },
         {
           "path": "src/model/findings.ts",
           "lines": [
-            140,
-            140
+            155,
+            155
           ],
           "quote": "Here one rule is one topic, such as the ports of all services or the settings of the server."
         }
@@ -1336,7 +1336,7 @@
     },
     "NEW-15": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T22:23:21.628Z",
       "model": null,
       "digest": "sha256:c0bc43e5f1b29cc524deda995ed72c2cce7a8d28f2b4f3298f5b3ae6cc763f70",
@@ -1352,16 +1352,16 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1083,
-            1083
+            1514,
+            1514
           ],
           "quote": "const answers = await readAll(reads, reading);"
         },
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1123,
-            1123
+            1556,
+            1556
           ],
           "quote": "const answer = await askForRules(p, behavior, id, got);"
         }
@@ -1433,7 +1433,7 @@
     },
     "NEW-16": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:74293282588bc942281294057f78bec35c4319ecde0afb996a10de225157cf37",
@@ -1441,8 +1441,8 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            544,
-            544
+            909,
+            909
           ],
           "quote": "run.coverage(coverageOf(chosen, answered, run.record.notAnalyzed, states));"
         },
@@ -1465,8 +1465,8 @@
         {
           "path": "src/web/src/pages/Activity.tsx",
           "lines": [
-            904,
-            904
+            948,
+            948
           ],
           "quote": "<Section title=\"How much was read\""
         }
@@ -1495,7 +1495,7 @@
     },
     "NEW-17": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:25efc71d4598dce18a73bbfccb7f2dd8583127216f712791d62c87212a331ce5",
@@ -1503,24 +1503,24 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1047,
-            1051
+            1768,
+            1768
           ],
           "quote": "const report = await writeDocument(project, { id: productTarget!.id, kind: \"product\", title: answer.product.title, ...productSections(answer.product, listed) }, writing);"
         },
         {
           "path": "src/model/overview.ts",
           "lines": [
-            198,
-            205
+            206,
+            206
           ],
           "quote": "{ heading: \"How this specification is organized\", body: organization(documents, product.questions) },"
         },
         {
           "path": "src/model/overview.ts",
           "lines": [
-            173,
-            177
+            179,
+            179
           ],
           "quote": "!flat(readme.text).includes(quote)) return NOT_RECORDED;"
         }
@@ -1556,7 +1556,7 @@
     },
     "NEW-18": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:05741bf74fed8290ea74b20f7279c8f1be0091ab4ad52f23a5b073073680261b",
@@ -1564,16 +1564,16 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            438,
-            438
+            942,
+            942
           ],
           "quote": "const { files, aside } = setAsideForeign(survey.files,"
         },
         {
           "path": "src/model/prompts.ts",
           "lines": [
-            191,
-            191
+            240,
+            240
           ],
           "quote": "Write no rules about code the project did not write, licenses, asset metadata or test fixtures, and list such files in left_out"
         }
@@ -1601,7 +1601,7 @@
     },
     "NEW-19": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:40.988Z",
       "model": null,
       "digest": "sha256:5bc3682504b0c7a8d30a65575e95b62fb8363d5ac28a568694479b0fc60a8020",
@@ -1609,24 +1609,24 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1100,
-            1100
+            1821,
+            1821
           ],
           "quote": "if (auditing) await lastStep(\"audit\", \"the closing audit\", auditAll);"
         },
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            663,
-            663
+            1124,
+            1124
           ],
           "quote": "steps.push({ name: \"audit\", basis, requests, estimatedTokens: inputTokens, estimatedCostUsd: costUsd, actual: null });"
         },
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            458,
-            458
+            891,
+            891
           ],
           "quote": "options.audit !== false"
         }
@@ -1658,7 +1658,7 @@
     },
     "NEW-20": {
       "origin": "hand",
-      "commit": "84fedaa24495d603486617f75ad5043b3a9d9429",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T02:25:31.452Z",
       "model": null,
       "digest": "sha256:1455f6afde836a5b8dbd22d6d5c23a3a9543268b602ac64f9fc044a7cbbf4eea",
@@ -1666,8 +1666,8 @@
         {
           "path": "src/model/findings.ts",
           "lines": [
-            161,
-            161
+            176,
+            176
           ],
           "quote": "Three things are always core, however small"
         }
@@ -1713,7 +1713,7 @@
     },
     "NEW-21": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T22:23:21.861Z",
       "model": null,
       "digest": "sha256:681f231f8abacce5ed2ffd6379212a4c50feaff5d22e009318d2fd448f9c670e",
@@ -1721,8 +1721,8 @@
         {
           "path": "src/model/verify.ts",
           "lines": [
-            266,
-            275
+            276,
+            276
           ],
           "quote": "if (unknown.length > 0) return reject(\"number\","
         }
@@ -1838,7 +1838,7 @@
     },
     "NEW-27": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T02:25:22.027Z",
       "model": null,
       "digest": "sha256:154b7459e96daa123b6907cec4a620208c8b8130fafcb8c329a4942b76edcc89",
@@ -1846,8 +1846,8 @@
         {
           "path": "src/model/findings.ts",
           "lines": [
-            125,
-            126
+            127,
+            127
           ],
           "quote": "- A group's description is one or two sentences on what its rules have in common"
         },
@@ -1878,16 +1878,16 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1206,
-            1206
+            1571,
+            1571
           ],
           "quote": "const placed = groupRules(kept, answer.groups, behavior, id,"
         },
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            870,
-            870
+            1232,
+            1232
           ],
           "quote": "subsection: rule.subsection"
         }
@@ -1940,8 +1940,8 @@
         {
           "path": "src/context/index.ts",
           "lines": [
-            511,
-            514
+            516,
+            516
           ],
           "quote": "...(detail.has(\"rules\") ? { invariants: [...invariants].map(([address, { path, rule, referencedBy }]) => ({ address, path, referencedBy, rule })) } : {}),"
         },
@@ -2021,7 +2021,7 @@
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:7270dc788a89ecad062d26044700629cccb94df34019597ea106f30d2573b0a9",
@@ -2029,24 +2029,24 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1464,
-            1464
+            1664,
+            1664
           ],
           "quote": "const model_ = await writeModel(project, verified, writing);"
         },
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            1473,
-            1473
+            1673,
+            1673
           ],
           "quote": "const { changes } = wordingChanges(after, evidenceAfter, (address) => mine.has(address));"
         },
         {
           "path": "src/model/domain.ts",
           "lines": [
-            285,
-            285
+            315,
+            315
           ],
           "quote": "const good = (given ?? []).filter((a) => checks.addresses.has(a)"
         }

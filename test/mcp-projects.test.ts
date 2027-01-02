@@ -219,7 +219,7 @@ test("list_projects: identity, state, default, totals and pages; it writes nothi
   assert.deepEqual([data["total"], data["returned"], data["next_cursor"], data["citations_checked"], "notes" in data], [7, 7, null, false, false]);
   assert.deepEqual(data["projects"][0], {
     id: null, name: basename(a), path: a, default: true, tracked: false, state: "ok", config_id: "game",
-    totals: { documents: 1, rules: 3, by_label: { observed: 2, confirmed: 1 }, by_status: { verified: 3 }, open_disputes: 0 },
+    totals: { documents: 1, rules: 3, by_label: { observed: 2, confirmed: 1 }, by_status: { "test-named": 3 }, open_disputes: 0 },
   });
   assert.deepEqual(data["projects"].map((p: Obj) => [p["state"], p["totals"]?.open_disputes ?? null]), [["ok", 0], ["ok", 1], ["ok", 0], ["not-set-up", 0], ["unreadable", null], ["missing", null], ["not-set-up", null]]);
   assert.match(data["projects"][5].problem, /moved, renamed or deleted/);

@@ -1,6 +1,6 @@
 import { parseAddress, parseRuleReference } from "../documents/index.ts";
 import { formatSlices } from "../plans/index.ts";
-import { STATUS_TAGS, clearImplementation, formatRepairs, isKnownStatus, markImplemented, markUncited, statusPhrase, tagFilters } from "../requirements/index.ts";
+import { STATUS_TAGS, clearImplementation, formatRepairs, isKnownStatus, markImplemented, markUncited, statusFilter, statusPhrase, tagFilters } from "../requirements/index.ts";
 import type { ImplementReport, MarkUncitedReport } from "../requirements/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
@@ -75,9 +75,10 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     if (values.clear || values.code.length + values.quote.length + values.test.length > 0) throw new UsageError("--mark and --unmark cite nothing: they take no --code, --quote, --test or --clear");
     for (const target of positionals) if (!parseAddress(target) && !parseRuleReference(target)) throw new UsageError(`"${target}" is neither a rule's address, such as combat.weapons#LASER-01 or LASER-01 alone, nor a document ID, such as combat.weapons`);
     if (positionals.length === 0 && !filtering) throw new UsageError("name rules or documents, give a filter such as --tag feature=combat, or say --all");
-    const unknown = values.status.find((s) => !isKnownStatus(s));
+    const status = values.status.map(statusFilter);
+    const unknown = status.find((s) => !isKnownStatus(s));
     if (unknown !== undefined) throw new UsageError(`--status ${unknown}: the statuses are ${STATUS_TAGS.map((s) => s.tag).join(", ")}`);
-    const filter = { status: values.status, label: values.label, origin: values.origin, tags: tagFilters(values.tag.map((t) => tagPair(t, "--tag")), values.untagged.map((k) => tagKey(k, "--untagged"))), text: values.text ?? null };
+    const filter = { status, label: values.label, origin: values.origin, tags: tagFilters(values.tag.map((t) => tagPair(t, "--tag")), values.untagged.map((k) => tagKey(k, "--untagged"))), text: values.text ?? null };
     const marked = await markUncited(
       await resolveProject(io.cwd),
       { implemented: values.mark, ...(positionals.length > 0 ? { targets: positionals } : { all: true }), ...(values.note === undefined ? {} : { note: values.note }) },

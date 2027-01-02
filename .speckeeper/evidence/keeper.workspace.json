@@ -80,7 +80,7 @@
     },
     "ONT-02": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:e04b0ea21ca59e5689551981c423777d50c934d050cbcdeec647785087d1bd48",
@@ -88,16 +88,16 @@
         {
           "path": "src/server/snapshot.ts",
           "lines": [
-            639,
-            641
+            642,
+            642
           ],
           "quote": "drawn: axis !== undefined && t.to !== null && t.from.length > 0 && [...t.from, t.to].every((v) => axis.includes(v)),"
         },
         {
           "path": "src/server/snapshot.ts",
           "lines": [
-            679,
-            679
+            680,
+            680
           ],
           "quote": "arrows: own.filter((t) => t.drawn && t.axis === axis).flatMap((t) => t.from.map((from) => ({ transition: t.slug, from, to: t.to!, disputed: t.disputed }))),"
         },
@@ -148,7 +148,7 @@
     },
     "ONT-03": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-31T22:12:51.745Z",
       "model": null,
       "digest": "sha256:c3e928955d10885dd6af071e3313bde8f634d3b143764be16b21095df72ec6ee",
@@ -172,8 +172,8 @@
         {
           "path": "src/server/snapshot.ts",
           "lines": [
-            704,
-            705
+            709,
+            709
           ],
           "quote": "invariantOf: inForce ? concepts.filter((c) => c.invariants.some((p) => p.inForce === rule.address)).map(entryRef) : [],"
         },
@@ -236,7 +236,7 @@
     },
     "ONT-04": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-31T22:24:21.998Z",
       "model": null,
       "digest": "sha256:0387b78ad95f882c74763562013e8c5da28927bd85f0d00c13337709f569b86b",
@@ -268,16 +268,16 @@
         {
           "path": "src/web/src/reader/Reader.tsx",
           "lines": [
-            315,
-            315
+            317,
+            317
           ],
           "quote": "<DomainButton has={summary.domain.docKey !== null} bare />"
         },
         {
           "path": "src/server/start.ts",
           "lines": [
-            520,
-            520
+            521,
+            521
           ],
           "quote": "if (body.command === \"domain\") return startDomain(opened, body);"
         }
@@ -347,7 +347,7 @@
     },
     "UI-02": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:22:09.201Z",
       "model": null,
       "digest": "sha256:43290da9eba1ac20c2c44e9a34494dc4e3ff3bcaef3695888921bf01b3699ef5",
@@ -363,8 +363,8 @@
         {
           "path": "src/web/src/pages/Inbox.tsx",
           "lines": [
-            935,
-            991
+            1063,
+            1063
           ],
           "quote": "onChange={(e) => setDocFilter(e.target.value === \"\" ? null : e.target.value)}"
         }
@@ -385,7 +385,7 @@
     },
     "UI-04": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:31:33.513Z",
       "model": null,
       "digest": "sha256:bdf7c6eb94d9bcedf4b27c429788248f6c245f0a202718f19b9c014672fca438",
@@ -393,16 +393,16 @@
         {
           "path": "src/server/inbox.ts",
           "lines": [
-            141,
-            213
+            262,
+            334
           ],
           "quote": "const report = await editAndConfirmRule(project,"
         },
         {
           "path": "src/web/src/pages/Inbox.tsx",
           "lines": [
-            801,
-            892
+            962,
+            962
           ],
           "quote": "on((item) => (item.actions.confirm ? confirm([item.id]) : undefined));"
         }
@@ -436,7 +436,7 @@
     },
     "UI-05": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:31:33.645Z",
       "model": null,
       "digest": "sha256:574f58b55dffbd575015cd61b90690481ea927868cf2e9cf012a26d588ab9c88",
@@ -444,8 +444,8 @@
         {
           "path": "src/server/runs.ts",
           "lines": [
-            77,
-            129
+            131,
+            131
           ],
           "quote": "const diff = firstLines(run.diff, MAX_DIFF_BYTES);"
         },
@@ -482,7 +482,7 @@
     },
     "UI-06": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:31:33.775Z",
       "model": null,
       "digest": "sha256:ab7b5a3c3bf111c72a60b438cb0e4026e55e497d522ba4d77b94d6a27b93ffbe",
@@ -490,8 +490,8 @@
         {
           "path": "src/server/runs.ts",
           "lines": [
-            138,
-            154
+            153,
+            169
           ],
           "quote": "const result = await requestCancel(location, body.id);"
         },
@@ -528,7 +528,7 @@
     },
     "UI-07": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:31:33.912Z",
       "model": null,
       "digest": "sha256:9a3cae187fa1458ae211717002950115847fcdc860ca310b9ba3d65f9d2729fd",
@@ -544,16 +544,16 @@
         {
           "path": "src/web/src/reader/Overview.tsx",
           "lines": [
-            117,
-            223
+            334,
+            334
           ],
           "quote": "{summary.uncoveredPaths === null ? ("
         },
         {
           "path": "src/server/extras.ts",
           "lines": [
-            200,
-            218
+            233,
+            251
           ],
           "quote": "const runs = [...(history.byRule.get(formatAddress(documentId, rule.id)) ?? [])];"
         }
@@ -582,7 +582,7 @@
     },
     "UI-08": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:31:34.042Z",
       "model": null,
       "digest": "sha256:5535c62cdab2eee41243e143bbc08310e1458c79091d592689ccd569bd258eb3",
@@ -590,16 +590,16 @@
         {
           "path": "src/server/start.ts",
           "lines": [
-            201,
-            244
+            270,
+            270
           ],
           "quote": "// The run has recorded its preview as pending. It waits here for `API.approveRun`, or for cancel, which rejects around this."
         },
         {
           "path": "src/server/start.ts",
           "lines": [
-            482,
-            503
+            691,
+            712
           ],
           "quote": "job.answer(body.approve);"
         }
@@ -741,7 +741,7 @@
     },
     "UI-10": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:31:34.301Z",
       "model": null,
       "digest": "sha256:043045d47288a12e2d6c98fe8cb8ab581a11d3f39300222e889381f6f6784109",
@@ -765,8 +765,8 @@
         {
           "path": "src/cli/projects.ts",
           "lines": [
-            8,
-            27
+            60,
+            60
           ],
           "quote": "const projects = await projectOverviews(known.projects);"
         }
@@ -799,7 +799,7 @@
     },
     "UI-11": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T19:12:58.050Z",
       "model": null,
       "digest": "sha256:13c1ad9aa09e61a53004635c533c2ac3f7baa73e46c0f7d7e3119c3ee395028c",
@@ -807,24 +807,24 @@
         {
           "path": "src/server/projects.ts",
           "lines": [
-            478,
-            487
+            360,
+            360
           ],
           "quote": "const init = await setUp(found.path);"
         },
         {
           "path": "src/server/projects.ts",
           "lines": [
-            478,
-            487
+            365,
+            365
           ],
           "quote": "const claudeCode = body.connect && options.claudeCode !== null ? copied(await options.claudeCode.connect(found.path)) : null;"
         },
         {
           "path": "src/web/src/pages/AddProject.tsx",
           "lines": [
-            160,
-            164
+            205,
+            205
           ],
           "quote": "<Connect claude={found.claudeCode} connect={connect} onConnect={setConnect} />"
         },
@@ -940,8 +940,8 @@
         {
           "path": "src/server/requirements.ts",
           "lines": [
-            442,
-            462
+            464,
+            464
           ],
           "quote": "const runs = (await listRuns(opened.workspace.location, { limit: 500 })).runs.filter((r) => r.command.startsWith(\"mcp.\")).slice(0, 20);"
         }
@@ -982,7 +982,7 @@
     },
     "UI-13": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T18:50:06.598Z",
       "model": null,
       "digest": "sha256:f36ef7545aa9f9c8324698fb836a25ad26170283861a30ccd024dd101d8742e4",
@@ -998,8 +998,8 @@
         {
           "path": "src/server/projects.ts",
           "lines": [
-            436,
-            446
+            318,
+            318
           ],
           "quote": "await options.openTerminal(entry.path);"
         },
@@ -1039,7 +1039,7 @@
     },
     "UI-14": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:06.384Z",
       "model": null,
       "digest": "sha256:abb0f61d45b44aa4046416357c839259ad6136b345cf85b1b81d504de3272acd",
@@ -1047,16 +1047,16 @@
         {
           "path": "src/server/start.ts",
           "lines": [
-            200,
-            200
+            197,
+            197
           ],
           "quote": "const work = pickFolders(p, { readme: true, signal: job.stop.signal, env: options.env }, { started: (id) => (job.runId = id), approve: async () => true });"
         },
         {
           "path": "src/server/start.ts",
           "lines": [
-            261,
-            261
+            255,
+            255
           ],
           "quote": "...(mapped ? { features: body.features, about: body.about, audit: body.audit !== false } : {}),"
         },
@@ -1161,7 +1161,7 @@
     },
     "UI-15": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.368Z",
       "model": null,
       "digest": "sha256:1025de062e802b7514e31d62129694841cb44d5f7b17c4043bff1d1fae9dd48a",
@@ -1169,32 +1169,32 @@
         {
           "path": "src/web/src/reader/Overview.tsx",
           "lines": [
-            223,
-            223
+            288,
+            288
           ],
           "quote": "{totals.rules.confirmed + totals.rules.observed + totals.rules.disputed > 0 ? <AuditButton /> : null}"
         },
         {
           "path": "src/web/src/reader/Overview.tsx",
           "lines": [
-            116,
-            116
+            118,
+            118
           ],
           "quote": "const request: StartRunRequest = { command: \"audit\", ...(acceptNoUndo ? { acceptNoUndo: true } : {}) };"
         },
         {
           "path": "src/server/start.ts",
           "lines": [
-            324,
-            324
+            313,
+            313
           ],
           "quote": "auditSpec("
         },
         {
           "path": "src/server/start.ts",
           "lines": [
-            469,
-            469
+            520,
+            520
           ],
           "quote": "if (body.command === \"audit\") return startAudit(opened, body);"
         }
@@ -1227,7 +1227,7 @@
     },
     "UI-16": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T21:27:41.368Z",
       "model": null,
       "digest": "sha256:3a0f7f9aad0c837fd431209c565b40fc86e259f50ef75ed2d2dff5f250945f2e",
@@ -1275,16 +1275,16 @@
         {
           "path": "src/server/start.ts",
           "lines": [
-            629,
-            631
+            683,
+            683
           ],
           "quote": "const report = await undoAudit(p, { yes: body.acceptNoUndo === true, env: options.env }).catch(fail);"
         },
         {
           "path": "src/web/src/pages/Activity.tsx",
           "lines": [
-            893,
-            893
+            931,
+            931
           ],
           "quote": "<AuditPanel runId={run.id} audit={run.audit} undo={data.auditUndo} />"
         }
@@ -1333,7 +1333,7 @@
     },
     "UI-18": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T02:25:21.868Z",
       "model": null,
       "digest": "sha256:8d54283ed3dc77c9d825216e53be16e8217e376b7d47f320dc042a7cabdcf9ab",
@@ -1349,24 +1349,24 @@
         {
           "path": "src/web/src/reader/DocumentView.tsx",
           "lines": [
-            163,
-            176
+            185,
+            185
           ],
           "quote": "{sub.rich ? <RichBody rich={sub.rich} className=\"mb-3 text-[15px]\" /> : null}"
         },
         {
           "path": "src/web/src/reader/Sidebar.tsx",
           "lines": [
-            79,
-            81
+            151,
+            151
           ],
           "quote": "{doc.subsections.map((sub) => ("
         },
         {
           "path": "src/server/snapshot.ts",
           "lines": [
-            356,
-            359
+            391,
+            391
           ],
           "quote": "const ruleKeys = sub.items.flatMap((item) => rules.get(item)?.key ?? []);"
         }
@@ -1399,7 +1399,7 @@
     },
     "UI-19": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-30T02:25:21.868Z",
       "model": null,
       "digest": "sha256:073ee479928289e81cb5354e5e09ba3df5b07ff06f96a268961a19631dad0d2d",
@@ -1407,16 +1407,16 @@
         {
           "path": "src/server/snapshot.ts",
           "lines": [
-            332,
-            332
+            367,
+            367
           ],
           "quote": "size: documentSize(doc),"
         },
         {
           "path": "src/server/snapshot.ts",
           "lines": [
-            496,
-            496
+            539,
+            539
           ],
           "quote": "size: addSizes(documents.map((d) => d.size))"
         },
@@ -1431,16 +1431,16 @@
         {
           "path": "src/web/src/reader/Overview.tsx",
           "lines": [
-            228,
-            228
+            283,
+            283
           ],
           "quote": "{sizeLine(totals.size)}"
         },
         {
           "path": "src/web/src/reader/DocumentView.tsx",
           "lines": [
-            119,
-            119
+            128,
+            128
           ],
           "quote": "<SizeLine size={doc.size} />"
         }

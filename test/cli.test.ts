@@ -4,9 +4,11 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
+import { checkProject } from "../src/authoring/index.ts";
+import { resolveProject } from "../src/cli/project.ts";
 import { main } from "../src/cli/main.ts";
 import type { CheckReport } from "../src/cli/check.ts";
-import { PROJECT_ROOT, spec } from "./helpers.ts";
+import { PROJECT_ROOT, spec, withoutAdvice } from "./helpers.ts";
 
 const temps: string[] = [];
 after(() => {
@@ -38,7 +40,7 @@ test("check passes a valid project and exits 0", async () => {
   const dir = project({ "specs/combat/weapons.md": GOOD, "README.md": "# not a spec\n" });
   const { code, out, err } = await run(dir, "check");
   assert.equal(code, 0);
-  assert.equal(out, "OK: 1 document under specs/, 0 errors, 0 notes\n");
+  assert.equal(withoutAdvice(out), "OK: 1 document under specs/, 0 errors, 0 notes\n");
   assert.equal(err, "");
 });
 
@@ -46,7 +48,8 @@ test("check --json reports documents, counts and diagnostics", async () => {
   const dir = project({ "specs/combat/weapons.md": GOOD });
   const { code, out } = await run(dir, "check", "--json");
   assert.equal(code, 0);
-  const report = JSON.parse(out) as CheckReport;
+  const { advice, ...report } = JSON.parse(out) as CheckReport;
+  assert.ok(advice.length > 0);
   assert.deepEqual(report, {
     command: "check",
     ok: true,
@@ -63,6 +66,19 @@ test("check --json reports documents, counts and diagnostics", async () => {
     ],
     diagnostics: [],
   });
+});
+
+test("check prints its advice between the diagnostics and the result and gives it in --json, and advice never fails it", async () => {
+  const dir = project({ "specs/weapons.md": GOOD.replace("- [LASER-01] Given a hit on tick 42, health drops on tick 42.\n", "") });
+  const { code, out } = await run(dir, "check");
+  assert.equal(code, 0);
+  assert.match(out, /^specs\/weapons\.md:13:3: note: [^\n]*\n(?:advice: [^\n]+ \[[a-z-]+\]\n)+OK: [^\n]*\n$/);
+  assert.match(out, /^advice: combat\.weapons#LASER-01: the rule has no example; [^\n]* \[rule-without-example\]$/m);
+  const json = await run(dir, "check", "--json");
+  const report = JSON.parse(json.out) as CheckReport;
+  assert.deepEqual([json.code, report.ok, report.counts.errors], [0, true, 0]);
+  assert.deepEqual(report.advice, (await checkProject(await resolveProject(dir))).advice);
+  assert.equal(report.advice.length, out.match(/^advice: /gm)!.length);
 });
 
 test("REV-06: check --json fails on an orphan example", async () => {
@@ -84,7 +100,7 @@ test("REV-06: check --json fails on an orphan example", async () => {
   const human = await run(dir, "check");
   assert.equal(human.code, 1);
   assert.equal(
-    human.out,
+    withoutAdvice(human.out),
     "specs/weapons.md:19:3: error: example [BEAM-01] has no rule under Requirements [orphan-example]\n" +
       "FAILED: 1 document under specs/, 1 error, 0 notes\n",
   );
@@ -94,7 +110,7 @@ test("notes alone do not fail check", async () => {
   const dir = project({ "specs/weapons.md": GOOD.replace("- [LASER-01] Given a hit on tick 42, health drops on tick 42.\n", "") });
   const { code, out } = await run(dir, "check");
   assert.equal(code, 0);
-  assert.match(out, /specs\/weapons\.md:13:3: note: observed rule \[LASER-01\] has no example \[missing-example\]\nOK: 1 document under specs\/, 0 errors, 1 note\n$/);
+  assert.match(withoutAdvice(out), /specs\/weapons\.md:13:3: note: observed rule \[LASER-01\] has no example \[missing-example\]\nOK: 1 document under specs\/, 0 errors, 1 note\n$/);
 });
 
 test("DOC-06: malformed and future files are reported with path and line, valid files are still read, nothing is written", async () => {
@@ -134,7 +150,7 @@ test("links are validated across files and symbolic links are not followed", asy
   const { code, out } = await run(dir, "check");
   assert.equal(code, 1);
   assert.equal(
-    out,
+    withoutAdvice(out),
     [
       "specs/a.md:8:5: error: refines cycle: a -> b -> a [refines-cycle]",
       "specs/a.md:9:5: error: depends_on target nowhere is not a document under the spec root; an accepted document requires resolved links [unresolved-link]",
@@ -150,7 +166,7 @@ test("a project with no specs directory has nothing to check", async () => {
   const dir = project({ "README.md": "hello\n" });
   const { code, out } = await run(dir, "check");
   assert.equal(code, 0);
-  assert.match(out, /specs:1:1: note: spec root specs\/ does not exist; nothing to check \[missing-spec-root\]\nOK: 0 documents/);
+  assert.match(withoutAdvice(out), /specs:1:1: note: spec root specs\/ does not exist; nothing to check \[missing-spec-root\]\nOK: 0 documents/);
 });
 
 test("usage errors exit 2", async () => {

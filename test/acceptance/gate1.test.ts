@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { PROJECT_ROOT } from "../helpers.ts";
+import { PROJECT_ROOT, withoutAdvice } from "../helpers.ts";
 import { commitAll, folder, git, readText, tree } from "../temp.ts";
 import {
   AUTOCANNON, DOCUMENT_RESPONSE, EVIDENCE, FABRICATED_RESPONSE, HIT, LASER, SPEC,
@@ -56,7 +56,7 @@ test("gate 1 step 2: check and status report no errors, three observed rules and
   const dir = await documented(box);
 
   const check = await ok(box, dir, ["check"]);
-  assert.match(check.out, /^OK: 1 document under specs\/, 0 errors, 0 notes\n$/);
+  assert.match(withoutAdvice(check.out), /^OK: 1 document under specs\/, 0 errors, 0 notes\n$/);
   const checked = JSON.parse((await ok(box, dir, ["check", "--json"])).out);
   assert.deepEqual([checked.ok, checked.counts.errors, checked.documents[0].rules], [true, 0, { confirmed: 0, observed: 3, disputed: 0, archived: 0 }]);
 

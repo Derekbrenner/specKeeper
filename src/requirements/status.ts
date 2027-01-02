@@ -20,7 +20,7 @@ export const STATUS_TAGS = [
   { tag: "unimplemented", meaning: "No code is cited for the rule." },
   { tag: "implemented", meaning: "Every cited source still holds its quote. No named test was found." },
   {
-    tag: "verified",
+    tag: "test-named",
     meaning: "Implemented, and at least one named test exists: its file holds a test of that name. The test was created; whether it passes is not known, because tests are never run here.",
   },
   { tag: "stale", meaning: "Code was cited, but a cited file or quote is gone. It was implemented when it was cited; the citation has to be renewed or the code restored." },
@@ -29,6 +29,9 @@ export const STATUS_TAGS = [
 export type KnownStatus = (typeof STATUS_TAGS)[number]["tag"];
 /** A known tag, or one added later. */
 export type RequirementStatus = KnownStatus | (string & {});
+
+/** A status as a filter names it: `verified` is what `test-named` was called before, and still means it (REQ-11). */
+export const statusFilter = (tag: string): string => (tag === "verified" ? "test-named" : tag);
 
 export const isKnownStatus = (tag: string): tag is KnownStatus => STATUS_TAGS.some((s) => s.tag === tag);
 
@@ -40,7 +43,7 @@ export function statusPhrase(status: RequirementStatus, marked = false): string 
       return "not implemented";
     case "implemented":
       return "implemented, no test recorded";
-    case "verified":
+    case "test-named":
       return "implemented, test created (not run)";
     case "stale":
       return "citation stale";
@@ -151,7 +154,7 @@ export function checkTest(test: TestReference, readSource: SourceReader | null):
  *
  * - No cited code: `unimplemented`, whatever tests are named.
  * - A cited source that is `missing`: `stale`.
- * - Otherwise `implemented`, and `verified` when a named test is `found`
+ * - Otherwise `implemented`, and `test-named` when a named test is `found`
  *   (or, with nothing checked, is recorded).
  *
  * A source that only `moved` still counts: the code is there, a few lines on.
@@ -179,5 +182,5 @@ export function ruleStatus(entry: Pick<RuleEvidence, "sources" | "tests" | "impl
   for (const t of tests) if (t.state === "missing") notes.push(`${t.path} has no test named "${t.name}"`);
   if (code.some((c) => c.state === "missing")) return { status: "stale", code, tests, notes, marked: false };
   const tested = tests.some((t) => t.state === "found" || t.state === "unchecked" || t.state === "unread");
-  return { status: tested ? "verified" : "implemented", code, tests, notes, marked: false };
+  return { status: tested ? "test-named" : "implemented", code, tests, notes, marked: false };
 }

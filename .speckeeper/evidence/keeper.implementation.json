@@ -4,7 +4,7 @@
   "rules": {
     "HOME-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:24:14.943Z",
       "model": null,
       "digest": "sha256:5f6484b7ad17a39af948fda3003ed4bcb7e8a9b32d6414fbf354e9387eb2dfff",
@@ -28,8 +28,8 @@
         {
           "path": "src/server/automatic.ts",
           "lines": [
-            149,
-            151
+            158,
+            160
           ],
           "quote": "const file = join(dirname(host.registry.file), AUTOMATIC_FILE);"
         }
@@ -62,8 +62,8 @@
         {
           "path": "src/describe/index.ts",
           "lines": [
-            45,
-            49
+            52,
+            52
           ],
           "quote": "const DEFAULT_TIMEOUT_MS = 60 * 60 * 1000;"
         },
@@ -92,7 +92,7 @@
     },
     "MODEL-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:24:14.537Z",
       "model": null,
       "digest": "sha256:73a60f9d071ce15240ef470f9ef7140e0bc46b63b4bb4f49a4893a9ced7a70e0",
@@ -100,8 +100,8 @@
         {
           "path": "src/project/config.ts",
           "lines": [
-            77,
-            82
+            79,
+            84
           ],
           "quote": "timeout_seconds: z.int().min(10).max(3600).default(DEFAULT_TIMEOUT_SECONDS),"
         },
@@ -134,7 +134,7 @@
     },
     "PORT-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:24:14.665Z",
       "model": null,
       "digest": "sha256:7c41e7f3c9468b535c40b3d7fff29cf2f30a393982f4a8586dcfe43950493b3c",
@@ -142,8 +142,8 @@
         {
           "path": "src/server/index.ts",
           "lines": [
-            112,
-            120
+            120,
+            128
           ],
           "quote": "await app.listen({ port, host: LOOPBACK });"
         },

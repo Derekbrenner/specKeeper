@@ -263,26 +263,26 @@ test("--group-by counts rules per value by status and label; totals count each r
   const { groupedBy, ...rest } = (await json<RequirementsGroupReport>(dir, "requirements", "--group-by", "feature")).value;
   assert.deepEqual(groupedBy, {
     dimension: "feature",
-    total: { rules: 4, status: { verified: 3, unimplemented: 1 }, label: { observed: 2, confirmed: 2 } },
+    total: { rules: 4, status: { "test-named": 3, unimplemented: 1 }, label: { observed: 2, confirmed: 2 } },
     multiValued: 1,
     sumOfGroups: 5,
     groups: [
-      { value: "combat", declared: false, rules: 2, status: { verified: 2 }, label: { observed: 1, confirmed: 1 } },
-      { value: "lasers", declared: false, rules: 1, status: { verified: 1 }, label: { confirmed: 1 } },
+      { value: "combat", declared: false, rules: 2, status: { "test-named": 2 }, label: { observed: 1, confirmed: 1 } },
+      { value: "lasers", declared: false, rules: 1, status: { "test-named": 1 }, label: { confirmed: 1 } },
       { value: "mines", declared: false, rules: 1, status: { unimplemented: 1 }, label: { confirmed: 1 } },
-      { value: null, declared: false, rules: 1, status: { verified: 1 }, label: { observed: 1 } },
+      { value: null, declared: false, rules: 1, status: { "test-named": 1 }, label: { observed: 1 } },
     ],
   });
   assert.ok(!("requirements" in rest) && rest.counts.total === 4 && rest.dimensions.length === 2);
 
   const { out } = await run(dir, "requirements", "--group-by", "feature");
   assert.equal(out, [
-    "feature         rules  unimplemented  implemented  verified  stale  confirmed  observed  disputed",
-    "combat              2              0            0         2      0          1         1         0",
-    "lasers              1              0            0         1      0          1         0         0",
-    "mines               1              1            0         0      0          1         0         0",
-    "(no feature)        1              0            0         1      0          0         1         0",
-    "each rule once      4              1            0         3      0          2         2         0",
+    "feature         rules  unimplemented  implemented  test-named  stale  confirmed  observed  disputed",
+    "combat              2              0            0           2      0          1         1         0",
+    "lasers              1              0            0           1      0          1         0         0",
+    "mines               1              1            0           0      0          1         0         0",
+    "(no feature)        1              0            0           1      0          0         1         0",
+    "each rule once      4              1            0           3      0          2         2         0",
     "",
     "1 rule with several values is counted under each of them, so the rows add up to 5.",
     "",

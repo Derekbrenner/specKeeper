@@ -38,7 +38,7 @@
     },
     "ENTRY-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:44.400Z",
       "model": null,
       "digest": "sha256:0859864db2ad4f7b5d6f2d33cb786fd01c75fa9d8103e9960892a74d3cec6bf4",
@@ -46,8 +46,8 @@
         {
           "path": "src/pipeline/document.ts",
           "lines": [
-            275,
-            275
+            870,
+            870
           ],
           "quote": "export async function documentCode(project: Project"
         },
@@ -62,8 +62,8 @@
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            298,
-            298
+            312,
+            312
           ],
           "quote": "export async function syncCommits(project: Project"
         }
@@ -92,7 +92,7 @@
     },
     "FLOW-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:2f9f2cdd7bfa9d9d2c226f1ceaef1cf09a52cea038fb5c040be9ee5e625dbb4a",
@@ -100,24 +100,24 @@
         {
           "path": "src/write/apply.ts",
           "lines": [
-            229,
-            229
+            238,
+            238
           ],
           "quote": "if (replaceFile(project, plan.path, \"spec\", plan.base, plan.next, observe) === \"written\") {"
         },
         {
           "path": "src/review/model.ts",
           "lines": [
-            179,
-            179
+            183,
+            183
           ],
           "quote": "slice(0, MAX_WORTH_CONFIRMING);"
         },
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            357,
-            357
+            440,
+            440
           ],
           "quote": "const pushed = await pushCommit(this.#git, remote, commit, branch, tip);"
         }
@@ -383,16 +383,16 @@
         {
           "path": "src/context/index.ts",
           "lines": [
-            376,
-            376
+            378,
+            378
           ],
           "quote": "if (!paths.some((p) => covers(document, p)) && !matches()) continue;"
         },
         {
           "path": "src/mcp/tools.ts",
           "lines": [
-            341,
-            341
+            349,
+            349
           ],
           "quote": "const report = await loadContext(found, { paths, text: query === \"\" ? null : query,"
         }
@@ -418,7 +418,7 @@
     },
     "REVIEW-01": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:44.926Z",
       "model": null,
       "digest": "sha256:6c8c02d45b7e230ff8faf250d52023d94264606c970b02d45faf6be654e929eb",
@@ -434,8 +434,8 @@
         {
           "path": "src/server/inbox.ts",
           "lines": [
-            49,
-            56
+            62,
+            62
           ],
           "quote": "[\"awaiting-review\", review.awaitingReview],"
         }
@@ -460,7 +460,7 @@
     },
     "SEE-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:45.096Z",
       "model": null,
       "digest": "sha256:08c3b6d9a8143e3ac13d5721d70d727ea9ce2a7a8b8bb4ba3d8932262123a3fc",
@@ -468,8 +468,8 @@
         {
           "path": "src/runs/run.ts",
           "lines": [
-            425,
-            445
+            460,
+            460
           ],
           "quote": "const summary = await run.apply(request, write);"
         }
@@ -506,8 +506,8 @@
         {
           "path": "src/write/plan.ts",
           "lines": [
-            370,
-            389
+            408,
+            408
           ],
           "quote": "return { reason: \"human-decision\", message: `rule [${id}] is ${rule.label}; only a person changes it` };"
         },

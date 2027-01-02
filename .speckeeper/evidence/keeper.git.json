@@ -4,7 +4,7 @@
   "rules": {
     "GIT-01": {
       "origin": "hand",
-      "commit": "unknown",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T17:59:09.317Z",
       "model": null,
       "digest": "sha256:9c38fa160709fff981a71415d4e84045ea92178f5c3b3badf5136898592d1122",
@@ -12,24 +12,24 @@
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            392,
-            392
+            406,
+            406
           ],
           "quote": "if (start.kind === \"none\") return baseline();"
         },
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            406,
-            406
+            420,
+            420
           ],
           "quote": "run.commitRange(from, head);"
         },
         {
           "path": "src/upkeep/run.ts",
           "lines": [
-            255,
-            255
+            333,
+            333
           ],
           "quote": "const tip = await fetchBranch(this.#git, this.#settings.remote, this.#settings.branch, this.#store.refs.tip, this.#options.signal);"
         }
@@ -93,7 +93,7 @@
     },
     "GIT-02": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:01.000Z",
       "model": null,
       "digest": "sha256:bfc3f324da50080c5898033427f16753baddbb238d9ece0a0c759f61470c0a02",
@@ -101,8 +101,8 @@
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            396,
-            400
+            426,
+            430
           ],
           "quote": "const changed = await changedFiles(repository, from, head);"
         },
@@ -135,7 +135,7 @@
     },
     "GIT-03": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:01.350Z",
       "model": null,
       "digest": "sha256:9b4880988659772574726501f8fee68f486b4cf54eb7b3026a7be15aa9509558",
@@ -143,8 +143,8 @@
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            405,
-            460
+            462,
+            462
           ],
           "quote": "if (documents.length === 0 && what !== \"deleted\") nowUncovered.push(path);"
         }
@@ -169,7 +169,7 @@
     },
     "GIT-04": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:01.644Z",
       "model": null,
       "digest": "sha256:9029ed9868e472155fe67736e8ed9e8de6aa8acd991e89349045f2a967837517",
@@ -177,8 +177,8 @@
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            625,
-            635
+            841,
+            841
           ],
           "quote": "const verified = verifySyncResponse(answer.response,"
         }
@@ -295,7 +295,7 @@
     },
     "GIT-07": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:02.487Z",
       "model": null,
       "digest": "sha256:e8cb903f12dbea5322357aafc4f8d02615c79bc045bdc42261a5cf6aebefa7f2",
@@ -311,8 +311,8 @@
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            684,
-            689
+            909,
+            909
           ],
           "quote": "if (complete) advance(head, uncovered);"
         }
@@ -337,7 +337,7 @@
     },
     "GIT-08": {
       "origin": "hand",
-      "commit": "149be8d2630f166712dffe707b3dac733261764c",
+      "commit": "0fece3ebd7c770a03dbb48e2485869d9615aa079",
       "time": "2026-12-29T06:30:02.782Z",
       "model": null,
       "digest": "sha256:4bd1a73c063d9c915433331506f5319757197affdaec9bed33cb1d867087d889",
@@ -345,16 +345,16 @@
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            484,
-            494
+            589,
+            589
           ],
           "quote": ": size > budget"
         },
         {
           "path": "src/pipeline/sync.ts",
           "lines": [
-            608,
-            622
+            820,
+            820
           ],
           "quote": "run.notAnalyzed(id, e.message);"
         }

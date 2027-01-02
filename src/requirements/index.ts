@@ -13,7 +13,7 @@
  * Status is worked out from evidence and the cited files (`ruleStatus`); it
  * is never written in the Markdown and is not part of the review model.
  */
-export { STATUS_TAGS, checkCode, checkTest, evidenceInForce, isKnownStatus, locateQuote, ruleStatus, statusPhrase, testNamed } from "./status.ts";
+export { STATUS_TAGS, checkCode, checkTest, evidenceInForce, isKnownStatus, locateQuote, ruleStatus, statusFilter, statusPhrase, testNamed } from "./status.ts";
 export type { CitationState, CitedCode, CitedTest, KnownStatus, RequirementStatus, SourceReader, SourceText, StatusReport } from "./status.ts";
 export { buildRequirements, documentCovers, removedRequirements, requirementOrigin, toRequirement } from "./model.ts";
 export type {

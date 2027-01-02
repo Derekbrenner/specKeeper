@@ -1,7 +1,7 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { formatTags, parseRuleReference } from "../documents/index.ts";
-import { STATUS_TAGS, coveredPaths, findRequirement, groupRequirements, isKnownStatus, loadRequirements, statusPhrase, tagFilters } from "../requirements/index.ts";
+import { STATUS_TAGS, coveredPaths, findRequirement, groupRequirements, isKnownStatus, loadRequirements, statusFilter, statusPhrase, tagFilters } from "../requirements/index.ts";
 import type { CitedCode, GroupCounts, LostQuote, Requirement, RequirementDetail, RequirementGroups, RequirementsFilter, RequirementsModel } from "../requirements/index.ts";
 import { describeCitation } from "../sessions/index.ts";
 import { EXIT_OK, UsageError } from "./io.ts";
@@ -177,7 +177,8 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     io.stdout(json ? JSON.stringify(one, null, 2) + "\n" : formatRequirement(one));
     return EXIT_OK;
   }
-  const unknown = values.status.find((s) => !isKnownStatus(s));
+  const status = values.status.map(statusFilter);
+  const unknown = status.find((s) => !isKnownStatus(s));
   if (unknown !== undefined) throw new UsageError(`--status ${unknown}: the statuses are ${STATUS_TAGS.map((s) => s.tag).join(", ")}`);
   const badLabel = values.label.find((l) => !["confirmed", "observed", "disputed"].includes(l));
   if (badLabel !== undefined) throw new UsageError(`--label ${badLabel}: the labels are confirmed, observed and disputed`);
@@ -186,12 +187,12 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   const by = values["group-by"] === undefined ? null : tagKey(values["group-by"], "--group-by");
   const project = await resolveProject(io.cwd);
   const paths = values.path.map((p) => projectPath(project.projectRoot, io.cwd, p));
-  const filter: RequirementsFilter = { status: values.status, label: values.label, origin: values.origin, document: values.document, paths: await coveredPaths(project, paths), tags: tagFilters(pairs, untagged), text: values.text ?? null };
+  const filter: RequirementsFilter = { status, label: values.label, origin: values.origin, document: values.document, paths: await coveredPaths(project, paths), tags: tagFilters(pairs, untagged), text: values.text ?? null };
   const model = await loadRequirements(project, { filter, check: !values["no-check"] });
   const report: RequirementsReport = {
     command: "requirements",
     ok: true,
-    filter: { status: values.status, label: values.label, origin: values.origin, document: values.document, path: paths, text: values.text ?? null, tag: values.tag, untagged },
+    filter: { status, label: values.label, origin: values.origin, document: values.document, path: paths, text: values.text ?? null, tag: values.tag, untagged },
     ...model,
   };
   if (by !== null) {
@@ -206,7 +207,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
 
 export const requirementsCommand: Command = {
   name: "requirements",
-  usage: "speckeeper requirements [--status unimplemented|implemented|verified|stale]... [--label <label>]... [--origin <origin>]... [--document <id>]... [--path <path>]... [--text <words>] [--tag <key>=<value>]... [--untagged <key>]... [--group-by <key>] [--no-check] [--json]\n  speckeeper requirements <address> [--json]",
+  usage: "speckeeper requirements [--status unimplemented|implemented|test-named|stale]... [--label <label>]... [--origin <origin>]... [--document <id>]... [--path <path>]... [--text <words>] [--tag <key>=<value>]... [--untagged <key>]... [--group-by <key>] [--no-check] [--json]\n  speckeeper requirements <address> [--json]",
   summary: "every rule with its implementation status; --status unimplemented lists what is left to build, --origin agent what agents added, --group-by feature counts them per feature. With an address, one rule in full, with the change that removed a quote that is gone",
   run,
 };

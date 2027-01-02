@@ -143,19 +143,19 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
   // One call with no arguments: what is left to build. Here, nothing yet.
   const before = tree(dir);
   const empty = await client.call("list_requirements");
-  assert.deepEqual([empty.isError, empty.data.matched, empty.data.requirements, empty.data.counts.total, empty.data.counts.by_status], [false, 0, [], 3, { verified: 3 }]);
+  assert.deepEqual([empty.isError, empty.data.matched, empty.data.requirements, empty.data.counts.total, empty.data.counts.by_status], [false, 0, [], 3, { "test-named": 3 }]);
   const every = await client.call("list_requirements", { status: ["any"], limit: 2 });
   assert.deepEqual([every.data.requirements.map((r: Obj) => r.address), every.data.next_cursor], [[HIT, LASER], "2"]);
   const rest = await client.call("list_requirements", { status: ["any"], limit: 2, cursor: "2" });
-  assert.deepEqual([rest.data.requirements.map((r: Obj) => [r.address, r.label, r.status]), rest.data.next_cursor], [[[AUTOCANNON, "observed", "verified"]], null]);
+  assert.deepEqual([rest.data.requirements.map((r: Obj) => [r.address, r.label, r.status]), rest.data.next_cursor], [[[AUTOCANNON, "observed", "test-named"]], null]);
   assert.deepEqual((await client.call("list_requirements", { status: ["any"], label: ["confirmed"], paths: ["src/combat"], query: "laser" })).data.requirements.map((r: Obj) => r.address), [LASER]);
 
   // Context for the code about to change: labels, standing and status.
   const context = await client.call("get_context", { paths: ["src/combat/weapons.ts"] });
   assert.deepEqual(context.data.documents[0].rules.map((r: Obj) => [r.address, r.label, r.standing, r.status]), [
-    [HIT, "observed", "behavior", "verified"],
-    [LASER, "confirmed", "intent", "verified"],
-    [AUTOCANNON, "observed", "behavior", "verified"],
+    [HIT, "observed", "behavior", "test-named"],
+    [LASER, "confirmed", "intent", "test-named"],
+    [AUTOCANNON, "observed", "behavior", "test-named"],
   ]);
   assert.deepEqual((await client.call("get_context", { query: "autocannon" })).data.documents[0].rules.map((r: Obj) => r.address), [AUTOCANNON]);
   assert.equal((await client.call("get_context", {})).isError, true);
@@ -188,7 +188,7 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
   const marked = await client.call("mark_implemented", { address: OVERHEAT, code: [{ path: "src/combat/heat.ts", start_line: 3, end_line: 5, quote: "return shots >= OVERHEAT_SHOTS;" }] });
   assert.deepEqual([marked.isError, marked.data.status, marked.data.code, marked.data.code_state], [false, "implemented", ["src/combat/heat.ts:3-5"], "in the working tree, not committed"]);
   const verified = await client.call("mark_implemented", { address: OVERHEAT, tests: [{ path: "src/combat/heat.test.ts", name: "a sixth shot in a row does not fire" }] });
-  assert.deepEqual([verified.data.status, verified.data.tests], ["verified", ['src/combat/heat.test.ts "a sixth shot in a row does not fire"']]);
+  assert.deepEqual([verified.data.status, verified.data.tests], ["test-named", ['src/combat/heat.test.ts "a sixth shot in a row does not fire"']]);
   assert.match(verified.data.status_means, /whether the test passes is not known/);
   assert.deepEqual((await client.call("list_requirements")).data.requirements.map((r: Obj) => r.address), ["combat.weapons#OVERHEAT-02"]);
 
@@ -197,7 +197,7 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
   const committed = await client.call("mark_implemented", { address: OVERHEAT, code: [{ path: "src/combat/heat.ts", start_line: 4, end_line: 4, quote: "return shots >= OVERHEAT_SHOTS;" }] });
   assert.equal(committed.data.code_state, `committed at ${head}`);
   const detail = (await client.call("get_requirement", { address: OVERHEAT })).data.requirement;
-  assert.deepEqual([detail.status, detail.codeState, detail.implemented.commit, detail.implemented.by, detail.implemented.client], ["verified", "committed", head, "agent", "test-agent 1.2.3"]);
+  assert.deepEqual([detail.status, detail.codeState, detail.implemented.commit, detail.implemented.by, detail.implemented.client], ["test-named", "committed", head, "agent", "test-agent 1.2.3"]);
 
   // The code changes under the citation: the listing says stale, without anything being rewritten.
   writeFileSync(join(dir, "src/combat/heat.ts"), HEAT.replace(">=", ">"));
@@ -276,7 +276,7 @@ test("ONT-01, ONT-02: over stdio an agent records the domain model and changes i
         name: "Requirement",
         aliases: ["rule"],
         state: { label: ["observed", "confirmed", "disputed"] },
-        derived: { status: ["unimplemented", "implemented", "verified", "stale"] },
+        derived: { status: ["unimplemented", "implemented", "test-named", "stale"] },
         invariants: ["app.product#TRUST-02"],
         sources: [{ path: "src/documents/document.ts", start_line: 1, end_line: 4, quote: "readonly label: 'observed' | 'confirmed' | 'disputed';" }],
       },
@@ -284,7 +284,7 @@ test("ONT-01, ONT-02: over stdio an agent records the domain model and changes i
   });
   assert.equal(first.isError, false, first.text);
   assert.deepEqual([first.data.ok, first.data.document, first.data.path, first.data.document_created, first.data.results, first.data.sources], [true, "app.domain", "specs/app/domain.md", true, [{ type: "concept", slug: "requirement", outcome: "added" }], { path: ".speckeeper/evidence/app.domain.json", written: true }]);
-  assert.ok(readText(dir, "specs/app/domain.md").includes("    state:\n      label: [observed, confirmed, disputed]\n    derived:\n      status: [unimplemented, implemented, verified, stale]\n    invariants: [app.product#TRUST-02]\n"));
+  assert.ok(readText(dir, "specs/app/domain.md").includes("    state:\n      label: [observed, confirmed, disputed]\n    derived:\n      status: [unimplemented, implemented, test-named, stale]\n    invariants: [app.product#TRUST-02]\n"));
   const evidence = JSON.parse(readText(dir, ".speckeeper/evidence/app.domain.json"));
   assert.deepEqual(evidence.domain.concepts.requirement.sources, [{ path: "src/documents/document.ts", lines: [1, 4], quote: "readonly label: 'observed' | 'confirmed' | 'disputed';" }]);
 
@@ -322,7 +322,7 @@ test("ONT-01, ONT-02: over stdio an agent records the domain model and changes i
   // list_domain is lean by default (ONT-05): no cited code, no rule text, and a rule only by its address.
   const quiet = tree(dir);
   const leanModel = (await client.call("list_domain")).data;
-  assert.deepEqual(leanModel.concepts[0], { slug: "requirement", name: "Requirement", kind: "entity", aliases: ["requirements rule"], state: { label: ["observed", "confirmed", "disputed", "retired"] }, derived: { status: ["unimplemented", "implemented", "verified", "stale"] }, invariants: ["app.product#TRUST-02"] });
+  assert.deepEqual(leanModel.concepts[0], { slug: "requirement", name: "Requirement", kind: "entity", aliases: ["requirements rule"], state: { label: ["observed", "confirmed", "disputed", "retired"] }, derived: { status: ["unimplemented", "implemented", "test-named", "stale"] }, invariants: ["app.product#TRUST-02"] });
   assert.deepEqual([leanModel.invariants, leanModel.transitions.find((t: Obj) => t.slug === "allocate")], [undefined, { slug: "allocate", concept: "local_id", actors: ["agent"], rules: ["app.authoring#ADD-01"] }]);
   assert.match(byName.list_domain.description, /lean by default.*detail: \["code", "rules"\].*mentions/);
   assert.deepEqual(byName.list_domain.inputSchema.properties.detail.items.enum, ["code", "rules", "mentions"]);
@@ -336,7 +336,7 @@ test("ONT-01, ONT-02: over stdio an agent records the domain model and changes i
     kind: "entity",
     aliases: ["requirements rule"],
     state: { label: ["observed", "confirmed", "disputed", "retired"] },
-    derived: { status: ["unimplemented", "implemented", "verified", "stale"] },
+    derived: { status: ["unimplemented", "implemented", "test-named", "stale"] },
     invariants: ["app.product#TRUST-02"],
     code: ["src/documents/document.ts:1-4"],
   });
@@ -355,7 +355,7 @@ test("ONT-01, ONT-02: over stdio an agent records the domain model and changes i
   const context = (await client.call("get_context", { paths: ["src/authoring/rules.ts"], detail: ["code", "rules"] })).data;
   assert.deepEqual(Object.keys(context), ["domain", "documents", "notes", "in_project"], "the model comes before the rules");
   const requirement = context.domain.concepts.find((c: Obj) => c.slug === "requirement");
-  assert.deepEqual([requirement.state, requirement.derived, requirement.invariants], [{ label: ["observed", "confirmed", "disputed", "retired"] }, { status: ["unimplemented", "implemented", "verified", "stale"] }, ["app.product#TRUST-02"]]);
+  assert.deepEqual([requirement.state, requirement.derived, requirement.invariants], [{ label: ["observed", "confirmed", "disputed", "retired"] }, { status: ["unimplemented", "implemented", "test-named", "stale"] }, ["app.product#TRUST-02"]]);
   assert.deepEqual(context.domain.concepts.map((c: Obj) => c.slug), ["requirement", "local_id"]);
   assert.deepEqual(context.domain.transitions.map((t: Obj) => [t.slug, t.code, t.touched_by]), [["move", ["src/authoring/rules.ts:1-3"], ["path", "rule"]], ["allocate", ["src/authoring/rules.ts:4-6"], ["path", "rule"]]]);
   const trust = context.domain.invariants.find((r: Obj) => r.address === "app.product#TRUST-02");

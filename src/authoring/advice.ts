@@ -240,6 +240,15 @@ async function advisePlans(project: Project): Promise<Advice[]> {
   return advice;
 }
 
+/** Everything there is to advise on, from a specification and evidence already read. */
+export async function adviseProject(project: Project, set: SpecSet, evidence: EvidenceMap): Promise<Advice[]> {
+  // Only the files the domain model cites are read, to see whether its citations still hold (ONT-02).
+  const domainId = set.domain?.document.id ?? null;
+  const domainEvidence = domainId === null ? undefined : evidence.get(domainId);
+  const cited = domainEvidence?.ok && domainEvidence.file.domain ? [...Object.values(domainEvidence.file.domain.concepts), ...Object.values(domainEvidence.file.domain.transitions)].flatMap((e) => e.sources.map((s) => s.path)) : [];
+  return [...adviseSet(set, evidence, cited.length === 0 ? null : await readWorkingTree(project, cited)), ...(await advisePlans(project))];
+}
+
 /** `check` and the advice together, from the files as they are. Reads only. */
 export async function checkProject(project: Project): Promise<ProjectCheck> {
   const set = await loadSpecSet(project);
@@ -247,11 +256,7 @@ export async function checkProject(project: Project): Promise<ProjectCheck> {
   const diagnostics = [...set.diagnostics, ...inspectEvidence(set, evidence), ...inspectTags(set, project.tagDimensions ?? [])]
     .map(({ severity, code, message, path, line }) => ({ severity, code, message, path, line }))
     .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line));
-  // Only the files the domain model cites are read, to see whether its citations still hold (ONT-02).
-  const domainId = set.domain?.document.id ?? null;
-  const domainEvidence = domainId === null ? undefined : evidence.get(domainId);
-  const cited = domainEvidence?.ok && domainEvidence.file.domain ? [...Object.values(domainEvidence.file.domain.concepts), ...Object.values(domainEvidence.file.domain.transitions)].flatMap((e) => e.sources.map((s) => s.path)) : [];
-  const advice = [...adviseSet(set, evidence, cited.length === 0 ? null : await readWorkingTree(project, cited)), ...(await advisePlans(project))];
+  const advice = await adviseProject(project, set, evidence);
   const errors = diagnostics.filter((d) => d.severity === "error").length;
   const record = decisionsOf(set);
   return {

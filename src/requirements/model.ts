@@ -14,7 +14,7 @@ import { addressedRules } from "../review/model.ts";
 import type { AddressedRule } from "../review/model.ts";
 import { uncheckedSession } from "../sessions/index.ts";
 import type { CitedSession, SessionReader } from "../sessions/index.ts";
-import { STATUS_TAGS, checkCode, checkTest, evidenceInForce, ruleStatus } from "./status.ts";
+import { STATUS_TAGS, checkCode, checkTest, evidenceInForce, ruleStatus, statusFilter } from "./status.ts";
 import type { CitedCode, CitedTest, RequirementStatus, SourceReader } from "./status.ts";
 import { dimensionsInUse, documentTags, matchesTags } from "./tags.ts";
 import type { DimensionInUse, TagFilter } from "./tags.ts";
@@ -265,11 +265,13 @@ export function buildRequirements(input: RequirementsInput): RequirementsModel {
   const words = folded(filter.text ?? "").split(/\s+/).filter((w) => w !== "");
   const any = (list: readonly string[] | undefined, value: string): boolean => list === undefined || list.length === 0 || list.includes(value);
 
+  const statuses = filter.status?.map(statusFilter);
+
   const rules = addressedRules(set, evidence);
   const all = rules.map((item) => toRequirement(item, input.readSource, input.readSession));
   const requirements = all.filter((r, i) => {
     const { document } = rules[i]!;
-    if (!any(filter.status, r.status) || !any(filter.label, r.label) || !any(filter.origin, r.origin) || !any(filter.document, r.documentId)) return false;
+    if (!any(statuses, r.status) || !any(filter.label, r.label) || !any(filter.origin, r.origin) || !any(filter.document, r.documentId)) return false;
     if (filter.paths !== undefined && filter.paths.length > 0 && !paths.some((p) => documentCovers(document, p))) return false;
     if (!matchesTags(r.tags, filter.tags ?? [])) return false;
     if (words.length === 0) return true;
@@ -279,7 +281,7 @@ export function buildRequirements(input: RequirementsInput): RequirementsModel {
 
   const only = (list: readonly string[] | undefined): boolean => list === undefined || list.length === 0;
   const toRemove =
-    !only(filter.label) || !only(filter.origin) || !any(filter.status, "unimplemented")
+    !only(filter.label) || !only(filter.origin) || !any(statuses, "unimplemented")
       ? []
       : removedRequirements(set, evidence, input.readSource).filter((r) => {
           const document = set.byId.get(r.documentId)?.[0];
