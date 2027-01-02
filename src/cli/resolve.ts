@@ -1,4 +1,4 @@
-import { parseAddress } from "../documents/index.ts";
+import { parseRuleReference } from "../documents/index.ts";
 import { resolveDispute } from "../review/index.ts";
 import type { Resolution, ResolveReport } from "../review/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
@@ -19,6 +19,7 @@ export function formatResolveReport(report: ResolveReport): string {
     lines.push(`${would ? "Would supersede" : "Superseded"} ${report.address} with ${report.replacement.address}:`, `  ${report.replacement.text}`);
     if (report.replacement.example !== null) lines.push(`  Example: ${report.replacement.example}`);
   }
+  if (report.taken !== null) lines.push(`Note: ${report.taken}.`);
   return printable(lines.map((l) => `${l}\n`).join("") + formatWriteSummary(report.write));
 }
 
@@ -32,7 +33,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   });
   const [address, ...rest] = positionals;
   if (address === undefined || rest.length > 0) throw new UsageError("name one disputed rule, such as combat.weapons#LASER-01");
-  if (!parseAddress(address)?.localId) throw new UsageError(`"${address}" is not a rule's address; write it as combat.weapons#LASER-01`);
+  if (!parseRuleReference(address)) throw new UsageError(`"${address}" is not a rule's address; write it as combat.weapons#LASER-01, or LASER-01 alone when one rule in force has that ID`);
   const ways = [values.regression, values.intended, values.dismiss !== undefined].filter(Boolean).length;
   if (ways !== 1) throw new UsageError("say how to resolve it: exactly one of --regression, --intended and --dismiss <reason>");
   if ((values.text !== undefined || values.example !== undefined) && !values.intended) throw new UsageError("--text and --example go with --intended");

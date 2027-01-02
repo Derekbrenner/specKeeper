@@ -63,6 +63,17 @@ export function parseAddress(value: string): Address | null {
   return { documentId, localId };
 }
 
+/**
+ * Parses what names one rule: `doc#ID`, or the rule's ID alone, whose
+ * document is then null (ADDR-01). A document ID is lower case and a rule's
+ * upper case, so neither is taken for the other. Null when it names no rule.
+ */
+export function parseRuleReference(value: string): { readonly documentId: string | null; readonly localId: string } | null {
+  if (isLocalId(value)) return { documentId: null, localId: value };
+  const address = parseAddress(value);
+  return address === null || address.localId === null ? null : { documentId: address.documentId, localId: address.localId };
+}
+
 export function formatAddress(documentId: string, localId: string): string {
   return `${documentId}#${localId}`;
 }

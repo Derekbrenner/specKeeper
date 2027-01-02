@@ -4,7 +4,7 @@ import { join, sep } from "node:path";
 import type { SpecLocation } from "../documents/index.ts";
 import { STATE_DIR, relativePathProblem } from "../project/index.ts";
 
-/** The target is not one the tool may write to (APP-01). */
+/** The target is not one the tool may write to (APP-08). */
 export class PathRejectedError extends Error {
   readonly path: string;
 

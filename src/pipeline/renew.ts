@@ -4,13 +4,14 @@
  * says. Which rules are stale is worked out without a model, from the working
  * tree, as `list_requirements` does. For those a small model is asked, and
  * what it cites is checked twice: against the text it was sent, and against
- * the files themselves.
+ * the files themselves. Before anything is asked, citations of code that
+ * only moved are repaired without a model (CITE-03).
  *
  * Only evidence is written, and only the citations in it. A rule the code no
  * longer follows stays stale: disputing or rewriting it is for sync, which
  * sees the change, or for a person.
  */
-import { loadSpecSet } from "../documents/index.ts";
+import { loadSpecSet, resolveRule } from "../documents/index.ts";
 import { loadEvidence } from "../evidence/index.ts";
 import type { SourceReference } from "../evidence/index.ts";
 import { UNKNOWN_REVISION } from "../git/index.ts";
@@ -23,6 +24,8 @@ import type { Project } from "../project/index.ts";
 import { checkCitations } from "../requirements/actions.ts";
 import { loadRequirements } from "../requirements/load.ts";
 import type { Requirement } from "../requirements/model.ts";
+import { repairBeside } from "../requirements/repair.ts";
+import type { CarriedRepairs, RepairReport } from "../requirements/repair.ts";
 import { RunCancelledError, withRun } from "../runs/index.ts";
 import type { OutboundPreview, Run, RunTrigger, RunUsage } from "../runs/index.ts";
 import type { EvidenceUpdate, WriteSummary } from "../write/index.ts";
@@ -84,7 +87,7 @@ export interface RenewResult {
 }
 
 export type RenewOutcome = "nothing-stale" | "renewed" | "dry-run" | "declined" | "offline" | "paused" | "not-analyzed" | "failed" | "cancelled";
-export interface RenewReport {
+export interface RenewReport extends CarriedRepairs {
   readonly command: "renew";
   readonly ok: boolean;
   readonly outcome: RenewOutcome;
@@ -98,6 +101,7 @@ export interface RenewReport {
   readonly plan: RenewPlan | null;
   readonly preview: OutboundPreview | null;
   readonly results: readonly RenewResult[];
+  /** Those of the repair included. */
   readonly filesWritten: readonly string[];
   readonly errors: readonly { readonly message: string; readonly subject: string | null }[];
 }
@@ -169,18 +173,28 @@ const keptOf = (r: Requirement): SourceReference[] =>
 /**
  * The stale rules in force that renewal may touch. Throws for a named rule
  * that does not exist, is disputed or is not stale: the person expected
- * something of it.
+ * something of it. A rule is named by its address or its ID alone (ADDR-01).
+ * One whose citation was just repaired is done, and is not asked about.
  */
-async function staleRules(project: Project, named: readonly string[]): Promise<Requirement[]> {
-  const { requirements } = await loadRequirements(project);
-  const renewable = (r: Requirement): boolean => r.status === "stale" && r.label !== "disputed";
+async function staleRules(project: Project, named: readonly string[], { repaired }: CarriedRepairs): Promise<Requirement[]> {
+  const [{ requirements }, set] = await Promise.all([loadRequirements(project), loadSpecSet(project)]);
+  // After a dry run of the repair the evidence still has the places before.
+  const places = new Set(repaired.map((r) => `${r.address} ${r.from}`));
+  const stale = (r: Requirement): boolean => r.status === "stale" && r.code.some((c) => c.state === "missing" && !places.has(`${r.address} ${c.path}:${c.lines[0]}-${c.lines[1]}`));
+  const renewable = (r: Requirement): boolean => stale(r) && r.label !== "disputed";
   if (named.length === 0) return requirements.filter(renewable);
-  return [...new Set(named)].map((address) => {
+  const addresses = named.map((given) => {
+    const rule = resolveRule(set, given);
+    if (!rule.ok && rule.candidates.length > 0) throw new Error(rule.message);
+    return rule.ok ? rule.address : given;
+  });
+  return [...new Set(addresses)].flatMap((address) => {
     const found = requirements.find((r) => r.address === address);
     if (!found) throw new Error(`there is no rule in force at ${address}`);
     if (found.label === "disputed") throw new Error(`${address} is disputed; settle it with \`speckeeper resolve ${address}\``);
-    if (!renewable(found)) throw new Error(`${address} is not stale: it is ${found.status}`);
-    return found;
+    if (renewable(found)) return [found];
+    if (repaired.some((r) => r.address === address)) return [];
+    throw new Error(`${address} is not stale: it is ${found.status}`);
   });
 }
 
@@ -192,10 +206,13 @@ async function staleRules(project: Project, named: readonly string[]): Promise<R
  */
 export async function renewCitations(project: Project, options: RenewOptions = {}, hooks: RenewHooks = {}): Promise<RenewReport> {
   const model: Model = openModel(project, { model: options.model ?? RENEW_MODEL, offline: options.offline, env: options.env });
+  // What only moved needs no model (CITE-03).
+  const repair: RepairReport = await repairBeside(project, { dryRun: options.dryRun, yes: options.yes, confirm: hooks.confirmWrite, now: options.now, command: options.command });
+  const { repaired, ambiguous, repairNote } = repair;
   const before = await loadEvidence(project.projectRoot);
-  const stale = await staleRules(project, options.rules ?? []);
+  const stale = await staleRules(project, options.rules ?? [], repair);
   if (stale.length === 0) {
-    return { command: "renew", ok: true, outcome: "nothing-stale", reason: "no citation is stale", runId: null, provider: null, model: null, usage: null, plan: null, preview: null, results: [], filesWritten: [], errors: [] };
+    return { command: "renew", ok: true, outcome: "nothing-stale", reason: "no citation is stale", runId: null, provider: null, model: null, usage: null, plan: null, preview: null, results: [], repaired, ambiguous, repairNote, filesWritten: repair.filesWritten, errors: [] };
   }
 
   const budget = options.budgetBytes ?? DEFAULT_BUDGET_BYTES;
@@ -207,7 +224,7 @@ export async function renewCitations(project: Project, options: RenewOptions = {
   };
   const results = new Map<string, RenewResult>();
   const settle = (address: string, result: RenewResultKind, reason: string, code: readonly SourceReference[] = []): void => void results.set(address, { address, result, reason, code });
-  const filesWritten = new Set<string>();
+  const filesWritten = new Set<string>(repair.filesWritten);
   let plan: RenewPlan | null = null;
   let offline = false;
   let started: Run | undefined;
@@ -377,6 +394,9 @@ export async function renewCitations(project: Project, options: RenewOptions = {
     plan,
     preview: final.preview,
     results: stale.map((r) => results.get(r.address) ?? { address: r.address, result: "not-looked-at", reason: final.outcomeReason ?? "the run ended before it", code: [] }),
+    repaired,
+    ambiguous,
+    repairNote,
     filesWritten: [...filesWritten],
     errors: final.errors,
   };

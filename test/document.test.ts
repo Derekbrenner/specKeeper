@@ -447,7 +447,7 @@ test("cancelling a run over four documents after the second leaves two written a
     if (how === "signal") {
       assert.deepEqual(written, ["specs/alpha.md", "specs/beta.md"]);
       assert.deepEqual(report.documents.map((d) => d.state), ["written", "written", "cancelled", "cancelled"]);
-      assert.deepEqual(report.write.rules.added, ["alpha#ONE-01", "beta#ONE-01"]);
+      assert.deepEqual(report.write.rules.added, ["alpha#ONE-01", "beta#ONE-02"], "numbered over the project (ADDR-04)");
     }
     const record = (await getRun(project, report.runId))!;
     assert.equal(record.outcome, "cancelled");

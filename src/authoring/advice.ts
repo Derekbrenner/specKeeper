@@ -9,6 +9,7 @@ import type { SpecDocument, SpecSet } from "../documents/index.ts";
 import { isRuleSection } from "../edits/index.ts";
 import { inspectEvidence, loadEvidence } from "../evidence/index.ts";
 import type { EvidenceMap } from "../evidence/index.ts";
+import { openPlans } from "../plans/index.ts";
 import type { Project } from "../project/index.ts";
 import { checkCode, inspectTags, readWorkingTree } from "../requirements/index.ts";
 import type { SourceReader } from "../requirements/index.ts";
@@ -24,6 +25,7 @@ export type AdviceCode =
   | "no-decisions"
   | "decision-incomplete"
   | "unknown-rule-named"
+  | "shared-rule-id"
   | "documentation-only"
   | "observed-without-citation"
   | "no-rebuild-test"
@@ -33,11 +35,14 @@ export type AdviceCode =
   | "unreachable-state"
   | "transition-without-actor"
   | "superseded-model-rule"
-  | "domain-source-stale";
+  | "domain-source-stale"
+  // Plans that are not done
+  | "slice-unanswered"
+  | "plan-built";
 
 export interface Advice {
   readonly code: AdviceCode;
-  /** The document or rule it is about; null for the project. */
+  /** The document, rule or plan file it is about; null for the project. */
   readonly subject: string | null;
   readonly message: string;
 }
@@ -124,6 +129,14 @@ export function adviseSet(set: SpecSet, evidence: EvidenceMap, readSource: Sourc
     }
   }
 
+  // IDs are unique in a document; across documents a shared one cannot name its rule alone (ADDR-04).
+  const holders = new Map<string, string[]>();
+  for (const doc of documents) for (const id of new Set(activeRules(doc).flatMap((r) => r.id ?? []))) holders.set(id, [...(holders.get(id) ?? []), doc.id!]);
+  const shared = [...holders].filter(([, ids]) => ids.length > 1);
+  if (shared.length > 0) {
+    say("shared-rule-id", null, `${shared.length === 1 ? "1 rule ID is" : `${shared.length} rule IDs are`} in force in several documents, so ${shared.length === 1 ? "it names" : "each names"} a rule only together with its document: ${shared.map(([id, ids]) => `${id} (${ids.join(", ")})`).join("; ")}. Nothing has to change; a new ID is numbered over the whole project`);
+  }
+
   adviseDomain(set, evidence, readSource, documents, say);
 
   const record = decisionsOf(set);
@@ -206,6 +219,27 @@ function adviseDomain(set: SpecSet, evidence: EvidenceMap, readSource: SourceRea
   for (const transition of domain.model.transitions) stale(`transition ${transition.slug}`, cited.transitions[transition.slug]?.sources ?? []);
 }
 
+/**
+ * Advice about the plans not marked done, each kind once per plan: fully
+ * cited slices nobody answered for (BUILD-09), and a plan whose rules are all
+ * implemented, which can be closed (VIEW-06).
+ */
+async function advisePlans(project: Project): Promise<Advice[]> {
+  const advice: Advice[] = [];
+  for (const plan of (await openPlans(project)).plans) {
+    const open = plan.slices.filter((s) => s.answer === "unanswered").map((s) => s.number);
+    if (open.length > 0) {
+      const one = open.length === 1;
+      advice.push({ code: "slice-unanswered", subject: plan.path, message: `${one ? `slice ${open[0]} is` : `slices ${open.join(", ")} are`} fully cited, and nobody has said whether ${one ? "its" : "their"} decisions and domain model changes were recorded or there were none: record them, then call answer_slice${one ? "" : " for each"}` });
+    }
+    const { total, implemented } = plan.progress;
+    if (total > 0 && implemented === total) {
+      advice.push({ code: "plan-built", subject: plan.path, message: `${total === 1 ? "the one rule it names is" : `all ${total} rules it names are`} implemented and it is ${plan.status === null ? "not marked done" : `still ${plan.status}`}: it can be closed${open.length > 0 ? " once its slices are answered for" : ""}, by writing \`Status: done\` with the date in the file` });
+    }
+  }
+  return advice;
+}
+
 /** `check` and the advice together, from the files as they are. Reads only. */
 export async function checkProject(project: Project): Promise<ProjectCheck> {
   const set = await loadSpecSet(project);
@@ -217,7 +251,7 @@ export async function checkProject(project: Project): Promise<ProjectCheck> {
   const domainId = set.domain?.document.id ?? null;
   const domainEvidence = domainId === null ? undefined : evidence.get(domainId);
   const cited = domainEvidence?.ok && domainEvidence.file.domain ? [...Object.values(domainEvidence.file.domain.concepts), ...Object.values(domainEvidence.file.domain.transitions)].flatMap((e) => e.sources.map((s) => s.path)) : [];
-  const advice = adviseSet(set, evidence, cited.length === 0 ? null : await readWorkingTree(project, cited));
+  const advice = [...adviseSet(set, evidence, cited.length === 0 ? null : await readWorkingTree(project, cited)), ...(await advisePlans(project))];
   const errors = diagnostics.filter((d) => d.severity === "error").length;
   const record = decisionsOf(set);
   return {

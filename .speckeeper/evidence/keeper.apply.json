@@ -316,6 +316,90 @@
         "client": "claude-code 2.1.358",
         "note": "Built features documented at the owner's request"
       }
+    },
+    "APP-08": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T22:47:37.647Z",
+      "model": null,
+      "digest": "sha256:a6fedb616ff944934296b69abdeba5278c50158a3e5ef68f5a555ef0479cabd2",
+      "sources": [
+        {
+          "path": "src/write/paths.ts",
+          "lines": [
+            36,
+            41
+          ],
+          "quote": "export function checkWritePath"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/write.test.ts",
+          "name": "APP-01: paths that escape, by name or by symbolic link, are rejected and nothing is written"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "reword",
+        "time": "2027-01-01T22:47:37.647Z",
+        "note": "The owner asked that a folder without Git becomes a repository when it is added."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2027-01-01T22:48:01.153Z"
+      },
+      "replaces": {
+        "id": "APP-01",
+        "text": "Write only under the spec root and `.speckeeper/`. Reject paths or symlinks that escape them. Never touch source code. Never stage or commit, except that upkeep, once a person has turned it on, commits spec and evidence files from its own worktree and may fast-forward the developer's branch.",
+        "sources": [
+          {
+            "path": "src/write/paths.ts",
+            "lines": [
+              43,
+              43
+            ],
+            "quote": "if (!path.startsWith(`${root}/`)) reject(`it is not under ${root}/`);"
+          },
+          {
+            "path": "src/write/paths.ts",
+            "lines": [
+              71,
+              71
+            ],
+            "quote": "if (stat.isSymbolicLink()) reject(\"it passes through a symbolic link\");"
+          },
+          {
+            "path": "src/git/upkeep.ts",
+            "lines": [
+              234,
+              234
+            ],
+            "quote": "const other = staged.find((p) => !allowed.has(p));"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/write.test.ts",
+            "name": "APP-01: paths that escape, by name or by symbolic link, are rejected and nothing is written"
+          },
+          {
+            "path": "test/write.test.ts",
+            "name": "APP-01: a spec root or evidence folder that links out of the project is rejected"
+          },
+          {
+            "path": "test/document.test.ts",
+            "name": "a response that names a target outside the spec root, or one that exists, writes nothing"
+          },
+          {
+            "path": "test/upkeep.test.ts",
+            "name": "UPKEEP-04: one commit with only spec and evidence files, straight to the branch, naming the range, the run and the dispute"
+          }
+        ],
+        "time": "2027-01-01T22:47:37.647Z"
+      }
     }
   }
 }

@@ -1,5 +1,5 @@
 /**
- * The safe write path (APP-01 to APP-06). Every command that changes a spec
+ * The safe write path (APP-02 to APP-06, APP-08). Every command that changes a spec
  * file or its evidence builds a `WriteRequest` and hands it to a run
  * (src/runs/), which calls `applyChanges` and records what it did (SEE-01).
  */

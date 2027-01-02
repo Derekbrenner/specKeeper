@@ -302,6 +302,77 @@
         "time": "2026-12-29T17:59:09.317Z"
       }
     },
+    "LOCAL-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T22:47:38.183Z",
+      "model": null,
+      "digest": "sha256:34f378f1124974c426cf5e4f8b0a3b9318f14f9de5e4a8129893cfce2cc5a5f1",
+      "sources": [
+        {
+          "path": "src/repository/index.ts",
+          "lines": [
+            144,
+            195
+          ],
+          "quote": "create: async (folder, options)"
+        }
+      ],
+      "tests": [],
+      "entered": {
+        "via": "cli",
+        "tool": "reword",
+        "time": "2027-01-01T22:47:38.183Z",
+        "note": "The owner asked for a private GitHub repository for a folder without Git."
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2027-01-01T22:50:06.301Z"
+      },
+      "replaces": {
+        "id": "LOCAL-01",
+        "text": "Support one developer through a local browser workspace and a CLI over the same files. The workspace is the main place to see activity and review. The core flows need no database, hook or network access beyond the configured model provider. Upkeep, which is opt-in, also reaches the project's Git remote.",
+        "sources": [
+          {
+            "path": "src/server/inbox.ts",
+            "lines": [
+              230,
+              230
+            ],
+            "quote": "const report = await confirmRules(project, targets, { yes: body.acceptNoUndo === true });"
+          },
+          {
+            "path": "src/cli/confirm.ts",
+            "lines": [
+              38,
+              38
+            ],
+            "quote": "const report = await confirmRules(await resolveProject(io.cwd), positionals.map((address) => ({ address })), options);"
+          },
+          {
+            "path": "src/upkeep/run.ts",
+            "lines": [
+              159,
+              159
+            ],
+            "quote": "if (settings === null) return nothing;"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/server/inbox.test.ts",
+            "name": "UI-01, NEW-08: a confirm request for LASER-01 gives expected-confirmed.md byte for byte, as the CLI does"
+          },
+          {
+            "path": "test/upkeep.test.ts",
+            "name": "UPKEEP-01: off until a person turns it on for a branch of a remote, after reading what it sends, commits and pushes"
+          }
+        ],
+        "time": "2027-01-01T22:47:38.183Z"
+      }
+    },
     "READ-01": {
       "origin": "hand",
       "commit": "unknown",

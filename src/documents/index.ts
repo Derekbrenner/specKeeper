@@ -17,6 +17,7 @@ export {
   parseAddress,
   parseLocalId,
   parseMarker,
+  parseRuleReference,
 } from "./ids.ts";
 export type { Address, LocalIdParts, MarkerKind, MarkerValue, RuleLabel } from "./ids.ts";
 
@@ -112,8 +113,8 @@ export type {
   VocabularyTerm,
 } from "./domain.ts";
 
-export { buildSpecSet, resolveAddress } from "./set.ts";
-export type { Resolution, SetDomain, SpecSet } from "./set.ts";
+export { buildSpecSet, resolveAddress, resolveRule } from "./set.ts";
+export type { Resolution, RuleResolution, SetDomain, SpecSet } from "./set.ts";
 
 export { GENERATED_MARKER, isGeneratedBook, renderBook } from "./book.ts";
 export type { Book, BookEntry } from "./book.ts";

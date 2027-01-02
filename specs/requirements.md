@@ -20,6 +20,11 @@ rule_tags:
   MARK-01: { feature: planning }
   MARK-02: { feature: planning }
   MARK-03: { feature: planning }
+  ADDR-01: { feature: addresses }
+  ADDR-02: { feature: addresses }
+  ADDR-03: { feature: addresses }
+  ADDR-04: { feature: addresses }
+  REQ-11: { feature: status }
 ---
 
 ## Intent
@@ -27,9 +32,9 @@ A developer or agent can see what is left to build, add a requirement before its
 
 ## Requirements
 
-- [REQ-01] Give every rule in force one implementation status, worked out on each read from its evidence and the files that evidence cites, and never written in the Markdown: unimplemented (no code cited), implemented (every cited source still holds its quote), verified (implemented, and a named test exists in its file) or stale (a cited file or quote is gone). A quote that only moved within its file still counts.
+- [REQ-01] Give every rule in force one implementation status, worked out on each read from its evidence and the files that evidence cites, and never written in the Markdown: unimplemented (no code cited), implemented (every cited source still holds its quote), test-named (implemented, and a named test exists in its file) or stale (a cited file or quote is gone). A quote that only moved within its file still counts.
 - [REQ-02] `speckeeper implement <address>` cites the code that implements a confirmed rule, as a path, a line range and a quote inside it, and optionally tests by file and name. Check every reference first and record nothing if one fails. Citing again replaces the citations and `--clear` removes them. It changes no rule text and no label. Refuse a disputed rule, and an observed rule whose citations a run wrote.
-- [REQ-03] Never run tests. Verified means only that a test of that name exists in its file. Beside each rule, say that the test was created and not run.
+- [REQ-03] Never run tests. Test-named means only that a test of that name exists in its file. Beside each rule, say that the test was created and not run.
 - [REQ-04] `speckeeper requirements` lists every rule with its label, status, origin, tags and citations, filtered by any of them and by document, path or text, and with `--group-by` counts rules per value of a tag. It compares citations with the working tree unless told not to, and calls no model.
 - [REQ-05] `speckeeper add <document> --text <rule> --example <text>` adds a confirmed rule with at least one example, creating the document when no document has that ID. The rule starts unimplemented. Refuse a sentence that is already a rule of the document.
 - [REQ-06] Record who entered each rule and through what: a person's command, an agent through a named tool with the client's name as it gave it, or a copy from another project. List rules by origin: hand, agent, import, document, sync or session.
@@ -37,6 +42,7 @@ A developer or agent can see what is left to build, add a requirement before its
 - [REQ-08] `speckeeper copy --to <folder>` carries every document into another folder, setting the folder up as a project when it is not one. Documents arrive with their IDs, examples, custom sections, tags and History. Every rule arrives confirmed and unimplemented, with a record naming the source project, its commit and the label the rule had there. Hold back a disputed rule unless `--disputed as-written` or `--disputed proposed` names a side.
 - [REQ-09] Copy no evidence, citation, run record, checkpoint or other local state. Of a rejected rule carry only its ID, as spent. Never modify the source project. Never overwrite a file in the destination, and skip a document whose ID the destination already has.
 - [REQ-10] `speckeeper tag <targets> <key>=<value>` sets, `--remove` clears and `--inherit` resets tags on rules or whole documents in one run, whatever their label. Without arguments it lists the tags in use. A project may declare dimensions and the values each allows in project.toml: an undeclared dimension is a note, and a value outside a declared list is refused. Tags never change a rule's text, label or evidence.
+- [REQ-11] The status of an implemented rule that names a test which exists is written `test-named` wherever a person or an agent reads a status, and `verified` is still accepted as a filter for it.
 - [PLAN-01] When a rule in force is reworded at a person's request, the new wording takes its place as confirmed and unimplemented, and keeps with it the wording it replaced and the code that wording cited, as how the rule is implemented today.
 - [PLAN-02] A reworded rule never shows as implemented on the citations of its old wording, whichever way it was reworded: through a command, through an agent tool, or by editing the spec file and adopting the edit.
 - [PLAN-03] A rule in force that is removed at a person's request while the code it cited still holds its quotes stays on the work list as code to remove, with those citations, until the quotes are gone from the code or the person dismisses it.
@@ -46,6 +52,10 @@ A developer or agent can see what is left to build, add a requirement before its
 - [MARK-01] A person, or an agent at their request, can mark one rule, a whole document or every rule matching a filter as implemented without citing code, and can mark it not implemented again the same way.
 - [MARK-02] A rule marked implemented without a citation shows as implemented with the note that no code is cited, records who marked it and when, and never shows as stale because nothing is compared with the code.
 - [MARK-03] Citing code for a rule marked implemented without a citation replaces the mark with the citation, and rewording the rule puts it back on the work list like any other reworded rule.
+- [ADDR-01] Wherever a command or an agent tool takes the address of one rule, a bare ID is accepted when exactly one rule in force has that ID.
+- [ADDR-02] An address that names a document which has no rule of that ID, while exactly one rule in force has the ID, is taken as that rule, and the result names the address that was used.
+- [ADDR-03] An ID that rules in force have in several documents, given bare or with a document that has no such rule, is refused with the addresses of the candidates.
+- [ADDR-04] The ID allocated for a new rule takes the number after the highest one any document of the project has used with its prefix, so that a new ID is unique in the project, and the check advises once, with the IDs, when rules in force share an ID across documents.
 
 ## Examples
 
@@ -68,6 +78,11 @@ A developer or agent can see what is left to build, add a requirement before its
 - [MARK-01] The owner selects all 20 rules of keeper.format and marks them implemented in one step: the work list drops by 20 and no file is read.
 - [MARK-02] DOC-01 marked this way reads "implemented, no code cited, marked by the owner"; deleting the parser does not change it.
 - [MARK-03] DOC-01 is marked implemented without a citation; an agent later cites src/documents/parse.ts for it, and from then on a change to those lines shows it as stale.
+- [ADDR-01] STEP-01 is in force only in engine.architecture: citing code for `STEP-01` records it for engine.architecture#STEP-01, and the result names that address.
+- [ADDR-02] An agent cites code for engine.simulation#STEP-01, but the rule lives in engine.architecture: the citation is recorded for engine.architecture#STEP-01 and the result says that this address was taken instead.
+- [ADDR-03] ONT-01 is in force in keeper.agents and keeper.workflow: `ONT-01` alone is refused and the answer lists keeper.agents#ONT-01 and keeper.workflow#ONT-01.
+- [ADDR-04] keeper.agents has ONT-01 and ONT-02 and keeper.workflow has ONT-01: a new rule with prefix ONT in keeper.workflow becomes ONT-03. The check gives one piece of advice that ONT-01 is in force in two documents.
+- [REQ-11] OVERHEAT-01 names a test that exists: `speckeeper requirements --json` gives its status as test-named, and `--status verified` still lists it.
 
 ## Rationale
 A label answers "who decided this?" and a status answers "is it built?". Keeping them apart lets a rule be a firm decision long before any code exists, and lets observed behavior be fully cited without anyone having decided it. Status is derived, not stored, so it cannot drift from the code it describes. Tests are named and never run, in line with never executing anything a project contains (keeper.privacy#PRV-03).

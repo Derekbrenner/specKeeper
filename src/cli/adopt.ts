@@ -1,5 +1,6 @@
 import { adoptEdits } from "../authoring/index.ts";
 import type { AdoptReport } from "../authoring/index.ts";
+import { formatRepairs } from "../requirements/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
 import { resolveProject } from "./project.ts";
@@ -39,6 +40,7 @@ export function formatAdoptReport(report: AdoptReport): string {
   list("Not reconciled, left as it is", report.unreconciled.map((u) => `${u.evidence}: ${u.reason}${u.candidates.length > 0 ? `. Candidates: ${u.candidates.join(", ")}. Settle with --carry ${u.evidence}=<address>` : ""}`));
   list("Observed rules that cite no code", report.uncited);
   list("Errors", report.errors);
+  lines.push(...formatRepairs(report));
   if (report.message !== null) lines.push(report.message);
   if (report.runId !== null) lines.push(`Run: ${report.runId}`);
   return printable(lines.join("\n") + "\n");

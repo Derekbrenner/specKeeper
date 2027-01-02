@@ -1,0 +1,865 @@
+{
+  "schema": 1,
+  "document": "keeper.domain",
+  "rules": {},
+  "domain": {
+    "concepts": {
+      "audit": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/audit.ts",
+            "lines": [
+              499,
+              502
+            ],
+            "quote": "model.prepare(auditRequest, {"
+          }
+        ]
+      },
+      "automatic-sync": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/server/automatic.ts",
+            "lines": [
+              340,
+              340
+            ],
+            "quote": "trigger: \"automatic\""
+          }
+        ]
+      },
+      "claim": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/extract.ts",
+            "lines": [
+              226,
+              226
+            ],
+            "quote": "const checkable = claim.checkable && claim.kind !== \"intent\";"
+          }
+        ]
+      },
+      "code-to-remove": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/planning.ts",
+            "lines": [
+              167,
+              205
+            ],
+            "quote": "const left = (cited?.sources ?? []).filter((s) => stillThere(checkCode(s, readSource).state));"
+          }
+        ]
+      },
+      "decision": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/authoring/decisions.ts",
+            "lines": [
+              52,
+              62
+            ],
+            "quote": "[\"choice\", \"Choice today\"],"
+          }
+        ]
+      },
+      "dispute": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/review/resolve.ts",
+            "lines": [
+              104,
+              122
+            ],
+            "quote": "dispute: { ...current.dispute, status: \"regression\" }"
+          }
+        ]
+      },
+      "document": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/documents/frontmatter.ts",
+            "lines": [
+              10,
+              10
+            ],
+            "quote": "export const DOCUMENT_KINDS = [\"product\", \"domain\", \"behavior\", \"architecture\", \"implementation\", \"decision\"] as const;"
+          }
+        ]
+      },
+      "documentation-job": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/describe/index.ts",
+            "lines": [
+              416,
+              416
+            ],
+            "quote": "[PARENT_LOCK_ENV]: run.lock.token"
+          }
+        ]
+      },
+      "domain-model": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/documents/domain.ts",
+            "lines": [
+              63,
+              113
+            ],
+            "quote": "export const ModelSchema = z.strictObject({"
+          }
+        ]
+      },
+      "evidence": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/evidence/schema.ts",
+            "lines": [
+              175,
+              175
+            ],
+            "quote": "origin: z.enum(ORIGINS),"
+          }
+        ]
+      },
+      "feature": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/pick.ts",
+            "lines": [
+              155,
+              180
+            ],
+            "quote": "const map = featuresFrom(answer, open);"
+          }
+        ]
+      },
+      "import": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/document.ts",
+            "lines": [
+              870,
+              870
+            ],
+            "quote": "export async function documentCode(project: Project"
+          }
+        ]
+      },
+      "last-synced-commit": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/review/sync-state.ts",
+            "lines": [
+              70,
+              90
+            ],
+            "quote": "{ kind: \"own\", commit: own.commit }"
+          }
+        ]
+      },
+      "pair": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/checks/pairs.ts",
+            "lines": [
+              101,
+              101
+            ],
+            "quote": "if (record === null) return { state: \"never-checked\", changed: [] };"
+          }
+        ]
+      },
+      "plan": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/plans/load.ts",
+            "lines": [
+              190,
+              196
+            ],
+            "quote": "const plans = found.plans.sort((a, b) => (key(a) < key(b) ? 1 : -1))"
+          }
+        ]
+      },
+      "project": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/project/init.ts",
+            "lines": [
+              46,
+              95
+            ],
+            "quote": "await withProjectLock(location, \"init\", async () => {"
+          }
+        ]
+      },
+      "rejection": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/evidence/rejection.ts",
+            "lines": [
+              45,
+              66
+            ],
+            "quote": "if (sameText) return { rejected, match: \"same-text\" };"
+          }
+        ]
+      },
+      "renewal": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/model/renew.ts",
+            "lines": [
+              13,
+              13
+            ],
+            "quote": "export const RENEW_VERDICTS = [\"holds\", \"no-longer\", \"cannot-tell\"] as const;"
+          }
+        ]
+      },
+      "rule": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/documents/document.ts",
+            "lines": [
+              510,
+              510
+            ],
+            "quote": "label: role === \"rule\" ? (marker === null ? \"confirmed\" : marker.kind) : null,"
+          }
+        ]
+      },
+      "run": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/runs/run.ts",
+            "lines": [
+              460,
+              460
+            ],
+            "quote": "const summary = await run.apply(request, write);"
+          }
+        ]
+      },
+      "session": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/sessions/import.ts",
+            "lines": [
+              112,
+              142
+            ],
+            "quote": "if (sameEvent(before.event, event)) duplicates += 1;"
+          }
+        ]
+      },
+      "skill": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/connect/index.ts",
+            "lines": [
+              25,
+              25
+            ],
+            "quote": "export const SKILLS = [\"spec-plan\", \"spec-build\", \"spec-read\"] as const;"
+          }
+        ]
+      },
+      "slice": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/plans/load.ts",
+            "lines": [
+              157,
+              174
+            ],
+            "quote": "rules: addresses.map(find)"
+          }
+        ]
+      },
+      "specification": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/documents/sizes.ts",
+            "lines": [
+              144,
+              145
+            ],
+            "quote": "const sized = documents.map((doc) => ({ path: doc.path, id: doc.id, size: documentSize(doc) }));"
+          }
+        ]
+      },
+      "sub-section": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/documents/document.ts",
+            "lines": [
+              382,
+              382
+            ],
+            "quote": "const item = readItem(src, bodyStart, node, li, role, sub?.name ?? null);"
+          }
+        ]
+      },
+      "sync": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/sync.ts",
+            "lines": [
+              312,
+              312
+            ],
+            "quote": "export async function syncCommits(project: Project"
+          }
+        ]
+      },
+      "tag": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/documents/tags.ts",
+            "lines": [
+              76,
+              79
+            ],
+            "quote": "return Object.fromEntries(Object.entries({ ...defaults, ...own }).filter(([, values]) => values.length > 0));"
+          }
+        ]
+      },
+      "upkeep": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/upkeep/index.ts",
+            "lines": [
+              235,
+              236
+            ],
+            "quote": "unfinished || commits > 0 || due.renewal || due.rechecks ? \"due\" : \"waiting\""
+          }
+        ]
+      },
+      "writing-lock": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/write/lock.ts",
+            "lines": [
+              98,
+              125
+            ],
+            "quote": "writeFileSync(file, content, { flag: \"wx\" });"
+          }
+        ]
+      }
+    },
+    "transitions": {
+      "accept-disputed-change": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/review/resolve.ts",
+            "lines": [
+              150,
+              170
+            ],
+            "quote": "operation: { op: \"supersede\", id"
+          }
+        ]
+      },
+      "add-confirmed-rule": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/actions.ts",
+            "lines": [
+              168,
+              192
+            ],
+            "quote": "{ op: \"add\", ...named, label: \"confirmed\", text, examples,"
+          }
+        ]
+      },
+      "advance-last-synced-commit": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/sync.ts",
+            "lines": [
+              909,
+              909
+            ],
+            "quote": "if (complete) advance(head, uncovered);"
+          }
+        ]
+      },
+      "approve-plan": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": ".claude/skills/spec-plan/SKILL.md",
+            "lines": [
+              97,
+              97
+            ],
+            "quote": "Do not start building until they approve."
+          }
+        ]
+      },
+      "approve-run": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/server/start.ts",
+            "lines": [
+              704,
+              704
+            ],
+            "quote": "job.answer(body.approve);"
+          }
+        ]
+      },
+      "cancel-run": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/server/runs.ts",
+            "lines": [
+              157,
+              157
+            ],
+            "quote": "const result = await requestCancel(location, body.id);"
+          }
+        ]
+      },
+      "cite-code": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/actions.ts",
+            "lines": [
+              374,
+              393
+            ],
+            "quote": "const checked = await checkCitations(project, code, tests);"
+          }
+        ]
+      },
+      "close-plan": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": ".claude/skills/spec-build/SKILL.md",
+            "lines": [
+              80,
+              80
+            ],
+            "quote": "none of the plan's rules is unimplemented, and none is newly stale"
+          }
+        ]
+      },
+      "confirm-rule": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/review/actions.ts",
+            "lines": [
+              127,
+              127
+            ],
+            "quote": "operation: { op: \"set-marker\", id: rule.id!, label: \"confirmed\", expectLabel: \"observed\" },"
+          }
+        ]
+      },
+      "confirm-rule-from-session": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/session-outcomes.ts",
+            "lines": [
+              120,
+              137
+            ],
+            "quote": "operation: { op: \"set-marker\", id: ruleId, label: \"confirmed\", expectLabel: \"observed\" },"
+          }
+        ]
+      },
+      "copy-rule": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/copy.ts",
+            "lines": [
+              226,
+              229
+            ],
+            "quote": "const entered: Entry = { via: \"import\", tool: \"copy\", time, from: { project: sourceId, commit: sourceCommit, label } };"
+          }
+        ]
+      },
+      "decline-approval": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/renew.ts",
+            "lines": [
+              239,
+              239
+            ],
+            "quote": "approval(\"declined\");"
+          }
+        ]
+      },
+      "dismiss-code-to-remove": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/planning.ts",
+            "lines": [
+              213,
+              232
+            ],
+            "quote": "export async function dismissRemoval("
+          }
+        ]
+      },
+      "dismiss-pair": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/checks/dismiss.ts",
+            "lines": [
+              70,
+              70
+            ],
+            "quote": "dismissed: { reason, day }"
+          }
+        ]
+      },
+      "dispute-rule": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/outcomes.ts",
+            "lines": [
+              281,
+              287
+            ],
+            "quote": "operation: { op: \"set-marker\", id, label: \"disputed\", expectLabel: \"confirmed\" }"
+          }
+        ]
+      },
+      "end-declined-run": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/document.ts",
+            "lines": [
+              1203,
+              1203
+            ],
+            "quote": "if (!agreed) return end(\"declined\", \"what would be sent was not approved\");"
+          }
+        ]
+      },
+      "end-dry-run": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/audit.ts",
+            "lines": [
+              668,
+              668
+            ],
+            "quote": "return end(\"dry-run\", \"dry run: nothing was written\");"
+          }
+        ]
+      },
+      "keep-as-regression": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/review/resolve.ts",
+            "lines": [
+              104,
+              122
+            ],
+            "quote": "return { ...rest, dispute: { ...current.dispute, status: \"regression\" } };"
+          }
+        ]
+      },
+      "maintain-domain-model": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/authoring/domain.ts",
+            "lines": [
+              1147,
+              1147
+            ],
+            "quote": "export async function recordDomain(project: Project, input: RecordDomainInput, options: AuthoringOptions = {}): Promise<RecordDomainReport> {"
+          }
+        ]
+      },
+      "mark-implemented": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/mark.ts",
+            "lines": [
+              48,
+              112
+            ],
+            "quote": "export async function markUncited("
+          }
+        ]
+      },
+      "record-observed-rule": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/document.ts",
+            "lines": [
+              1232,
+              1232
+            ],
+            "quote": "operation: { op: \"add\", prefix: rule.prefix, label: \"observed\", text: rule.text, example: rule.example,"
+          }
+        ]
+      },
+      "reject-rule": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/review/actions.ts",
+            "lines": [
+              217,
+              217
+            ],
+            "quote": "const operation = { op: \"remove\" as const, id: rule.id!, expectLabel: \"observed\" as const };"
+          }
+        ]
+      },
+      "remove-confirmed-rule": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/planning.ts",
+            "lines": [
+              167,
+              205
+            ],
+            "quote": "const left = (cited?.sources ?? []).filter((s) => stillThere(checkCode(s, readSource).state));"
+          }
+        ]
+      },
+      "remove-document": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/write/plan.ts",
+            "lines": [
+              208,
+              208
+            ],
+            "quote": "if (inForce > 0) return { ok: false, reason: \"has-rules\""
+          }
+        ]
+      },
+      "remove-rule-in-audit": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/audit-plan.ts",
+            "lines": [
+              695,
+              695
+            ],
+            "quote": "operation: { op: \"remove\", id: g.rule.id, expectLabel: \"observed\" }"
+          }
+        ]
+      },
+      "renew-citation": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/renew.ts",
+            "lines": [
+              320,
+              320
+            ],
+            "quote": "const now = await checkCitations(project, sources, []);"
+          }
+        ]
+      },
+      "retire-observed-rule": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/outcomes.ts",
+            "lines": [
+              212,
+              233
+            ],
+            "quote": "out.steps.push({ operation: { op: \"retire\", id, expectLabel: \"observed\" }, expectText: rule.text });"
+          }
+        ]
+      },
+      "reword-confirmed-rule": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/requirements/planning.ts",
+            "lines": [
+              83,
+              134
+            ],
+            "quote": "{ operation: { op: \"supersede\", id, text,"
+          }
+        ]
+      },
+      "track-project": {
+        "commit": "unknown",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/projects/track.ts",
+            "lines": [
+              177,
+              184
+            ],
+            "quote": "export async function trackFolder"
+          }
+        ]
+      },
+      "turn-on-upkeep": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/upkeep/index.ts",
+            "lines": [
+              83,
+              83
+            ],
+            "quote": "if (remotes.length === 0) throw new Error("
+          }
+        ]
+      },
+      "undo-audit": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/audit-undo.ts",
+            "lines": [
+              260,
+              260
+            ],
+            "quote": "restoreFiles(project, copy, new Set(copy.files.map((f) => f.path)), options.observe);"
+          }
+        ]
+      },
+      "waive-approval": {
+        "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+        "time": "2027-01-02T07:54:01.899Z",
+        "sources": [
+          {
+            "path": "src/pipeline/audit.ts",
+            "lines": [
+              519,
+              519
+            ],
+            "quote": "if (options.yes) approval(\"not-required\");"
+          }
+        ]
+      }
+    }
+  }
+}

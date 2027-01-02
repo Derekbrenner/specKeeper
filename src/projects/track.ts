@@ -66,7 +66,7 @@ const inside = (parent: string, child: string): boolean => child !== parent && c
  */
 export async function inspectFolder(registry: Registry, typed: string): Promise<InspectProjectResponse> {
   const cleaned = cleanPath(typed);
-  const blank = { git: false, configured: false, specRoot: DEFAULT_SPEC_ROOT, specFiles: 0, wouldWrite: [], claudeCode: null, notes: [] };
+  const blank = { git: false, configured: false, specRoot: DEFAULT_SPEC_ROOT, specFiles: 0, wouldWrite: [], claudeCode: null, repository: null, notes: [] };
   const refuse = (path: string, code: NonNullable<InspectProjectResponse["problem"]>["code"], message: string, more: { projectId?: string; suggestion?: string } = {}): InspectProjectResponse => ({
     ...blank,
     ok: false,
@@ -141,6 +141,7 @@ export async function inspectFolder(registry: Registry, typed: string): Promise<
     specFiles: countMarkdown(join(path, init.specRoot)),
     wouldWrite: [...init.filesWritten],
     claudeCode: null,
+    repository: null,
     notes,
   };
 }

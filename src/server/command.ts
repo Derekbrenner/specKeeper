@@ -109,7 +109,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     return EXIT_OK;
   }
 
-  const server = await startServer({ projectRoot, registryDir: home, ...(port === undefined ? {} : { port }), devOrigin, claudeCode: io.claudeCode ?? null });
+  const server = await startServer({ projectRoot, registryDir: home, ...(port === undefined ? {} : { port }), devOrigin, claudeCode: io.claudeCode ?? null, repositories: io.repositories ?? null });
   const open = server.devLaunchUrl ?? server.launchUrl;
   if (values.json) {
     io.stdout(JSON.stringify({ command: "serve", ok: true, url: open, port: server.port, running: false, project: projectRoot === null ? null : { id: server.projectId, path: projectRoot }, registry: server.registry }) + "\n");

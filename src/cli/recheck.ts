@@ -1,6 +1,6 @@
 import { RECHECK_MODEL, dismissCheck, recheckTests } from "../checks/index.ts";
 import type { DismissCheckReport, PairRef, RecheckReport, RecheckResultKind } from "../checks/index.ts";
-import { parseAddress } from "../documents/index.ts";
+import { parseAddress, parseRuleReference } from "../documents/index.ts";
 import { formatPreview } from "../model/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
@@ -35,7 +35,7 @@ export function formatRecheckReport(report: RecheckReport): string {
     }
     if (report.outcome === "rechecked" && report.results.some((r) => r.result === "no-longer" || r.result === "cannot-tell")) lines.push("Change the rule or the test, or dismiss a finding: speckeeper recheck <address> --dismiss <reason>");
   }
-  lines.push(...quiet);
+  lines.push(...quiet, ...report.taken.map((t) => `Note: ${t}.`));
   for (const e of report.errors) lines.push(`Error: ${e.subject === null ? "" : `${e.subject}: `}${e.message}`);
   for (const file of report.filesWritten) lines.push(`Wrote: ${file}`);
   const { usage } = report;
@@ -47,7 +47,8 @@ export function formatRecheckReport(report: RecheckReport): string {
 export function formatDismissReport(report: DismissCheckReport): string {
   const dry = report.write.outcome === "dry-run";
   const line = report.dismissed ? `${dry ? "Would dismiss" : "Dismissed"} the finding about ${named(report.pair!)}. It comes back when the rule or the test changes.` : `Not dismissed: ${report.address}: ${report.message}`;
-  return printable(`${line}\n${formatWriteSummary(report.write)}`);
+  const note = report.taken === null ? "" : `Note: ${report.taken}.\n`;
+  return printable(`${line}\n${note}${formatWriteSummary(report.write)}`);
 }
 
 async function run(args: readonly string[], io: CliIo): Promise<number> {
@@ -58,12 +59,12 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     strict: true,
   });
   const { json } = values;
-  for (const target of positionals) if (!parseAddress(target)) throw new UsageError(`"${target}" is neither a rule's address, such as combat.weapons#LASER-01, nor a document ID, such as combat.weapons`);
+  for (const target of positionals) if (!parseAddress(target) && !parseRuleReference(target)) throw new UsageError(`"${target}" is neither a rule's address, such as combat.weapons#LASER-01 or LASER-01 alone, nor a document ID, such as combat.weapons`);
   if (values.dismiss === undefined && values.test !== undefined) throw new UsageError("--test goes with --dismiss: it says which finding");
 
   if (values.dismiss !== undefined) {
     const [address, ...rest] = positionals;
-    if (address === undefined || rest.length > 0 || !parseAddress(address)?.localId) throw new UsageError("name the one rule whose finding to dismiss, such as combat.weapons#LASER-01");
+    if (address === undefined || rest.length > 0 || !parseRuleReference(address)) throw new UsageError("name the one rule whose finding to dismiss, such as combat.weapons#LASER-01");
     if (values.dismiss.trim() === "") throw new UsageError("--dismiss takes the reason, in words");
     if (values.offline || values.model !== undefined) throw new UsageError("--dismiss asks no model: leave out --offline and --model");
     const at = values.test?.indexOf("::") ?? -1;

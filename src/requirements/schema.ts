@@ -31,6 +31,10 @@ export const NoteSchema = oneLine(MAX_NOTE_CHARS);
 const PathSchema = bounded(MAX_PATH_CHARS, "").pipe(RelativePathSchema);
 export const DocumentIdSchema = bounded(MAX_ID_CHARS, "").regex(DOCUMENT_ID_PATTERN, { error: "must be a document ID such as combat.weapons: lower case letters, digits, '.', '-' and '_', starting with a letter" });
 export const AddressSchema = bounded(2 * MAX_ID_CHARS + 1, "").regex(/^[a-z][a-z0-9_.-]*#[A-Z][A-Z0-9_-]*$/, { error: "must be a rule's address such as combat.weapons#LASER-01" });
+/** What names one rule: its address, or its ID alone when one rule in force has it (ADDR-01). `resolveRule` says which rule that is. */
+export const RuleReferenceSchema = bounded(2 * MAX_ID_CHARS + 1, "").regex(/^(?:[a-z][a-z0-9_.-]*#)?[A-Z][A-Z0-9_-]*$/, { error: "must be a rule's address such as combat.weapons#LASER-01, or its ID alone such as LASER-01" });
+/** A rule as above, or a whole document by its ID. */
+const TargetSchema = bounded(2 * MAX_ID_CHARS + 1, "").regex(/^(?:[a-z][a-z0-9_.-]*(?:#[A-Z][A-Z0-9_-]*)?|[A-Z][A-Z0-9_-]*)$/, { error: "must be a rule's address such as combat.weapons#LASER-01, its ID alone such as LASER-01, or a document ID such as combat.weapons" });
 
 export const AddRequirementSchema = z
   .strictObject({
@@ -72,7 +76,7 @@ export type TestReferenceInput = z.infer<typeof TestReferenceInputSchema>;
 
 export const MarkImplementedSchema = z
   .strictObject({
-    address: AddressSchema,
+    address: RuleReferenceSchema,
     /** The code that implements the rule. Replaces what was cited. Left out, the recorded citations stay and are checked again. */
     code: z.array(CodeReferenceSchema).min(1, { error: "cite at least one place in the code" }).max(MAX_REFERENCES).optional(),
     /** Tests that cover it. Replaces what was named. Left out, the recorded tests stay. */
@@ -82,12 +86,12 @@ export const MarkImplementedSchema = z
   .refine((v) => v.code !== undefined || v.tests !== undefined, { error: "cite code, name a test, or both", path: ["code"] });
 export type MarkImplementedInput = z.input<typeof MarkImplementedSchema>;
 
-export const ClearImplementationSchema = z.strictObject({ address: AddressSchema, note: NoteSchema.optional() });
+export const ClearImplementationSchema = z.strictObject({ address: RuleReferenceSchema, note: NoteSchema.optional() });
 export type ClearImplementationInput = z.input<typeof ClearImplementationSchema>;
 
 /** Reword a rule in force at a person's request (PLAN-01). */
 export const RewordRequirementSchema = z.strictObject({
-  address: AddressSchema,
+  address: RuleReferenceSchema,
   /** The new wording. */
   text: RequirementTextSchema,
   /** Examples of the new wording. The old rule keeps its own in History. */
@@ -98,7 +102,7 @@ export const RewordRequirementSchema = z.strictObject({
 export type RewordRequirementInput = z.input<typeof RewordRequirementSchema>;
 
 /** Remove a rule in force at a person's request (PLAN-03), or dismiss one that is listed as code to remove. */
-export const RemoveRequirementSchema = z.strictObject({ address: AddressSchema, note: NoteSchema.optional() });
+export const RemoveRequirementSchema = z.strictObject({ address: RuleReferenceSchema, note: NoteSchema.optional() });
 export type RemoveRequirementInput = z.input<typeof RemoveRequirementSchema>;
 
 /**
@@ -112,7 +116,7 @@ export const MarkUncitedSchema = z
     implemented: z.boolean(),
     /** Rules by address, and whole documents by ID. */
     targets: z
-      .array(bounded(2 * MAX_ID_CHARS + 1, "").regex(/^[a-z][a-z0-9_.-]*(?:#[A-Z][A-Z0-9_-]*)?$/, { error: "must be a rule's address such as combat.weapons#LASER-01, or a document ID such as combat.weapons" }))
+      .array(TargetSchema)
       .max(MAX_TAG_TARGETS)
       .optional(),
     /** Every rule in the project that passes the filter. Needed when no target is named, so that nothing is marked by an empty call. */
@@ -127,7 +131,7 @@ export const TagRulesSchema = z
   .strictObject({
     /** Rules by address, and documents by ID for the defaults of all their rules. */
     targets: z
-      .array(bounded(2 * MAX_ID_CHARS + 1, "").regex(/^[a-z][a-z0-9_.-]*(?:#[A-Z][A-Z0-9_-]*)?$/, { error: "must be a rule's address such as combat.weapons#LASER-01, or a document ID such as combat.weapons" }))
+      .array(TargetSchema)
       .min(1, { error: "name at least one rule or document" })
       .max(MAX_TAG_TARGETS),
     /** New values by dimension: one or several. They replace what was there. */

@@ -267,7 +267,9 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
   assert.deepEqual(moved.moved, [{ from: "app.links#TAG-02", to: "app.implementation#TAG-02" }]);
   const after = (await ok(client, "get_requirement", { address: "app.implementation#TAG-02" })).requirement;
   assert.deepEqual([after.label, after.status, after.origin, after.text, after.examples, after.code, after.entered], ["observed", "implemented", "agent", before.text, before.examples, before.code, before.entered]);
-  assert.equal((await client.call("get_requirement", { address: "app.links#TAG-02" })).isError, true);
+  // The old address leads to the only rule in force with that ID, and the answer says so (ADDR-02).
+  const old = await ok(client, "get_requirement", { address: "app.links#TAG-02" });
+  assert.deepEqual([old.requirement.address, /app\.implementation#TAG-02, .* was taken$/.test(old.taken)], ["app.implementation#TAG-02", true]);
   assert.ok(!readText(dir, "specs/app/links.md").includes("TAG-02"));
   const refusedMove = await client.call("move_requirements", { addresses: ["app.links#TAG-01", "app.links#NOPE-01"], to: "app.implementation" });
   assert.equal(refusedMove.isError, true);
@@ -280,11 +282,11 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
     basis: "code",
     requirements: [{ prefix: "SAVE", refines: "app.links#SAVE-02", text: "An address that does not start with http: or https: is refused with the message \"Not a web address\" and the address.", examples: ["Saving ftp://example.org fails with \"Not a web address: ftp://example.org\"."], code: [cite(5, 5, "/^https?:/.test(url)")] }],
   });
-  assert.equal(exact.results[0].address, "app.implementation#SAVE-01");
+  assert.equal(exact.results[0].address, "app.implementation#SAVE-03"); // above every SAVE of the project (ADDR-04)
   const implementation = (await ok(client, "get_document", { id: "app.implementation" })).document;
-  assert.deepEqual(implementation.requirements.map((r: Obj) => [r.address, r.refines ?? null]), [["app.implementation#TAG-02", null], ["app.implementation#SAVE-01", ["app.links#SAVE-02"]]]);
+  assert.deepEqual(implementation.requirements.map((r: Obj) => [r.address, r.refines ?? null]), [["app.implementation#TAG-02", null], ["app.implementation#SAVE-03", ["app.links#SAVE-02"]]]);
   const general = (await ok(client, "get_document", { id: "app.links" })).document.requirements.find((r: Obj) => r.address === "app.links#SAVE-02");
-  assert.deepEqual(general.refined_by, ["app.implementation#SAVE-01"]);
+  assert.deepEqual(general.refined_by, ["app.implementation#SAVE-03"]);
 
   // Something the user asked for that is not built: a decision, and unimplemented.
   const wanted = await ok(client, "add_requirements", { document: "app.links", basis: "request", note: "asked for in chat", requirements: [{ prefix: "DELETE", text: "A saved link can be deleted.", examples: ["After deleting a link it is no longer listed."] }] });
@@ -333,7 +335,7 @@ test("a whole documentation pass through MCP calls alone ends with the expected 
   assert.match(shaped.text, /^refused: .*record_decisions/);
 
   // A document that is no longer wanted: emptied, then removed.
-  await ok(client, "add_requirements", { document: "app.scratch", title: "Scratch", basis: "code", requirements: [{ prefix: "ORDER", text: "The newest link is first.", examples: ["b before a."], code: [cite(16, 16, "b.savedAt - a.savedAt")] }] });
+  await ok(client, "add_requirements", { document: "app.scratch", title: "Scratch", basis: "code", requirements: [{ id: "ORDER-01", text: "The newest link is first.", examples: ["b before a."], code: [cite(16, 16, "b.savedAt - a.savedAt")] }] });
   const full = await client.call("remove_document", { id: "app.scratch" });
   assert.match(full.text, /^refused: .*still has 1 rule in force; move or retire it first/);
   const taken = await ok(client, "move_requirements", { addresses: ["app.scratch#ORDER-01"], to: "app.links" });
@@ -625,5 +627,29 @@ test("ONT-01: the planning and building skills start with list_domain and check_
   const build = served["build"]!;
   const review = build.slice(build.indexOf("## Review each slice"), build.indexOf("## When a rule turns out wrong"));
   assert.match(review, /Check the invariants: read the changed code against every rule under `invariants` that `get_context` returns for the slice's files, and for its concepts with `check_impact`\./);
-  assert.match(review, /update the domain model with `record_domain`/);
+  assert.match(review, /Update the domain model yourself, with `record_domain`/);
+});
+
+test("BUILD-04, BUILD-10 to BUILD-12: the building skill lets whoever builds a rule change it, keeps the domain model with the main agent, asks for an answer per slice and commits each accepted slice", () => {
+  const build = readFileSync(new URL("../.claude/skills/spec-build/SKILL.md", import.meta.url), "utf8");
+  const part = (from: string, to: string): string => build.slice(build.indexOf(from), build.indexOf(to));
+  // BUILD-04: the spec changes before the code, the choice is recorded, and nobody is waited for.
+  const wrong = part("## When a rule turns out wrong", "## Close the plan");
+  assert.match(wrong, /Nobody is waited for\. Whoever is building the rule, you or a subagent in its own slice, changes the spec before the code/);
+  assert.match(wrong, /Record what was chosen and why with `record_decisions`, every time\./);
+  assert.match(wrong, /Tell the user at the end which rules changed/);
+  assert.doesNotMatch(build, /wait for the answer/);
+  // BUILD-10: a subagent may change the rules of its own slice, and the main agent reads each change.
+  const brief = part("## Subagents", "## Review each slice");
+  assert.match(brief, /where a rule of your slice is wrong or missing, reword it in the spec file and call `adopt_edits`, or add it with `add_requirements`, before you write the code/);
+  assert.match(brief, /Never change a rule outside your slice, never remove one, and leave the domain model to me\./);
+  assert.doesNotMatch(build, /Do not change the spec/);
+  const review = part("## Review each slice", "## When a rule turns out wrong");
+  assert.match(review, /Read every rule the slice reworded or added and every decision it recorded\. Keep it, reword it or put the old wording back/);
+  // BUILD-11: the domain model is the main agent's, in every slice, through one subagent at most.
+  assert.match(review, /it is the main agent's job in every slice[^]*to one subagent, never two at once/);
+  assert.match(review, /Call `answer_slice` with the plan, the slice's number, and for decisions and for the domain model `recorded` or `none`/);
+  // BUILD-12: each accepted slice is committed unless the user said not to.
+  assert.match(build, /Commit each slice once you have accepted it, unless the user said not to\./);
+  assert.match(review, /Commit the slice's code together with its spec and evidence files, and nothing that is not the slice's, unless the user said not to commit\./);
 });

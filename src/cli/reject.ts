@@ -1,4 +1,4 @@
-import { parseAddress } from "../documents/index.ts";
+import { parseRuleReference } from "../documents/index.ts";
 import { rejectRule } from "../review/index.ts";
 import type { RejectReport } from "../review/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
@@ -17,6 +17,7 @@ export function formatRejectReport(report: RejectReport): string {
   if (report.unreadSources.length > 0) {
     lines.push(`Cited lines that could not be read, so changes to them will not bring the rule back: ${report.unreadSources.join(", ")}`);
   }
+  if (report.taken !== null) lines.push(`Note: ${report.taken}.`);
   return printable(lines.map((l) => `${l}\n`).join("") + formatWriteSummary(report.write));
 }
 
@@ -29,7 +30,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   });
   const [address, ...rest] = positionals;
   if (address === undefined || rest.length > 0) throw new UsageError("name one rule to reject, such as combat.weapons#LASER-01");
-  if (!parseAddress(address)?.localId) throw new UsageError(`"${address}" is not a rule's address; write it as combat.weapons#LASER-01`);
+  if (!parseRuleReference(address)) throw new UsageError(`"${address}" is not a rule's address; write it as combat.weapons#LASER-01, or LASER-01 alone when one rule in force has that ID`);
   const reason = values.reason?.trim();
   if (reason !== undefined && (reason === "" || /[\r\n]/.test(reason))) throw new UsageError("--reason must be one line of text");
   const { allowDirty: _, ...options } = writeOptions(io, values);

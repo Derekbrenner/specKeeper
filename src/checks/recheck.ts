@@ -10,6 +10,7 @@
  * the answer arrives. A rule or test edited meanwhile therefore needs a
  * recheck again by itself.
  */
+import { loadSpecSet, parseRuleReference, resolveRule } from "../documents/index.ts";
 import { scrubber } from "../runs/scrub.ts";
 import { sourceLines } from "../evidence/index.ts";
 import type { CheckResult, RuleEvidence, TestCheck } from "../evidence/index.ts";
@@ -101,6 +102,8 @@ export interface RecheckReport {
   readonly plan: RecheckPlan | null;
   readonly preview: OutboundPreview | null;
   readonly results: readonly RecheckResult[];
+  /** One sentence for each rule whose address is not the one given (ADDR-02). */
+  readonly taken: readonly string[];
   /** Pairs of the project that were never compared and were not asked about. */
   readonly neverChecked: number;
   readonly filesWritten: readonly string[];
@@ -117,10 +120,23 @@ const key = (p: PairRef): string => JSON.stringify([p.address, p.path, p.name]);
 const refOf = ({ address, path, name }: PairRef): PairRef => ({ address, path, name });
 const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
 
+/** The rules and documents named, each rule by the address taken for it (ADDR-01, ADDR-02). Throws for an ID several rules in force share (ADDR-03). */
+async function named(project: Project, given: readonly string[]): Promise<{ readonly targets: readonly string[]; readonly taken: readonly string[] }> {
+  if (!given.some((t) => parseRuleReference(t) !== null)) return { targets: given, taken: [] };
+  const set = await loadSpecSet(project);
+  const taken: string[] = [];
+  const targets = given.map((target) => {
+    const found = parseRuleReference(target) === null ? null : resolveRule(set, target);
+    if (found?.ok === false && found.candidates.length > 0) throw new Error(found.message);
+    if (found?.ok && found.taken !== null) taken.push(found.taken);
+    return found?.ok ? found.address : target;
+  });
+  return { targets, taken };
+}
+
 /** The pairs to ask about. Throws for a named rule or document that has none: the person expected something of it. */
-function chosen(all: readonly TestPair[], options: RecheckOptions): TestPair[] {
+function chosen(all: readonly TestPair[], options: RecheckOptions, targets: readonly string[]): TestPair[] {
   if (options.pairs !== undefined) return all.filter((p) => options.pairs!.some((r) => samePair(r, p)));
-  const targets = options.targets ?? [];
   if (targets.length === 0) return all.filter((p) => p.state === "needs-recheck");
   for (const target of targets) {
     if (!all.some((p) => p.address === target || p.documentId === target)) throw new Error(`no rule in force at ${target} cites a test`);
@@ -182,14 +198,15 @@ export async function recheckTests(project: Project, options: RecheckOptions = {
   const name = options.model ?? RECHECK_MODEL;
   const model: Model = openModel(project, { model: name, offline: options.offline, env: options.env });
   const all = await loadTestPairs(project);
-  const wanted = chosen(all, options);
+  const { targets, taken } = await named(project, options.targets ?? []);
+  const wanted = chosen(all, options, targets);
   const results = new Map<string, RecheckResult>();
   const settle = (pair: PairRef, result: RecheckResultKind, reason: string): void => void results.set(key(pair), { ...refOf(pair), result, reason });
   const unknown = (options.pairs ?? []).filter((r) => !all.some((p) => samePair(p, r))).map(refOf);
   for (const pair of unknown) settle(pair, "not-looked-at", "no rule in force cites this test");
   const neverChecked = all.filter((p) => p.state === "never-checked" && !wanted.includes(p)).length;
   if (wanted.length === 0) {
-    return { command: "recheck", ok: true, outcome: "nothing-to-check", reason: "no test needs a recheck", runId: null, provider: null, model: null, usage: null, plan: null, preview: null, results: [...results.values()], neverChecked, filesWritten: [], errors: [] };
+    return { command: "recheck", ok: true, outcome: "nothing-to-check", reason: "no test needs a recheck", runId: null, provider: null, model: null, usage: null, plan: null, preview: null, results: [...results.values()], taken, neverChecked, filesWritten: [], errors: [] };
   }
 
   const budget = options.budgetBytes ?? DEFAULT_BUDGET_BYTES;
@@ -382,6 +399,7 @@ export async function recheckTests(project: Project, options: RecheckOptions = {
     plan,
     preview: final.preview,
     results: [...wanted, ...unknown].map((p) => results.get(key(p)) ?? { ...refOf(p), result: "not-looked-at", reason: final.outcomeReason ?? "the run ended before it" }),
+    taken,
     neverChecked,
     filesWritten: [...filesWritten],
     errors: final.errors,

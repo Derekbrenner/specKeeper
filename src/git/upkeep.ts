@@ -1,7 +1,7 @@
 /**
  * The Git commands that change something: fetch, a worktree, one commit, a
  * push and a fast-forward. For upkeep alone, once a person has turned it on
- * (GIT-01, APP-01); every other command keeps to the read-only questions of
+ * (GIT-01, APP-08); every other command keeps to the read-only questions of
  * `index.ts`.
  *
  * What holds for all of them:

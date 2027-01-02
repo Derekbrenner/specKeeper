@@ -1761,7 +1761,28 @@ export const OpenTerminalResponseSchema = z.object({ ok: z.literal(true) });
 export const ProjectPathRequestSchema = z.object({ path: z.string().min(1).max(4096) });
 
 /** `POST API.addProject`. `connect`: also add what the page showed as missing from the user's Claude Code setup. */
-export const AddProjectRequestSchema = ProjectPathRequestSchema.extend({ connect: z.boolean().default(false) });
+export const AddProjectRequestSchema = ProjectPathRequestSchema.extend({
+  connect: z.boolean().default(false),
+  /** For a folder without Git: `git` makes it a repository with a first commit, `github` also creates a private one on GitHub and pushes. */
+  repository: z.enum(["none", "git", "github"]).default("none"),
+});
+
+/** What making a folder a repository would do: src/repository. */
+export const RepositoryPlanSchema = z.object({
+  ignores: z.array(z.string()),
+  github: z.object({ account: z.string(), name: z.string() }).nullable(),
+  githubProblem: z.string().nullable(),
+});
+
+/** What it did. `problem` is null when everything asked for was done. */
+export const RepositoryResultSchema = z.object({
+  initialized: z.boolean(),
+  commit: z.string().nullable(),
+  github: z.object({ url: z.string(), pushed: z.boolean() }).nullable(),
+  problem: z.string().nullable(),
+  notes: z.array(z.string()),
+});
+export type RepositoryResult = z.infer<typeof RepositoryResultSchema>;
 
 /** The user's Claude Code setup: src/connect. */
 export const ClaudeCodeSchema = z.object({
@@ -1810,6 +1831,8 @@ export const InspectProjectResponseSchema = z.object({
   wouldWrite: z.array(z.string()),
   /** What is connected in Claude Code and what adding can connect. Null when it was not looked at. */
   claudeCode: ClaudeCodeSchema.nullable(),
+  /** What can be done about a folder without Git. Null when it is in a repository, or when it was not looked at. */
+  repository: RepositoryPlanSchema.nullable().default(null),
   /** Things worth knowing that do not stop it. */
   notes: z.array(z.string()),
 });
@@ -1827,6 +1850,8 @@ export const AddProjectResponseSchema = z.object({
   warnings: z.array(z.string()),
   /** What connecting Claude Code did. Null when it was not asked for. */
   claudeCode: ClaudeCodeSchema.nullable(),
+  /** What making the folder a repository did. Null when it was not asked for, or the folder was in one. */
+  repository: RepositoryResultSchema.nullable().default(null),
 });
 export type AddProjectResponse = z.infer<typeof AddProjectResponseSchema>;
 

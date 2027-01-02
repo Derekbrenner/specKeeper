@@ -175,7 +175,8 @@ test("APP-03: a file that breaks, vanishes or keeps changing is skipped and the 
       observe: (s, p) => void (s === "before-rename" && p === PATH && interfere(dir)),
     }));
     assert.deepEqual(summary.filesSkipped.map((f) => [f.path, f.reason]), [[PATH, reason]]);
-    assert.deepEqual(summary.rules.added, ["z#LASER-01"]);
+    // The skipped document was planned first, so its number is a gap (ADDR-04).
+    assert.deepEqual(summary.rules.added, ["z#LASER-02"]);
     assert.deepEqual(Object.keys(tree(dir)).filter((f) => f.endsWith(".tmp")), []);
   }
 });

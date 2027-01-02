@@ -7,8 +7,8 @@ import { z } from "zod";
 import { DOMAIN_DETAILS } from "../context/index.ts";
 import { CARDINALITIES, CONCEPT_KINDS, DOCUMENT_KINDS, LINK_RELS, PROPERTY_NAME_PATTERN, SLUG_PATTERN } from "../documents/index.ts";
 import { NewRuleIdSchema, PrefixSchema, SectionHeadingSchema, SubSectionNameSchema, SubSectionProseSchema, TagsInputSchema } from "../edits/index.ts";
-import { AddressSchema, CodeReferenceSchema, DocumentIdSchema, MAX_EXAMPLES, MAX_NOTE_CHARS, MAX_REFERENCES, TestReferenceInputSchema } from "../requirements/index.ts";
-import { NoteSchema, RequirementTextSchema } from "../requirements/schema.ts";
+import { CodeReferenceSchema, DocumentIdSchema, MAX_EXAMPLES, MAX_NOTE_CHARS, MAX_REFERENCES, TestReferenceInputSchema } from "../requirements/index.ts";
+import { NoteSchema, RequirementTextSchema, RuleReferenceSchema } from "../requirements/schema.ts";
 import { RelativePathSchema } from "../project/index.ts";
 
 export const MAX_SECTION_CHARS = 60_000;
@@ -63,7 +63,7 @@ export const NewRequirementSchema = z
     code: z.array(CodeReferenceSchema).max(MAX_REFERENCES).optional(),
     tests: z.array(TestReferenceInputSchema).max(MAX_REFERENCES).optional(),
     /** The general rule this one restates with today's exact values. */
-    refines: AddressSchema.optional(),
+    refines: RuleReferenceSchema.optional(),
     /** The sub-section of Requirements the rule goes to the end of; one the document does not have is created at the end of Requirements (BATCH-05). */
     subsection: SubSectionNameSchema.optional(),
     /** The sub-section's description, used only when this rule creates it. */
@@ -92,7 +92,7 @@ export const AddRequirementsSchema = z.strictObject({
 export type AddRequirementsInput = Omit<z.input<typeof AddRequirementsSchema>, "requirements"> & { readonly requirements: readonly NewRequirementInput[] };
 
 export const MoveRequirementsSchema = z.strictObject({
-  addresses: z.array(AddressSchema).min(1, { error: "name at least one rule" }).max(MAX_MOVED),
+  addresses: z.array(RuleReferenceSchema).min(1, { error: "name at least one rule" }).max(MAX_MOVED),
   /** The document they go to. It must exist. */
   to: DocumentIdSchema,
 });
@@ -100,7 +100,7 @@ export type MoveRequirementsInput = z.input<typeof MoveRequirementsSchema>;
 
 const field = line(MAX_FIELD_CHARS);
 const title = line(120).refine((s) => !s.startsWith("#"), { error: "must be the title's text, without #" });
-const rules = z.array(AddressSchema).max(20);
+const rules = z.array(RuleReferenceSchema).max(20);
 
 /** One decision: what was chosen, why, what hangs on it and where it is changed. Fields left out keep what the entry has. */
 export const DecisionSchema = z.strictObject({
@@ -181,7 +181,7 @@ export const DomainConceptSchema = z
     /** Relations by name, merged like `state`. */
     relations: z.record(propertyName, z.strictObject({ to: slug, cardinality: z.enum(CARDINALITIES, { error: `must be one of ${CARDINALITIES.join(", ")}` }).optional(), summary: words.optional() }).nullable()).nullable().optional(),
     /** Addresses of the rules that always hold for it. The rules stay in the documents that own them. */
-    invariants: z.array(AddressSchema).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    invariants: z.array(RuleReferenceSchema).max(MAX_DOMAIN_VALUES).nullable().optional(),
     summary: words.nullable().optional(),
     /** The code that shows it: path, lines and a quote, checked like a rule's citations and kept in the evidence file. Replaces what was cited; null or empty clears it. */
     sources: sources.nullable().optional(),
@@ -219,7 +219,7 @@ export const DomainTransitionSchema = z
     /** Slugs of other concepts it reads or changes. */
     touches: z.array(slug).max(MAX_DOMAIN_VALUES).nullable().optional(),
     /** Addresses of the rules that govern it. */
-    rules: z.array(AddressSchema).max(MAX_DOMAIN_VALUES).nullable().optional(),
+    rules: z.array(RuleReferenceSchema).max(MAX_DOMAIN_VALUES).nullable().optional(),
     /** The identifier of the check in the code that guards it. */
     check: stateValue.nullable().optional(),
     summary: words.nullable().optional(),

@@ -30,7 +30,7 @@
  * it is recorded again, and the others keep their text, apart from the blank
  * lines between entries.
  */
-import { loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
+import { loadSpecSet, parseAddress, resolveRule } from "../documents/index.ts";
 import type { SpecDocument, SpecSet } from "../documents/index.ts";
 import type { EditOperation } from "../edits/index.ts";
 import type { Project } from "../project/index.ts";
@@ -253,12 +253,15 @@ export async function recordDecisions(project: Project, input: RecordDecisionsIn
   const path = home?.path ?? documentPathFor(project.specRoot, id);
 
   const results: RecordedEntry[] = [];
-  const unknownRules = (rules: readonly string[] | undefined): string | null => {
-    const missing = (rules ?? []).filter((a) => {
-      const r = resolveAddress(set, parseAddress(a)!);
-      return !r.ok || !r.rule;
-    });
-    return missing.length > 0 ? `no rule in force has the address ${missing.join(", ")}` : null;
+  /** The rules an entry names, by the addresses taken for them (ADDR-01 to ADDR-03), and what to say about it. */
+  const pointed = (given: readonly string[] | undefined): { rules?: string[]; problem: string | null; note: string | null } => {
+    if (given === undefined) return { problem: null, note: null };
+    const found = given.map((a) => ({ given: a, rule: resolveRule(set, a) }));
+    const shared = found.flatMap(({ rule }) => (!rule.ok && rule.candidates.length > 0 ? [rule.message] : []));
+    const missing = found.flatMap(({ given: a, rule }) => (!rule.ok && rule.candidates.length === 0 ? [a] : []));
+    const problems = [...(missing.length > 0 ? [`no rule in force has the address ${missing.join(", ")}`] : []), ...shared];
+    const taken = found.flatMap(({ rule }) => (rule.ok && rule.taken !== null ? [rule.taken] : []));
+    return { rules: [...new Set(found.flatMap(({ rule }) => (rule.ok ? [rule.address] : [])))], problem: problems.length > 0 ? problems.join("; ") : null, note: taken.length > 0 ? taken.join("; ") : null };
   };
 
   /** Applies the given entries to one section and returns its new body. */
@@ -286,8 +289,8 @@ export async function recordDecisions(project: Project, input: RecordDecisionsIn
         }
         continue;
       }
-      const problem = unknownRules(item.rules);
-      const built = problem ?? build(item as never, at < 0 ? null : read(entries.find((e) => same(e.title, item.title))!));
+      const { problem, note, ...rules } = pointed(item.rules);
+      const built = problem ?? build({ ...item, ...rules } as never, at < 0 ? null : read(entries.find((e) => same(e.title, item.title))!));
       if (typeof built === "string") {
         result("refused", built);
         continue;
@@ -295,11 +298,11 @@ export async function recordDecisions(project: Project, input: RecordDecisionsIn
       const text = render(built);
       if (at < 0) parts.push({ title: built.title, text });
       else if (parts[at]!.text === text) {
-        result("unchanged");
+        result("unchanged", note);
         continue;
       } else parts[at] = { title: built.title, text };
       changed = true;
-      result(at < 0 ? "added" : "updated");
+      result(at < 0 ? "added" : "updated", note);
     }
     // A new decisions document gets both sections, so that the place for each exists.
     if (!changed && home !== null) return null;

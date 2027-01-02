@@ -30,6 +30,12 @@ export interface EditOptions {
   readonly path?: string;
   /** Spent IDs the document does not show, such as those of rejected rules (DOC-11). Never given to a new rule. */
   readonly reservedIds?: readonly string[];
+  /**
+   * IDs in use or spent anywhere in the project: a number that is allocated
+   * comes after the highest of them with its prefix (ADDR-04). Unlike
+   * `reservedIds` they say nothing about an ID asked for by name.
+   */
+  readonly usedIds?: Iterable<string>;
 }
 
 const DEFAULT_PATH = "document.md";
@@ -69,6 +75,7 @@ export function applyOperations(bytes: Uint8Array, operations: readonly EditOper
     const why = blocking.map((d) => `line ${d.line}: ${d.message}`).join("; ");
     return { ok: false, error: failure("not-writable", `the document cannot be written to: ${why}`, null, null, blocking) };
   }
+  const usedIds = [...(options.usedIds ?? [])];
   const effects: EditEffect[] = [];
   for (const [index, input] of operations.entries()) {
     const parsed = EditOperationSchema.safeParse(input);
@@ -79,7 +86,7 @@ export function applyOperations(bytes: Uint8Array, operations: readonly EditOper
     const before = draft.doc;
     const expected = snapshot(before);
     try {
-      effects.push(run(draft, op, expected));
+      effects.push(run(draft, op, expected, usedIds));
       verify(before, draft.doc, expected, "id" in op && op.id !== undefined ? op.id : null);
     } catch (error) {
       if (!(error instanceof EditError)) throw error;
@@ -240,10 +247,10 @@ function verify(before: SpecDocument, after: SpecDocument, expected: Snapshot, i
 // ---------------------------------------------------------------------------
 
 /** Applies `op` to the draft and updates `expected` to what the document should then say. */
-function run(draft: Draft, op: EditOperation, expected: Snapshot): EditEffect {
+function run(draft: Draft, op: EditOperation, expected: Snapshot, usedIds: readonly string[]): EditEffect {
   switch (op.op) {
     case "add":
-      return add(draft, op, expected);
+      return add(draft, op, expected, usedIds);
     case "rewrite":
       return rewrite(draft, op, expected);
     case "set-marker":
@@ -253,9 +260,9 @@ function run(draft: Draft, op: EditOperation, expected: Snapshot): EditEffect {
     case "remove":
       return remove(draft, op, expected);
     case "supersede":
-      return supersede(draft, op, expected);
+      return supersede(draft, op, expected, usedIds);
     case "allocate-ids":
-      return allocateIds(draft, op, expected);
+      return allocateIds(draft, op, expected, usedIds);
     case "drop-stale-tags":
       return dropStaleTags(draft, expected);
     case "tag":
@@ -356,10 +363,10 @@ function expectedPlace(doc: SpecDocument, id: string, place: RulePlace): { index
   return { index: rules.length, sub: subs.length > 0 ? subs.length - 1 : null, created: false };
 }
 
-function add(draft: Draft, op: AddOperation, expected: Snapshot): EditEffect {
+function add(draft: Draft, op: AddOperation, expected: Snapshot, usedIds: readonly string[]): EditEffect {
   let id = op.id;
   if (id === undefined) {
-    id = allocateLocalId(draft.doc, op.prefix!, draft.reserved);
+    id = allocateLocalId(draft.doc, op.prefix!, [...draft.reserved, ...usedIds]);
   } else if (usedLocalIds(draft.doc).includes(id)) {
     throw new EditError("duplicate-id", `[${id}] is already used in ${draft.doc.id ?? draft.path}; an ID is never reused`, id);
   }
@@ -543,10 +550,10 @@ function setMeta(draft: Draft, op: SetMetaOperation, expected: Snapshot): EditEf
   return { op: "meta", changed };
 }
 
-function supersede(draft: Draft, op: SupersedeOperation, expected: Snapshot): EditEffect {
+function supersede(draft: Draft, op: SupersedeOperation, expected: Snapshot, usedIds: readonly string[]): EditEffect {
   const rule = activeRule(draft, op.id, op.expectLabel, ["confirmed", "disputed"]);
   const prefix = /^(.+)-\d+$/.exec(op.id)![1]!;
-  const newId = allocateLocalId(draft.doc, prefix, draft.reserved);
+  const newId = allocateLocalId(draft.doc, prefix, [...draft.reserved, ...usedIds]);
   moveToHistory(draft, rule, `superseded ${newId}`, expected);
   // The replacement goes where an added rule goes (DOC-15); with no rule of its
   // prefix left, it stays in the sub-section the old one stood in.
@@ -591,7 +598,7 @@ function dropStaleTags(draft: Draft, expected: Snapshot): EditEffect {
   return { op: "tag", id: null, changed };
 }
 
-function allocateIds(draft: Draft, op: AllocateIdsOperation, expected: Snapshot): EditEffect {
+function allocateIds(draft: Draft, op: AllocateIdsOperation, expected: Snapshot, usedIds: readonly string[]): EditEffect {
   const allocated: { from: string; to: string }[] = [];
   for (;;) {
     const doc = draft.doc;
@@ -600,7 +607,7 @@ function allocateIds(draft: Draft, op: AllocateIdsOperation, expected: Snapshot)
     );
     if (!rule) break;
     const from = rule.id!;
-    const to = allocateLocalId(doc, from, draft.reserved);
+    const to = allocateLocalId(doc, from, [...draft.reserved, ...usedIds]);
     const tagged = [rule, ...examplesFor(doc, rule)].sort((a, b) => b.idSpan!.start - a.idSpan!.start);
     for (const item of tagged) draft.splice(item.idSpan!.start, item.idSpan!.end - item.idSpan!.start, to);
     for (const e of [...expected.requirements, ...expected.examples]) if (e.id === from) e.id = to;

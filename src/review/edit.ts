@@ -1,4 +1,4 @@
-import { examplesFor, formatAddress, loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
+import { examplesFor, formatAddress, loadSpecSet, resolveRule } from "../documents/index.ts";
 import { ItemTextSchema } from "../edits/index.ts";
 import { supplant } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
@@ -19,7 +19,10 @@ export interface EditTarget {
 export interface EditConfirmReport {
   readonly command: "confirm";
   readonly ok: boolean;
+  /** The rule that was taken. */
   readonly address: string;
+  /** A sentence naming the address, when it is not the one given (ADDR-02); null when it is. */
+  readonly taken: string | null;
   /** For a dry run, what would happen. */
   readonly outcome: "confirmed" | "refused";
   /** Why it was refused; null when it was not. */
@@ -43,7 +46,9 @@ export interface EditConfirmReport {
  * Recorded as a `confirm` run, like the other decisions (REV-07).
  */
 export async function editAndConfirmRule(project: Project, target: EditTarget, options: ActionOptions = {}): Promise<EditConfirmReport> {
-  const args = [target.address, "--text", target.text];
+  const found = resolveRule(await loadSpecSet(project), target.address);
+  const { address, taken } = found.ok ? found : { address: target.address, taken: null };
+  const args = [address, "--text", target.text];
   const apply = (steps: readonly ChangeStep[], path: string): Promise<WriteSummary> =>
     applyAsRun(project, { documents: steps.length === 0 ? [] : [{ path, steps }] }, {
       ...options,
@@ -58,25 +63,18 @@ export async function editAndConfirmRule(project: Project, target: EditTarget, o
   const refused = async (message: string, summary?: WriteSummary): Promise<EditConfirmReport> => ({
     command: "confirm",
     ok: false,
-    address: target.address,
+    address,
+    taken,
     outcome: "refused",
     message,
     reworded: null,
     write: summary ?? (await apply([], "")),
   });
 
-  const address = parseAddress(target.address);
-  if (!address || address.localId === null) return refused(`"${target.address}" is not a rule's address; write it as combat.weapons#LASER-01`);
-  const found = resolveAddress(await loadSpecSet(project), address);
-  if (!found.ok) {
-    if (found.reason === "unknown-document") return refused(`no document has the ID ${address.documentId}`);
-    if (found.reason === "ambiguous-document") return refused(`several files use the document ID ${address.documentId}; run \`speckeeper check\``);
-    return refused(`no rule [${address.localId}] in ${address.documentId}`);
-  }
+  if (!found.ok) return refused(found.message);
   const { document, rule } = found;
-  if (!rule) return refused("name one rule, such as combat.weapons#LASER-01");
   if (rule.section === "history" || rule.label === "superseded" || rule.label === "retired") return refused("the rule is archived");
-  if (rule.label === "disputed") return refused(`the rule is disputed; settle it with \`speckeeper resolve ${target.address}\``);
+  if (rule.label === "disputed") return refused(`the rule is disputed; settle it with \`speckeeper resolve ${address}\``);
   if (rule.label !== "observed") return refused("the rule is confirmed already: a person decided on its wording. To change the decision, edit the document yourself");
   const text = ItemTextSchema.safeParse(target.text);
   if (!text.success) return refused(`the new wording ${text.error.issues[0]?.message ?? "is not valid"}`);
@@ -118,7 +116,8 @@ export async function editAndConfirmRule(project: Project, target: EditTarget, o
   return {
     command: "confirm",
     ok: !writeFailed(summary),
-    address: target.address,
+    address,
+    taken,
     outcome: "confirmed",
     message: null,
     reworded: summary.rules.rewritten.includes(name) ? { before, after: text.data } : null,

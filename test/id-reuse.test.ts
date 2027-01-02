@@ -45,7 +45,8 @@ test("a rule moved to another document leaves its ID spent where it was", async 
   // check --fix keeps the record of what is spent.
   await fixProject(project, { yes: true });
   const again = await addRequirements(project, { document: "app.other", basis: "code", requirements: [observed("SAVE", "Saving twice keeps both.")] }, BY_TOOL);
-  assert.deepEqual(again.results.map((r) => r.address), ["app.other#SAVE-02"]);
+  // Counted on from SAVE-03 in app.links: a number is allocated over the whole project (ADDR-04).
+  assert.deepEqual(again.results.map((r) => r.address), ["app.other#SAVE-04"]);
   assert.deepEqual(JSON.parse(readText(dir, ".speckeeper/evidence/app.other.json")).spent, ["SAVE-01"]);
 });
 

@@ -425,12 +425,12 @@ test("inspecting says what tracking would write before anything is written; addi
   const before = tree(repo);
 
   const found = await inspect(t, repo);
-  assert.deepEqual(found, { ok: true, path: repo, name: basename(repo), problem: null, git: true, configured: false, specRoot: "specs", specFiles: 0, wouldWrite: [".speckeeper/project.toml", ".gitignore"], claudeCode: null, notes: [] });
+  assert.deepEqual(found, { ok: true, path: repo, name: basename(repo), problem: null, git: true, configured: false, specRoot: "specs", specFiles: 0, wouldWrite: [".speckeeper/project.toml", ".gitignore"], claudeCode: null, repository: null, notes: [] });
   assert.deepEqual(tree(repo), before, "inspecting writes nothing");
   assert.deepEqual(t.registry.list(), []);
 
   const added = AddProjectResponseSchema.parse((await t.post(API.addProject, { path: `${repo}/` })).body);
-  assert.deepEqual({ ...added, id: null }, { ok: true, id: null, path: repo, name: basename(repo), created: true, filesWritten: [".speckeeper/project.toml", ".gitignore"], warnings: [], claudeCode: null });
+  assert.deepEqual({ ...added, id: null }, { ok: true, id: null, path: repo, name: basename(repo), created: true, filesWritten: [".speckeeper/project.toml", ".gitignore"], warnings: [], claudeCode: null, repository: null });
   assert.deepEqual(t.registry.list().map((p) => [p.id, p.path]), [[added.id, repo]]);
   const after = tree(repo);
   assert.deepEqual(Object.keys(after).filter((p) => !(p in before)).sort(), [".gitignore", ".speckeeper/project.toml"]);

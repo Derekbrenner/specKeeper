@@ -731,7 +731,7 @@ async function twoDocuments(): Promise<{ dir: string; file: string }> {
   for (const n of names) writeFileSync(join(dir, `src/${n}/${n}.ts`), `export function ${n}(): number {\n  return 2;\n}\n`);
   commitAll(dir);
   const changed = (n: string): unknown => ({
-    findings: [{ doc: n, rule: "ONE-01", kind: "behavior_changed", before: "It gave 1.", after: "It gives 2.", evidence: [{ path: `src/${n}/${n}.ts`, lines: [1, 3], quote: "return 2;" }], tests: [], proposed: { text: `Calling ${n} gives 2.`, example: `${n}() is 2.` } }],
+    findings: [{ doc: n, rule: n === "alpha" ? "ONE-01" : "ONE-02", kind: "behavior_changed", before: "It gave 1.", after: "It gives 2.", evidence: [{ path: `src/${n}/${n}.ts`, lines: [1, 3], quote: "return 2;" }], tests: [], proposed: { text: `Calling ${n} gives 2.`, example: `${n}() is 2.` } }],
   });
   return { dir, file: answers(...names.map(changed)) };
 }
@@ -778,7 +778,7 @@ test("UI-06: cancelling a sync after the first of two documents leaves one writt
   const report = await syncCommits(await resolveProject(dir), { yes: true, env: { [REPLAY_VARIABLE]: file } }, { progress: (e) => void (e.type === "document" && seen.push(`${e.index + 1}/${e.total} ${e.document.id} ${e.document.state}`)) });
   assert.equal(report.outcome, "written");
   assert.deepEqual(seen, ["1/2 alpha running", "1/2 alpha written", "2/2 beta running", "2/2 beta written"]);
-  assert.deepEqual(report.write.rules.rewritten, ["alpha#ONE-01", "beta#ONE-01"]);
+  assert.deepEqual(report.write.rules.rewritten, ["alpha#ONE-01", "beta#ONE-02"]);
   assert.equal(checkpoint(dir), head(dir));
   assert.equal((await run(dir, "check")).code, 0);
 });
@@ -1022,7 +1022,7 @@ test("resolve refuses what is not a dispute, guards the text the person saw, and
   for (const [args, message] of [
     [["combat.weapons#HIT-01", "--regression"], /the rule is observed, not disputed/],
     [["combat.weapons#NOPE-01", "--intended"], /no rule \[NOPE-01\] in combat\.weapons/],
-    [["nowhere#LASER-01", "--dismiss", "x"], /no document has the ID nowhere/],
+    [["nowhere#NOPE-01", "--dismiss", "x"], /no document has the ID nowhere/],
     [[LASER, "--intended", "--text", "{observed} sneaky"], /the new text must not start with braces/],
   ] as const) {
     const { code, out } = await run(dir, "resolve", ...args);

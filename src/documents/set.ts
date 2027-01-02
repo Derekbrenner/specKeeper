@@ -5,7 +5,7 @@ import { activeRules, findRule, ruleInForce } from "./document.ts";
 import { aliasDrift, buildVocabulary, findMentions } from "./domain.ts";
 import type { DomainModel, ModelValue, Vocabulary } from "./domain.ts";
 import type { DocumentLink, LinkRel } from "./frontmatter.ts";
-import { formatAddress, parseAddress } from "./ids.ts";
+import { formatAddress, parseAddress, parseRuleReference } from "./ids.ts";
 import type { Address } from "./ids.ts";
 import type { Span } from "./source.ts";
 
@@ -225,4 +225,54 @@ export function resolveAddress(set: SpecSet, address: Address): Resolution {
   if (address.localId === null) return { ok: true, document, rule: null };
   const rule = findRule(document, address.localId);
   return rule ? { ok: true, document, rule } : { ok: false, reason: "unknown-rule" };
+}
+
+export type RuleResolution =
+  | {
+      readonly ok: true;
+      readonly document: SpecDocument;
+      readonly rule: SpecItem;
+      /** The address that was taken: what a result names, whatever was given. */
+      readonly address: string;
+      /** A sentence naming the address taken, when it is not the one given; null when it is. */
+      readonly taken: string | null;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "not-a-rule" | "unknown-document" | "ambiguous-document" | "unknown-rule" | "shared-id";
+      /** The refusal in words to act on, the candidates included. */
+      readonly message: string;
+      /** For `shared-id`: the addresses of the rules in force with the ID. Empty otherwise. */
+      readonly candidates: readonly string[];
+    };
+
+/**
+ * Finds the one rule that was named, as every command and tool that takes a
+ * rule's address does. The rule at the address given comes first, archived or
+ * not. Without one, the only rule in force with the ID is taken: for a bare
+ * ID (ADDR-01) and for an address whose document has no such rule (ADDR-02),
+ * a document that does not exist included. Several rules in force with the ID
+ * are candidates, and none is taken (ADDR-03).
+ *
+ * To ask whether an address holds exactly as written, as the checks do, use
+ * `resolveAddress`.
+ */
+export function resolveRule(set: SpecSet, given: string): RuleResolution {
+  const no = (reason: (RuleResolution & { ok: false })["reason"], message: string, candidates: readonly string[] = []): RuleResolution => ({ ok: false, reason, message, candidates });
+  const named = parseRuleReference(given);
+  if (!named) return no("not-a-rule", `"${given}" is not a rule's address; write it as combat.weapons#LASER-01`);
+  const { documentId, localId } = named;
+  const exact = documentId === null ? null : resolveAddress(set, { documentId, localId });
+  if (exact?.ok && exact.rule) return { ok: true, document: exact.document, rule: exact.rule, address: given, taken: null };
+  if (exact?.ok === false && exact.reason === "ambiguous-document") return no("ambiguous-document", `several files use the document ID ${documentId}; run \`speckeeper check\``);
+
+  const missing = documentId === null ? null : exact?.ok === false && exact.reason === "unknown-document" ? `no document has the ID ${documentId}` : `no rule [${localId}] in ${documentId}`;
+  const found = set.documents.flatMap((document) => (document.id === null || set.byId.get(document.id)!.length > 1 ? [] : activeRules(document).filter((r) => r.id === localId).slice(0, 1).map((rule) => ({ document, rule, address: formatAddress(document.id!, localId) }))));
+  if (found.length === 1) {
+    const only = found[0]!;
+    return { ok: true, ...only, taken: `${missing === null ? `${localId} was given without its document` : missing}: ${only.address}, the only rule in force with that ID, was taken` };
+  }
+  if (found.length === 0) return no(exact?.ok === false ? exact.reason : "unknown-rule", missing ?? `no rule in force has the ID ${localId}`);
+  const candidates = found.map((f) => f.address);
+  return no("shared-id", `${missing === null ? "" : `${missing}, and `}${candidates.length} rules in force have the ID ${localId}: name one of ${candidates.join(", ")}`, candidates);
 }

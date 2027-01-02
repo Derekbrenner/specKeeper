@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { buildSpecSet, loadSpecSet } from "../documents/index.ts";
+import { buildSpecSet, loadSpecSet, usedLocalIds } from "../documents/index.ts";
 import type { Diagnostic, SpecLocation, SpecSet } from "../documents/index.ts";
 import { evidencePath, everyDocumentRead, isEmptyEvidence, loadEvidence, serializeEvidence } from "../evidence/index.ts";
 import type { EvidenceRepair } from "../evidence/index.ts";
@@ -11,7 +11,7 @@ import { acquireLock } from "./lock.ts";
 import { noteOwnWrites, ownWrites, sameAsOwn } from "./own.ts";
 import type { ProjectLock } from "./lock.ts";
 import { PathRejectedError, checkWritePath } from "./paths.ts";
-import { blockedMessage, planDocument } from "./plan.ts";
+import { blockedMessage, planDocument, projectLocalIds } from "./plan.ts";
 import type { Actor, DocumentChange, FilePlan, PlanContext, PlanResult } from "./plan.ts";
 import { summarizeRules } from "./summary.ts";
 import type { EvidenceRejection, SkippedFile, WriteSummary } from "./summary.ts";
@@ -77,7 +77,7 @@ interface EvidenceDrop {
 }
 
 /**
- * The one way anything is written to a project (APP-01 to APP-06).
+ * The one way anything is written to a project (APP-02 to APP-06, APP-08).
  *
  * Each document stands alone: it is planned from its present bytes,
  * validated, and written Markdown first and evidence second, each by rename.
@@ -120,6 +120,13 @@ async function run(project: SpecLocation, request: WriteRequest, options: WriteO
   // Plan every document from the bytes it has now.
   const set = await loadSpecSet(project);
   const changes = new Map(request.documents.map((d) => [d.path, d]));
+  // Numbers are allocated over the whole project, under the lock (ADDR-04). Each document's plan sees the IDs the plans
+  // before it gave out, and keeps what it saw, so that planning it again on newer bytes gives the same IDs.
+  const added = request.documents.flatMap((d) => d.steps ?? []).flatMap((s) => (s.operation.op === "add" && s.operation.id !== undefined ? [s.operation.id] : []));
+  const allocates = request.documents.some((d) => (d.steps ?? []).some(({ operation: o }) => o.op === "supersede" || o.op === "allocate-ids" || (o.op === "add" && o.id === undefined)));
+  const usedIds = new Set(allocates ? [...projectLocalIds(set, await loadEvidence(project.projectRoot)), ...added] : []);
+  const contexts = new Map<string, PlanContext>();
+  const contextOf = (path: string): PlanContext => contexts.get(path) ?? contexts.set(path, allocates ? { ...context, usedIds: new Set(usedIds) } : context).get(path)!;
   let plans: FilePlan[] = [];
   for (const change of request.documents) {
     const { path } = change;
@@ -131,9 +138,11 @@ async function run(project: SpecLocation, request: WriteRequest, options: WriteO
         skip(path, "not-writable", across && loaded.writable ? across.message : blockedMessage(loaded));
         continue;
       }
-      const planned = planDocument(change, read(path), readEvidence, context);
-      if (planned.ok) plans.push(planned.plan);
-      else skip(path, planned.reason, planned.message);
+      const planned = planDocument(change, read(path), readEvidence, contextOf(path));
+      if (planned.ok) {
+        plans.push(planned.plan);
+        for (const id of usedLocalIds(planned.plan.document)) usedIds.add(id);
+      } else skip(path, planned.reason, planned.message);
     } catch (e) {
       if (!(e instanceof PathRejectedError)) throw e;
       skip(path, "path-rejected", e.message);
@@ -233,7 +242,7 @@ async function run(project: SpecLocation, request: WriteRequest, options: WriteO
       // Someone saved the file in the meantime: make the same edit to what they saved (APP-03).
       const again: PlanResult =
         attempt < MAX_ATTEMPTS
-          ? planDocument(change, read(plan.path), readEvidence, context)
+          ? planDocument(change, read(plan.path), readEvidence, contextOf(plan.path))
           : { ok: false, reason: "changed-during-write", message: "the file kept changing while it was being written" };
       if (!again.ok) {
         const reason = again.reason === "missing-file" ? "changed-during-write" : again.reason;
@@ -255,7 +264,7 @@ async function run(project: SpecLocation, request: WriteRequest, options: WriteO
       } catch (e) {
         return failed(`the evidence could not be written: ${(e as Error).message}`);
       }
-      const again = planDocument(change, plan.base, readEvidence, context);
+      const again = planDocument(change, plan.base, readEvidence, contextOf(plan.path));
       if (attempt >= MAX_ATTEMPTS || !again.ok || !sameBytes(again.plan.next, plan.next)) return failed("the evidence changed while it was being written");
       plan = again.plan;
     }

@@ -1,4 +1,4 @@
-import { parseAddress } from "../documents/index.ts";
+import { parseRuleReference } from "../documents/index.ts";
 import { dismissRemoval, removeRequirement } from "../requirements/index.ts";
 import type { RemoveReport } from "../requirements/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
@@ -21,6 +21,7 @@ export function formatRemoveReport(report: RemoveReport): string {
       lines.push(`  If the code stays: speckeeper remove ${report.address} --dismiss`);
     }
   }
+  if (report.taken !== null) lines.push(`Note: ${report.taken}.`);
   return printable(lines.map((l) => `${l}\n`).join("") + formatWriteSummary(report.write));
 }
 
@@ -33,7 +34,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     strict: true,
   });
   const [address, ...rest] = positionals;
-  if (address === undefined || rest.length > 0 || !parseAddress(address)?.localId) throw new UsageError("name one rule, such as combat.weapons#SHIELD-02");
+  if (address === undefined || rest.length > 0 || !parseRuleReference(address)) throw new UsageError("name one rule, such as combat.weapons#SHIELD-02, or SHIELD-02 alone when one rule in force has that ID");
   const { allowDirty: _, ...options } = writeOptions(io, values);
   const input = { address, ...(values.note === undefined ? {} : { note: values.note }) };
   const project = await resolveProject(io.cwd);

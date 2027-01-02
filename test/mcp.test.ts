@@ -124,7 +124,7 @@ test("an agent's whole flow over stdio: list, add, mark with a wrong quote, mark
 
   // The tools: named, described, with strict JSON Schema input, and what they never do said in words.
   const listed = (await client.request("tools/list")).result.tools as Obj[];
-  assert.deepEqual(listed.map((t) => t.name), ["document_project", "list_requirements", "summarize_requirements", "get_requirement", "get_context", "list_plans", "add_requirement", "tag_requirements", "mark_implemented", "list_documents", "get_document", "write_document", "add_requirements", "move_requirements", "remove_document", "list_decisions", "record_decisions", "load_world", "list_domain", "record_domain", "inspect_concept", "check_impact", "adopt_edits", "check_spec", "get_workflow", "list_projects", "add_project"]);
+  assert.deepEqual(listed.map((t) => t.name), ["document_project", "list_requirements", "summarize_requirements", "get_requirement", "get_context", "list_plans", "add_requirement", "tag_requirements", "mark_implemented", "answer_slice", "list_documents", "get_document", "write_document", "add_requirements", "move_requirements", "remove_document", "list_decisions", "record_decisions", "load_world", "list_domain", "record_domain", "inspect_concept", "check_impact", "adopt_edits", "check_spec", "get_workflow", "list_projects", "add_project"]);
   for (const tool of listed) {
     assert.deepEqual([tool.inputSchema.type, tool.inputSchema.additionalProperties], ["object", false], tool.name);
     assert.ok(tool.description.length > 100 && typeof tool.title === "string");

@@ -3,14 +3,15 @@ import type { Diagnostic, DiagnosticCode, SpecLocation, SpecSet } from "../docum
 import { inspectEvidence, loadEvidence } from "../evidence/index.ts";
 import type { EvidenceFinding, EvidenceFindingCode } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
-import { inspectTags } from "../requirements/index.ts";
-import type { TagFinding, TagFindingCode } from "../requirements/index.ts";
+import { formatRepairs, inspectTags, repairBeside } from "../requirements/index.ts";
+import type { CarriedRepairs, TagFinding, TagFindingCode } from "../requirements/index.ts";
 import { applyAsRun } from "../runs/index.ts";
 import { formatWriteSummary, writeFailed } from "../write/index.ts";
 import type { WriteOptions, WriteSummary } from "../write/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
 import { resolveProject } from "./project.ts";
+import { printable } from "./text.ts";
 import { WRITE_FLAGS, parseFlags, writeOptions } from "./write.ts";
 
 export interface CheckDiagnostic extends Pick<Diagnostic, "severity" | "message" | "path" | "line" | "column"> {
@@ -18,7 +19,7 @@ export interface CheckDiagnostic extends Pick<Diagnostic, "severity" | "message"
 }
 
 /** The `--json` output of `speckeeper check`. */
-export interface CheckReport {
+export interface CheckReport extends Partial<CarriedRepairs> {
   readonly command: "check";
   /** False when any diagnostic is an error. */
   readonly ok: boolean;
@@ -38,7 +39,7 @@ export interface CheckReport {
   }[];
   /** Problems in the documents, evidence that disagrees with them and tags project.toml does not list, by path and line. */
   readonly diagnostics: readonly CheckDiagnostic[];
-  /** Only with `--fix`: what was written. The rest of the report describes the files afterwards. */
+  /** Only with `--fix`, as `repaired`, `ambiguous` and `repairNote` are (CITE-03): what was written. The rest of the report describes the files afterwards. */
   readonly fix?: WriteSummary;
 }
 
@@ -136,16 +137,19 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     io.stdout(values.json ? JSON.stringify(report, null, 2) + "\n" : formatCheckReport(report));
     return report.ok ? EXIT_OK : EXIT_FAILED;
   }
-  const fix = await fixProject(location, writeOptions(io, values));
+  const options = writeOptions(io, values);
+  const fix = await fixProject(location, options);
+  // Citations follow code that only moved, as a run of its own (CITE-03).
+  const { repaired, ambiguous, repairNote } = await repairBeside(location, options);
   const checked = await inspect(location);
-  const report: CheckReport = { ...checked, ok: checked.ok && !writeFailed(fix), fix };
-  io.stdout(values.json ? JSON.stringify(report, null, 2) + "\n" : formatWriteSummary(fix) + formatCheckReport(report));
+  const report: CheckReport = { ...checked, ok: checked.ok && !writeFailed(fix), fix, repaired, ambiguous, repairNote };
+  io.stdout(values.json ? JSON.stringify(report, null, 2) + "\n" : formatWriteSummary(fix) + printable(formatRepairs({ repaired, ambiguous, repairNote }, values["dry-run"]).map((l) => `${l}\n`).join("")) + formatCheckReport(report));
   return report.ok ? EXIT_OK : EXIT_FAILED;
 }
 
 export const checkCommand: Command = {
   name: "check",
   usage: "speckeeper check [--fix [--dry-run] [--yes]] [--json]",
-  summary: "validate every document offline; --fix allocates IDs and repairs evidence",
+  summary: "validate every document offline; --fix allocates IDs, repairs evidence and moves citations along with code that only moved",
   run,
 };

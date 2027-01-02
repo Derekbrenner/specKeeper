@@ -13,7 +13,7 @@
  * lifecycle, leaves a run record and reports a refusal instead of throwing.
  * These are a person's own acts: no agent tool calls them (MCP-04, TRUST-02).
  */
-import { formatAddress, loadSpecSet, parseAddress, parseLocalId, tagsFor } from "../documents/index.ts";
+import { formatAddress, loadSpecSet, parseLocalId, parseRuleReference, tagsFor } from "../documents/index.ts";
 import type { SpecItem } from "../documents/index.ts";
 import { loadEvidence } from "../evidence/index.ts";
 import type { Entry, RemovedRule, SourceReference } from "../evidence/index.ts";
@@ -57,6 +57,8 @@ export interface RewordReport {
   readonly ok: boolean;
   /** The rule that was named. After the change it is in History, superseded. */
   readonly address: string;
+  /** A sentence naming the address, when it is not the one given (ADDR-02); null when it is. */
+  readonly taken: string | null;
   /** The rule that holds the new wording; null when nothing was written. For a dry run, null. */
   readonly replacement: { readonly address: string; readonly text: string } | null;
   /** The wording that was replaced and the code it cited, kept with the new rule. `code` is empty when the old wording cited none. */
@@ -83,7 +85,7 @@ export interface RewordReport {
 export async function rewordRequirement(project: Project, input: RewordRequirementInput, options: RequirementActionOptions = {}): Promise<RewordReport> {
   const acting = options.acting ?? { via: "cli", tool: "reword" };
   const address = typeof input.address === "string" ? input.address : "";
-  const report = (summary: WriteSummary, more: Partial<RewordReport>): RewordReport => ({ command: "reword", ok: false, address, replacement: null, replaced: null, status: "unimplemented", message: null, write: summary, ...more });
+  const report = (summary: WriteSummary, more: Partial<RewordReport>): RewordReport => ({ command: "reword", ok: false, address, taken: null, replacement: null, replaced: null, status: "unimplemented", message: null, write: summary, ...more });
   const nothing = (): Promise<WriteSummary> => applyAsRun(project, { documents: [] }, { command: acting.tool, dryRun: true });
   const parsed = RewordRequirementSchema.safeParse(input);
   if (!parsed.success) return report(await nothing(), { message: describeInput(parsed.error) });
@@ -92,12 +94,13 @@ export async function rewordRequirement(project: Project, input: RewordRequireme
   const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
   const found = locate(set, parsed.data.address);
   if ("problem" in found) return report(await nothing(), { message: found.problem });
-  const { document, rule } = found;
+  const { document, rule, taken } = found;
+  const answer = (summary: WriteSummary, more: Partial<RewordReport>): RewordReport => report(summary, { address: found.address, taken, ...more });
   const id = rule.id!;
-  if (isArchived(rule)) return report(await nothing(), { message: "the rule is archived: it is no longer in force" });
-  if (rule.label === "disputed") return report(await nothing(), { message: `the rule is disputed: settle that first with \`speckeeper resolve ${parsed.data.address}\`` });
-  if (normalizeRuleText(rule.text) === normalizeRuleText(text)) return report(await nothing(), { message: "the rule already reads so; nothing was changed" });
-  if (parseLocalId(id).number === null) return report(await nothing(), { message: `rule [${id}] has no number to count on from; run \`speckeeper check --fix\` first` });
+  if (isArchived(rule)) return answer(await nothing(), { message: "the rule is archived: it is no longer in force" });
+  if (rule.label === "disputed") return answer(await nothing(), { message: `the rule is disputed: settle that first with \`speckeeper resolve ${found.address}\`` });
+  if (normalizeRuleText(rule.text) === normalizeRuleText(text)) return answer(await nothing(), { message: "the rule already reads so; nothing was changed" });
+  if (parseLocalId(id).number === null) return answer(await nothing(), { message: `rule [${id}] has no number to count on from; run \`speckeeper check --fix\` first` });
 
   const time = (options.now?.() ?? new Date()).toISOString();
   const commit = await headCommit(await openRepository(project.projectRoot));
@@ -117,17 +120,17 @@ export async function rewordRequirement(project: Project, input: RewordRequireme
     ...(rule.label === "observed" ? [{ operation: { op: "set-marker" as const, id, label: "confirmed" as const, expectLabel: "observed" as const }, expectText: rule.text }] : []),
     { operation: { op: "supersede", id, text, ...(examples.length > 0 ? { examples } : {}), expectLabel: "confirmed" }, evidence: update, expectText: rule.text },
   ];
-  const args = [parsed.data.address, "--text", text, ...examples.flatMap((e) => ["--example", e]), ...(note === undefined ? [] : ["--note", note])];
+  const args = [found.address, "--text", text, ...examples.flatMap((e) => ["--example", e]), ...(note === undefined ? [] : ["--note", note])];
   const summary = await applyAsRun(project, { documents: [{ path: document.path, steps }] }, writeOptionsFor(options, acting.tool, args));
 
   const name = formatAddress(document.id!, id);
   const moved = summary.rules.superseded.find((s) => s.from === name);
   const message = failure(summary, [document.path], name) ?? (moved === undefined && summary.outcome !== "dry-run" ? "nothing was written" : null);
-  if (message !== null) return report(summary, { message });
+  if (message !== null) return answer(summary, { message });
   const file = evidence.get(document.id!);
   const old = file?.ok ? (file.file.rules[id] ?? null) : null;
   const code = old === null ? [] : old.sources.length > 0 ? old.sources : (old.replaces?.sources ?? []);
-  return report(summary, {
+  return answer(summary, {
     ok: !writeFailed(summary),
     replacement: moved === undefined ? null : { address: moved.to, text },
     replaced: { address: name, text: old !== null && old.sources.length === 0 && old.replaces?.text ? old.replaces.text : rule.text, code },
@@ -142,6 +145,8 @@ export interface RemoveReport {
   readonly command: "remove";
   readonly ok: boolean;
   readonly address: string;
+  /** A sentence naming the address, when it is not the one given (ADDR-02); null when it is. */
+  readonly taken: string | null;
   /**
    * - `removed`: the rule moved to History as retired (for a dry run, would).
    * - `dismissed`: it is no longer listed as code to remove.
@@ -167,7 +172,7 @@ export interface RemoveReport {
 export async function removeRequirement(project: Project, input: RemoveRequirementInput, options: RequirementActionOptions = {}): Promise<RemoveReport> {
   const acting = options.acting ?? { via: "cli", tool: "remove" };
   const address = typeof input.address === "string" ? input.address : "";
-  const report = (summary: WriteSummary, more: Partial<RemoveReport>): RemoveReport => ({ command: "remove", ok: false, address, outcome: "refused", codeToRemove: [], message: null, write: summary, ...more });
+  const report = (summary: WriteSummary, more: Partial<RemoveReport>): RemoveReport => ({ command: "remove", ok: false, address, taken: null, outcome: "refused", codeToRemove: [], message: null, write: summary, ...more });
   const nothing = (): Promise<WriteSummary> => applyAsRun(project, { documents: [] }, { command: acting.tool, dryRun: true });
   const parsed = RemoveRequirementSchema.safeParse(input);
   if (!parsed.success) return report(await nothing(), { message: describeInput(parsed.error) });
@@ -176,13 +181,14 @@ export async function removeRequirement(project: Project, input: RemoveRequireme
   const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
   const found = locate(set, parsed.data.address);
   if ("problem" in found) return report(await nothing(), { message: found.problem });
-  const { document, rule } = found;
+  const { document, rule, taken } = found;
+  const answer = (summary: WriteSummary, more: Partial<RemoveReport>): RemoveReport => report(summary, { address: found.address, taken, ...more });
   const id = rule.id!;
-  if (isArchived(rule)) return report(await nothing(), { message: "the rule is archived already: it is no longer in force" });
-  if (rule.label === "disputed") return report(await nothing(), { message: `the rule is disputed: settle that first with \`speckeeper resolve ${parsed.data.address}\`` });
+  if (isArchived(rule)) return answer(await nothing(), { message: "the rule is archived already: it is no longer in force" });
+  if (rule.label === "disputed") return answer(await nothing(), { message: `the rule is disputed: settle that first with \`speckeeper resolve ${found.address}\`` });
 
   const file = evidence.get(document.id!);
-  if (file && !file.ok) return report(await nothing(), { message: `the evidence of ${document.id} cannot be read: ${file.message}; run \`speckeeper check\`` });
+  if (file && !file.ok) return answer(await nothing(), { message: `the evidence of ${document.id} cannot be read: ${file.message}; run \`speckeeper check\`` });
   const entry = file?.ok ? (file.file.rules[id] ?? null) : null;
   const cited = entry === null ? null : entry.sources.length > 0 ? entry : (entry.replaces ?? null);
   const readSource = await readWorkingTree(project, (cited?.sources ?? []).map((s) => s.path));
@@ -195,12 +201,12 @@ export async function removeRequirement(project: Project, input: RemoveRequireme
       : [{ id, text: rule.text, sources: cited.sources, tests: cited.tests, ...(Object.keys(tags).length > 0 ? { tags: Object.fromEntries(Object.entries(tags).map(([k, v]) => [k, [...v]])) } : {}), time, via: acting.via, tool: acting.tool, ...(acting.client === undefined ? {} : { client: acting.client }), ...(note === undefined ? {} : { note }) }];
 
   const change: DocumentChange = { path: document.path, steps: [{ operation: { op: "retire", id }, expectText: rule.text }], ...(removed.length > 0 ? { removed } : {}) };
-  const args = [parsed.data.address, ...(note === undefined ? [] : ["--note", note])];
+  const args = [found.address, ...(note === undefined ? [] : ["--note", note])];
   const summary = await applyAsRun(project, { documents: [change] }, writeOptionsFor(options, acting.tool, args));
   const name = formatAddress(document.id!, id);
   const message = failure(summary, [document.path], name) ?? (!summary.rules.retired.includes(name) && summary.outcome !== "dry-run" ? "nothing was written" : null);
-  if (message !== null) return report(summary, { message });
-  return report(summary, { ok: !writeFailed(summary), outcome: "removed", codeToRemove: left });
+  if (message !== null) return answer(summary, { message });
+  return answer(summary, { ok: !writeFailed(summary), outcome: "removed", codeToRemove: left });
 }
 
 /** A citation that still points at code: found where it was cited, or a few lines on. */
@@ -213,20 +219,30 @@ export const stillThere = (state: string): boolean => state === "found" || state
 export async function dismissRemoval(project: Project, input: RemoveRequirementInput, options: RequirementActionOptions = {}): Promise<RemoveReport> {
   const acting = options.acting ?? { via: "cli", tool: "remove" };
   const address = typeof input.address === "string" ? input.address : "";
-  const report = (summary: WriteSummary, more: Partial<RemoveReport>): RemoveReport => ({ command: "remove", ok: false, address, outcome: "refused", codeToRemove: [], message: null, write: summary, ...more });
+  const report = (summary: WriteSummary, more: Partial<RemoveReport>): RemoveReport => ({ command: "remove", ok: false, address, taken: null, outcome: "refused", codeToRemove: [], message: null, write: summary, ...more });
   const nothing = (): Promise<WriteSummary> => applyAsRun(project, { documents: [] }, { command: acting.tool, dryRun: true });
   const parsed = RemoveRequirementSchema.safeParse(input);
   if (!parsed.success) return report(await nothing(), { message: describeInput(parsed.error) });
-  const at = parseAddress(parsed.data.address)!;
   const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
-  const holders = set.byId.get(at.documentId) ?? [];
-  if (holders.length !== 1) return report(await nothing(), { message: holders.length === 0 ? `no document has the ID ${at.documentId}` : `several files use the document ID ${at.documentId}; run \`speckeeper check\`` });
-  const file = evidence.get(at.documentId);
-  const listed = file?.ok ? (file.file.removed ?? []).some((r) => r.id === at.localId) : false;
-  if (!listed) return report(await nothing(), { message: `${parsed.data.address} is not listed as code to remove` });
-  const args = [parsed.data.address, "--dismiss", ...(parsed.data.note === undefined ? [] : ["--note", parsed.data.note])];
-  const summary = await applyAsRun(project, { documents: [{ path: holders[0]!.path, dismissRemoved: [at.localId!] }] }, { ...writeOptionsFor(options, acting.tool, args), allowDirty: true });
+  const { documentId, localId } = parseRuleReference(parsed.data.address)!;
+  const listedIn = (id: string): boolean => {
+    const file = evidence.get(id);
+    return file?.ok === true && (file.file.removed ?? []).some((r) => r.id === localId);
+  };
+  // No rule in force any more: what names it is the list of code to remove, by the same rules as `resolveRule` (ADDR-01 to ADDR-03).
+  const elsewhere = documentId !== null && listedIn(documentId) ? [] : [...set.byId.keys()].filter(listedIn);
+  if (elsewhere.length > 1) return report(await nothing(), { message: `several rules listed as code to remove have the ID ${localId}: name one of ${elsewhere.map((id) => formatAddress(id, localId)).join(", ")}` });
+  const at = elsewhere[0] ?? documentId;
+  if (at === null) return report(await nothing(), { message: `${localId} is not listed as code to remove` });
+  const name = formatAddress(at, localId);
+  const taken = elsewhere.length === 0 ? null : `${documentId === null ? `${localId} was given without its document` : `${parsed.data.address} is not listed as code to remove`}: ${name}, the only one listed with that ID, was taken`;
+  const answer = (summary: WriteSummary, more: Partial<RemoveReport>): RemoveReport => report(summary, { address: name, taken, ...more });
+  const holders = set.byId.get(at) ?? [];
+  if (holders.length !== 1) return answer(await nothing(), { message: holders.length === 0 ? `no document has the ID ${at}` : `several files use the document ID ${at}; run \`speckeeper check\`` });
+  if (!listedIn(at)) return answer(await nothing(), { message: `${name} is not listed as code to remove` });
+  const args = [name, "--dismiss", ...(parsed.data.note === undefined ? [] : ["--note", parsed.data.note])];
+  const summary = await applyAsRun(project, { documents: [{ path: holders[0]!.path, dismissRemoved: [localId] }] }, { ...writeOptionsFor(options, acting.tool, args), allowDirty: true });
   const message = failure(summary, [holders[0]!.path, ...summary.filesSkipped.map((f) => f.path)], null);
-  if (message !== null) return report(summary, { message });
-  return report(summary, { ok: !writeFailed(summary), outcome: "dismissed" });
+  if (message !== null) return answer(summary, { message });
+  return answer(summary, { ok: !writeFailed(summary), outcome: "dismissed" });
 }

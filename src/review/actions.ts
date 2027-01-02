@@ -1,5 +1,5 @@
-import { examplesFor, formatAddress, loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
-import type { Address, SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
+import { examplesFor, formatAddress, loadSpecSet, parseAddress, parseRuleReference, resolveAddress, resolveRule } from "../documents/index.ts";
+import type { SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
 import { digestText, loadEvidence, readCitedLines, supplant } from "../evidence/index.ts";
 import type { RejectedRule } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
@@ -31,6 +31,8 @@ export type ConfirmOutcome = "confirmed" | "already-confirmed" | "refused";
 
 export interface ConfirmReport {
   readonly command: "confirm";
+  /** One sentence for each rule whose address is not the one given (ADDR-02). */
+  readonly taken: readonly string[];
   /** False when any rule was refused or a file could not be written. */
   readonly ok: boolean;
   /** One per rule, in the order given. For a dry run, what would happen. */
@@ -41,7 +43,10 @@ export interface ConfirmReport {
 export interface RejectReport {
   readonly command: "reject";
   readonly ok: boolean;
+  /** The rule that was taken. */
   readonly address: string;
+  /** A sentence naming the address, when it is not the one given (ADDR-02); null when it is. */
+  readonly taken: string | null;
   /** For a dry run, whether it would be. */
   readonly rejected: boolean;
   /** Why it was refused; null when it was not. */
@@ -58,13 +63,17 @@ function write(project: Project, request: WriteRequest, options: ActionOptions, 
   return applyAsRun(project, request, { ...options, ...run, actor: "person", allowDirty: true });
 }
 
-function find(set: SpecSet, address: Address | null, given: string): { document: SpecDocument; rule: SpecItem | null } | { problem: string } {
+/** What was named: one rule, by the address taken for it (ADDR-01 to ADDR-03), or a whole document. */
+function find(set: SpecSet, given: string): { document: SpecDocument; rule: SpecItem | null; address: string; taken: string | null } | { problem: string } {
+  if (parseRuleReference(given) !== null) {
+    const found = resolveRule(set, given);
+    return found.ok ? found : { problem: found.message };
+  }
+  const address = parseAddress(given);
   if (!address) return { problem: `"${given}" is not an address; write it as combat.weapons#LASER-01` };
   const found = resolveAddress(set, address);
-  if (found.ok) return found;
-  if (found.reason === "unknown-document") return { problem: `no document has the ID ${address.documentId}` };
-  if (found.reason === "ambiguous-document") return { problem: `several files use the document ID ${address.documentId}; run \`speckeeper check\`` };
-  return { problem: `no rule [${address.localId}] in ${address.documentId}` };
+  if (found.ok) return { ...found, address: given, taken: null };
+  return { problem: found.reason === "unknown-document" ? `no document has the ID ${given}` : `several files use the document ID ${given}; run \`speckeeper check\`` };
 }
 
 const isArchived = (rule: SpecItem): boolean => rule.section === "history" || rule.label === "superseded" || rule.label === "retired";
@@ -90,15 +99,16 @@ export async function confirmRules(project: Project, targets: readonly ActionTar
   const steps = new Map<string, ChangeStep[]>();
   const time = (options.now?.() ?? new Date()).toISOString();
   const seen = new Set<string>();
+  const taken: string[] = [];
 
   for (const target of targets) {
-    const address = parseAddress(target.address);
-    const found = find(set, address, target.address);
+    const found = find(set, target.address);
     if ("problem" in found) {
       results.push({ address: target.address, outcome: "refused", message: found.problem });
       continue;
     }
     const { document } = found;
+    if (found.taken !== null) taken.push(found.taken);
     const rules = found.rule ? [found.rule] : document.rules.filter((r) => r.label === "observed" && r.id !== null);
     for (const rule of rules) {
       const name = formatAddress(document.id!, rule.id!);
@@ -136,7 +146,7 @@ export async function confirmRules(project: Project, targets: readonly ActionTar
     const message = failure(summary, path, address);
     if (message !== null) results[at] = { address, outcome: "refused", message };
   }
-  return { command: "confirm", ok: !writeFailed(summary) && results.every((r) => r.outcome !== "refused"), results, write: summary };
+  return { command: "confirm", taken, ok: !writeFailed(summary) && results.every((r) => r.outcome !== "refused"), results, write: summary };
 }
 
 /**
@@ -168,12 +178,13 @@ export async function rejectRule(
   options: ActionOptions = {},
 ): Promise<RejectReport> {
   const set = await loadSpecSet(project);
-  const address = parseAddress(target.address);
-  const found = find(set, address, target.address);
+  const found = find(set, target.address);
+  const { address, taken } = "problem" in found ? { address: target.address, taken: null } : found;
   const refused = async (message: string, summary?: WriteSummary): Promise<RejectReport> => ({
     command: "reject",
     ok: false,
-    address: target.address,
+    address,
+    taken,
     rejected: false,
     message,
     removed: null,
@@ -184,7 +195,7 @@ export async function rejectRule(
   const { document, rule } = found;
   if (!rule) return refused("name one rule, such as combat.weapons#LASER-01; a whole document is not rejected at once");
   if (isArchived(rule)) return refused("the rule is archived already");
-  if (rule.label === "disputed") return refused(`the rule is a human decision the code contradicts; settle it with \`speckeeper resolve ${target.address}\``);
+  if (rule.label === "disputed") return refused(`the rule is a human decision the code contradicts; settle it with \`speckeeper resolve ${address}\``);
   if (rule.label !== "observed") {
     return refused("the rule is confirmed: a person decided on it, and reject only removes observed rules. To drop the decision, edit the document yourself");
   }
@@ -207,17 +218,18 @@ export async function rejectRule(
   const change: DocumentChange = { path: document.path, steps: [{ operation, expectText: target.expectText ?? rule.text }], reject };
   const summary = await write(project, { documents: [change] }, options, {
     command: "reject",
-    args: [target.address, ...(target.reason === undefined ? [] : ["--reason", target.reason])],
+    args: [address, ...(target.reason === undefined ? [] : ["--reason", target.reason])],
     review: (written, run) => {
-      for (const s of written.rules.skipped) run.error(s.message, target.address);
+      for (const s of written.rules.skipped) run.error(s.message, address);
     },
   });
-  const message = failure(summary, document.path, target.address);
+  const message = failure(summary, document.path, address);
   if (message !== null) return refused(message, summary);
   return {
     command: "reject",
     ok: !writeFailed(summary),
-    address: target.address,
+    address,
+    taken,
     rejected: true,
     message: null,
     removed: { text: rule.text, examples: examplesFor(document, rule).map((e) => e.text) },

@@ -1,4 +1,4 @@
-import { TagKeySchema, TagValueSchema, formatTags, parseAddress } from "../documents/index.ts";
+import { TagKeySchema, TagValueSchema, formatTags, parseAddress, parseRuleReference } from "../documents/index.ts";
 import { loadRequirements, tagRules } from "../requirements/index.ts";
 import type { DimensionInUse, TagReport } from "../requirements/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
@@ -74,8 +74,8 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   // An address or a document ID never holds "=", so the two cannot be mistaken for each other.
   const targets = positionals.filter((p) => !p.includes("="));
   const pairs = positionals.filter((p) => p.includes("=")).map((p) => tagPair(p));
-  const bad = targets.find((t) => parseAddress(t) === null);
-  if (bad !== undefined) throw new UsageError(`"${bad}" is neither a rule or document, such as combat.weapons#LASER-01 or combat.weapons, nor a tag such as feature=combat`);
+  const bad = targets.find((t) => parseAddress(t) === null && parseRuleReference(t) === null);
+  if (bad !== undefined) throw new UsageError(`"${bad}" is neither a rule or document, such as combat.weapons#LASER-01, LASER-01 alone or combat.weapons, nor a tag such as feature=combat`);
   if (targets.length === 0) throw new UsageError("name the rules or documents to tag, such as combat.weapons#LASER-01 or combat.weapons");
   const remove = values.remove.map((k) => tagKey(k, "--remove"));
   const inherit = values.inherit.map((k) => tagKey(k, "--inherit"));

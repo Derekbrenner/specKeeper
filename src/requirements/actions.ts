@@ -10,13 +10,15 @@
  * through which tool, because the tool cannot tell an agent that was asked
  * from one that was not.
  */
-import { activeRules, formatAddress, isBarePrefix, loadSpecSet, parseAddress, resolveAddress } from "../documents/index.ts";
+import { activeRules, formatAddress, isBarePrefix, loadSpecSet, resolveRule } from "../documents/index.ts";
 import type { SpecDocument, SpecItem, SpecSet, Tags } from "../documents/index.ts";
 import { digestText, loadEvidence, readInside, sourceLines } from "../evidence/index.ts";
 import type { Entry, Implementation, RuleEvidence, SourceReference, TestReference } from "../evidence/index.ts";
 import { UNKNOWN_REVISION, fileStates, headCommit, notIgnored, openRepository, readBlobs } from "../git/index.ts";
 import { findQuote } from "../model/verify.ts";
 import { normalizeRuleText } from "../pipeline/match.ts";
+import { NO_SLICES, slicesBeside } from "../plans/index.ts";
+import type { CarriedSlices } from "../plans/index.ts";
 import { STATE_DIR, isExcluded } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
 import { createRedactor } from "../redact/index.ts";
@@ -27,6 +29,8 @@ import type { EvidenceDraft, EvidenceUpdate, WriteSummary } from "../write/index
 import { dimensionNote, valueProblem } from "./tags.ts";
 import { AddRequirementSchema, ClearImplementationSchema, MarkImplementedSchema, describeInput } from "./schema.ts";
 import type { AddRequirementInput, ClearImplementationInput, MarkImplementedInput } from "./schema.ts";
+import { NO_REPAIRS, repairBeside } from "./repair.ts";
+import type { CarriedRepairs } from "./repair.ts";
 import { evidenceInForce, locateQuote, testNamed } from "./status.ts";
 import type { RequirementStatus } from "./status.ts";
 
@@ -80,17 +84,10 @@ export function defaultPrefix(documentId: string): string {
   return prefix === "" || !isBarePrefix(prefix) ? "REQ" : prefix;
 }
 
-export function locate(set: SpecSet, given: string): { document: SpecDocument; rule: SpecItem } | { problem: string } {
-  const address = parseAddress(given);
-  if (!address || address.localId === null) return { problem: `"${given}" is not a rule's address; write it as combat.weapons#LASER-01` };
-  const found = resolveAddress(set, address);
-  if (!found.ok) {
-    if (found.reason === "unknown-document") return { problem: `no document has the ID ${address.documentId}` };
-    if (found.reason === "ambiguous-document") return { problem: `several files use the document ID ${address.documentId}; run \`speckeeper check\`` };
-    return { problem: `no rule [${address.localId}] in ${address.documentId}` };
-  }
-  if (!found.rule) return { problem: "name one rule, such as combat.weapons#LASER-01" };
-  return { document: found.document, rule: found.rule };
+/** The rule that was named, and the address taken for it (ADDR-01 to ADDR-03). */
+export function locate(set: SpecSet, given: string): { document: SpecDocument; rule: SpecItem; address: string; taken: string | null } | { problem: string } {
+  const found = resolveRule(set, given);
+  return found.ok ? found : { problem: found.message };
 }
 
 export function failure(summary: WriteSummary, paths: readonly string[], address: string | null): string | null {
@@ -324,10 +321,14 @@ export async function checkCitations(project: Pick<Project, "projectRoot" | "exc
 // Mark implemented, and take it back
 // ---------------------------------------------------------------------------
 
-export interface ImplementReport {
+/** With the citations of other rules that were repaired beside it (CITE-03) and the slices it completed (BUILD-07); none when nothing was recorded. */
+export interface ImplementReport extends CarriedRepairs, CarriedSlices {
   readonly command: "implement";
   readonly ok: boolean;
+  /** The rule that was taken. */
   readonly address: string;
+  /** A sentence naming the address, when it is not the one given (ADDR-02); null when it is. */
+  readonly taken: string | null;
   /**
    * - `recorded`: the citations were written (for a dry run, would be).
    * - `unchanged`: exactly these citations were recorded already.
@@ -368,7 +369,7 @@ export async function markImplemented(project: Project, input: MarkImplementedIn
   const acting = options.acting ?? { via: "cli", tool: "implement" };
   const address = typeof input.address === "string" ? input.address : "";
   const report = (summary: WriteSummary, more: Partial<ImplementReport>): ImplementReport => ({
-    command: "implement", ok: false, address, outcome: "refused", status: null, message: null, problems: [], code: [], tests: [], codeState: null, write: summary, ...more,
+    command: "implement", ok: false, address, taken: null, outcome: "refused", status: null, message: null, problems: [], code: [], tests: [], codeState: null, repaired: NO_REPAIRS.repaired, ambiguous: NO_REPAIRS.ambiguous, repairNote: null, ...NO_SLICES, write: summary, ...more,
   });
   const nothing = (): Promise<WriteSummary> => applyAsRun(project, { documents: [] }, { command: acting.tool, dryRun: true });
   const parsed = MarkImplementedSchema.safeParse(input);
@@ -377,24 +378,26 @@ export async function markImplemented(project: Project, input: MarkImplementedIn
   const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
   const found = locate(set, parsed.data.address);
   if ("problem" in found) return report(await nothing(), { message: found.problem });
-  const { document, rule } = found;
+  const { document, rule, address: name, taken } = found;
+  // From here on every result names the rule that was taken.
+  const answer = (summary: WriteSummary, more: Partial<ImplementReport>): ImplementReport => report(summary, { address: name, taken, ...more });
   const file = evidence.get(document.id!);
-  if (file && !file.ok) return report(await nothing(), { message: `the evidence of ${document.id} cannot be read: ${file.message}; run \`speckeeper check\`` });
+  if (file && !file.ok) return answer(await nothing(), { message: `the evidence of ${document.id} cannot be read: ${file.message}; run \`speckeeper check\`` });
   // Citations recorded for other wording of a confirmed rule are not this rule's (PLAN-02).
   const entry = evidenceInForce(rule, file?.ok ? (file.file.rules[rule.id!] ?? null) : null);
   // An observed rule someone typed, with no citation yet, is cited the same way: there is no run whose citations these would replace.
   const typed = rule.label === "observed" && (entry === null || (entry.origin === "hand" && entry.sources.length === 0) || entry.implemented !== undefined);
-  const refusal = typed ? null : notMarkable(rule, parsed.data.address);
-  if (refusal) return report(await nothing(), { message: refusal });
+  const refusal = typed ? null : notMarkable(rule, name);
+  if (refusal) return answer(await nothing(), { message: refusal });
   const code = parsed.data.code ?? entry?.sources ?? [];
-  if (code.length === 0) return report(await nothing(), { message: "no code is cited for this rule yet; cite it with a path, a line range and a quote before naming a test" });
+  if (code.length === 0) return answer(await nothing(), { message: "no code is cited for this rule yet; cite it with a path, a line range and a quote before naming a test" });
   const tests = parsed.data.tests ?? entry?.tests ?? [];
 
   const checked = await checkCitations(project, code, tests);
   // Tests that were recorded before and are not restated stay as pointers, found or not.
   const problems = parsed.data.tests === undefined ? checked.problems.filter((p) => p.kind !== "test" && !tests.some((t) => p.reference === `${t.path} "${t.name}"`)) : checked.problems;
   if (problems.length > 0) {
-    return report(await nothing(), {
+    return answer(await nothing(), {
       problems,
       message: `${problems.length === 1 ? "a reference does" : `${problems.length} references do`} not hold, so nothing was recorded: ${problems.map((p) => `${p.reference}: ${p.reason}`).join("; ")}`,
     });
@@ -431,17 +434,25 @@ export async function markImplemented(project: Project, input: MarkImplementedIn
   };
 
   const args = [
-    parsed.data.address,
+    name,
     ...(parsed.data.code ?? []).flatMap((c) => ["--code", at(c), "--quote", oneLine(c.quote)]),
     ...(parsed.data.tests ?? []).flatMap((t) => ["--test", `${t.path}::${t.name}`]),
     ...(parsed.data.note === undefined ? [] : ["--note", parsed.data.note]),
   ];
   const summary = await write(project, document.path, { [rule.id!]: update }, options, acting.tool, args);
-  const message = failure(summary, [document.path, ...summary.filesSkipped.map((f) => f.path)], parsed.data.address);
-  if (message !== null) return report(summary, { message });
+  const message = failure(summary, [document.path, ...summary.filesSkipped.map((f) => f.path)], name);
+  if (message !== null) return answer(summary, { message });
   const status: RequirementStatus = checked.tests.length > 0 ? "verified" : "implemented";
-  return report(summary, {
+  // Code was cited, so the code changed: the citations of other rules follow what only moved (CITE-03).
+  const { repaired, ambiguous, repairNote } = await repairBeside(project, { dryRun: options.dryRun, yes: options.yes, confirm: options.confirm, lock: options.lock, now: options.now });
+  // BUILD-07: after the repairs, so that a slice is not held open by a citation that only moved.
+  const slices = options.dryRun ? NO_SLICES : await slicesBeside(project, name);
+  return answer(summary, {
     ok: !writeFailed(summary),
+    ...slices,
+    repaired,
+    ambiguous,
+    repairNote,
     outcome: summary.outcome === "unchanged" ? "unchanged" : "recorded",
     status,
     code: checked.sources,
@@ -460,27 +471,28 @@ export async function clearImplementation(project: Project, input: ClearImplemen
   const acting = options.acting ?? { via: "cli", tool: "implement" };
   const address = typeof input.address === "string" ? input.address : "";
   const report = (summary: WriteSummary, more: Partial<ImplementReport>): ImplementReport => ({
-    command: "implement", ok: false, address, outcome: "refused", status: null, message: null, problems: [], code: [], tests: [], codeState: null, write: summary, ...more,
+    command: "implement", ok: false, address, taken: null, outcome: "refused", status: null, message: null, problems: [], code: [], tests: [], codeState: null, repaired: NO_REPAIRS.repaired, ambiguous: NO_REPAIRS.ambiguous, repairNote: null, ...NO_SLICES, write: summary, ...more,
   });
   const nothing = (): Promise<WriteSummary> => applyAsRun(project, { documents: [] }, { command: acting.tool, dryRun: true });
   const parsed = ClearImplementationSchema.safeParse(input);
   if (!parsed.success) return report(await nothing(), { message: describeInput(parsed.error) });
   const found = locate(await loadSpecSet(project), parsed.data.address);
   if ("problem" in found) return report(await nothing(), { message: found.problem });
-  const { document, rule } = found;
-  const refusal = notMarkable(rule, parsed.data.address);
-  if (refusal) return report(await nothing(), { message: refusal });
+  const { document, rule, address: name, taken } = found;
+  const answer = (summary: WriteSummary, more: Partial<ImplementReport>): ImplementReport => report(summary, { address: name, taken, ...more });
+  const refusal = notMarkable(rule, name);
+  if (refusal) return answer(await nothing(), { message: refusal });
 
   const update: EvidenceUpdate = (current) => {
     if (current === null) return null;
     const { digest: _, implemented: __, ...rest } = current;
     return { ...rest, digest: current.digest, sources: [], tests: [] };
   };
-  const args = [parsed.data.address, "--clear", ...(parsed.data.note === undefined ? [] : ["--note", parsed.data.note])];
+  const args = [name, "--clear", ...(parsed.data.note === undefined ? [] : ["--note", parsed.data.note])];
   const summary = await write(project, document.path, { [rule.id!]: update }, options, acting.tool, args);
-  const message = failure(summary, [document.path, ...summary.filesSkipped.map((f) => f.path)], parsed.data.address);
-  if (message !== null) return report(summary, { message });
-  return report(summary, { ok: !writeFailed(summary), outcome: summary.outcome === "unchanged" ? "unchanged" : "cleared", status: "unimplemented" });
+  const message = failure(summary, [document.path, ...summary.filesSkipped.map((f) => f.path)], name);
+  if (message !== null) return answer(summary, { message });
+  return answer(summary, { ok: !writeFailed(summary), outcome: summary.outcome === "unchanged" ? "unchanged" : "cleared", status: "unimplemented" });
 }
 
 function notMarkable(rule: SpecItem, address: string): string | null {

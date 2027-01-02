@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { API } from "../../../server/shared/api.ts";
 import { AddProjectResponseSchema, InspectProjectResponseSchema } from "../../../server/shared/model.ts";
-import type { ClaudeCode, InspectProjectResponse } from "../../../server/shared/model.ts";
+import type { ClaudeCode, InspectProjectResponse, RepositoryResult } from "../../../server/shared/model.ts";
 import { postJson } from "../api.ts";
 import { Icon } from "../components/Icons.tsx";
 import type { IconName } from "../components/Icons.tsx";
@@ -14,6 +14,9 @@ import { PRIMARY, QUIET, failure, plural } from "../components/ui.ts";
 import { navigateApp } from "../hooks.ts";
 import { PROJECTS, START, formatAppRoute, projectHref } from "../router.ts";
 import { useChooseFolder, useProjects } from "./Projects.tsx";
+
+/** What is done about a folder without Git when it is tracked. */
+type RepositoryChoice = "none" | "git" | "github";
 
 type Check = { at: "idle" } | { at: "checking" } | { at: "done"; found: InspectProjectResponse } | { at: "failed"; message: string };
 
@@ -65,12 +68,46 @@ function Connect({ claude, connect, onConnect }: { claude: ClaudeCode; connect: 
   );
 }
 
+/** For a folder without Git: make it a repository, and put it on GitHub, unless a box is cleared. */
+function MakeRepository({ plan, choice, onChoice }: { plan: NonNullable<InspectProjectResponse["repository"]>; choice: RepositoryChoice; onChoice: (choice: RepositoryChoice) => void }): ReactNode {
+  const { github } = plan;
+  return (
+    <>
+      <h3 className="mt-5 text-xs font-semibold uppercase tracking-wider text-muted">Git</h3>
+      <ul className="mt-2 space-y-1.5 text-sm leading-relaxed" data-repository={choice}>
+        <li>
+          <label className="flex items-start gap-2.5">
+            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-accent" checked={choice !== "none"} onChange={(e) => onChoice(!e.target.checked ? "none" : github !== null ? "github" : "git")} />
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              <span className="font-medium">Make it a Git repository.</span> Runs <code className="code">git init</code> and commits everything in the folder that <code className="code">.gitignore</code> does not exclude.
+              {plan.ignores.length > 0 ? <span className="text-muted"> Adds to <code className="code">.gitignore</code> first, to keep secrets and installed packages out: {plan.ignores.map((line, i) => <span key={line}>{i > 0 ? ", " : ""}<code className="code">{line}</code></span>)}.</span> : null}
+            </span>
+          </label>
+        </li>
+        {github !== null ? (
+          <li>
+            <label className="flex items-start gap-2.5">
+              <input type="checkbox" className="mt-1 size-4 shrink-0 accent-accent" checked={choice === "github"} onChange={(e) => onChoice(e.target.checked ? "github" : "git")} />
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <span className="font-medium">Create a private GitHub repository and push to it:</span> <code className="code">{github.account}/{github.name}</code>. <span className="text-muted">Sends the committed files to GitHub. When you have one of that name already, a number is added.</span>
+              </span>
+            </label>
+          </li>
+        ) : (
+          <Line icon="note"><span className="font-medium">No GitHub repository can be created.</span> {plan.githubProblem}</Line>
+        )}
+      </ul>
+    </>
+  );
+}
+
 /** What tracking the folder means, before anything is written. */
 function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: string) => void }): ReactNode {
   const [state, setState] = useState<{ sending: boolean; error: string | null }>({ sending: false, error: null });
   const [connect, setConnect] = useState(true);
-  /** Tracked, but part of Claude Code could not be connected: said before going on. */
-  const [left, setLeft] = useState<{ project: string; parts: ClaudeCode["parts"] } | null>(null);
+  const [repository, setRepository] = useState<RepositoryChoice>(found.repository === null ? "none" : found.repository.github !== null ? "github" : "git");
+  /** Tracked, but not all that was asked for worked: said before going on. */
+  const [left, setLeft] = useState<{ project: string; parts: ClaudeCode["parts"]; repository: RepositoryResult | null } | null>(null);
   const { problem } = found;
   if (problem !== null) {
     return (
@@ -91,8 +128,9 @@ function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: 
   if (left !== null) {
     return (
       <div role="alert" className="mt-5 rounded-lg border border-line bg-surface px-4 py-3.5 text-sm leading-relaxed">
-        <p className="font-semibold">{found.name} is tracked. Claude Code is not fully connected.</p>
-        <div className="[overflow-wrap:anywhere]"><Parts parts={left.parts} /></div>
+        <p className="font-semibold">{found.name} is tracked.{left.parts.length > 0 ? " Claude Code is not fully connected." : ""}</p>
+        {left.parts.length > 0 ? <div className="[overflow-wrap:anywhere]"><Parts parts={left.parts} /></div> : null}
+        {left.repository !== null ? [left.repository.problem, ...left.repository.notes].map((text) => (text === null ? null : <p key={text} className="mt-1 [overflow-wrap:anywhere]">{text}</p>)) : null}
         <a className={`${PRIMARY} mt-3 inline-block no-underline`} href={projectHref(left.project, START)}>Go on to the project</a>
       </div>
     );
@@ -100,12 +138,13 @@ function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: 
   const canConnect = found.claudeCode?.parts.some((p) => p.state === "missing") ?? false;
   const track = (): void => {
     setState({ sending: true, error: null });
-    postJson(API.addProject, { path: found.path, connect: connect && canConnect }, AddProjectResponseSchema).then(
+    postJson(API.addProject, { path: found.path, connect: connect && canConnect, repository }, AddProjectResponseSchema).then(
       // Straight on to documenting: that is what tracking is for.
       (added) => {
         const known = new Set(found.claudeCode?.parts.filter((p) => p.state === "blocked").map((p) => p.name));
         const failed = (added.claudeCode?.parts ?? []).filter((p) => p.state === "blocked" && !known.has(p.name));
-        if (failed.length > 0) setLeft({ project: added.id, parts: failed });
+        const unfinished = added.repository !== null && (added.repository.problem !== null || added.repository.notes.length > 0) ? added.repository : null;
+        if (failed.length > 0 || unfinished !== null) setLeft({ project: added.id, parts: failed, repository: unfinished });
         else navigateApp({ at: "project", project: added.id, route: START });
       },
       (e: unknown) => setState({ sending: false, error: failure(e) }),
@@ -123,8 +162,11 @@ function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: 
           <Line icon="check" tone="good"><span className="font-medium">A Git repository.</span> Whatever SpecKeeper writes shows in <code className="code">git status</code> and can be undone with Git.</Line>
         ) : (
           <Line icon="alert" tone="warn">
-            <span className="font-medium">Not a Git repository.</span> It works, with less of a safety net: what is written cannot be undone with Git, so you are asked before each run writes; the analyzed revision is recorded as
-            unknown; and every file in the folder is listed, since no .gitignore says otherwise.
+            <span className="font-medium">Not a Git repository.</span> {repository !== "none" ? (
+              <>Tracking it makes it one, as chosen below.</>
+            ) : (
+              <>It works, with less of a safety net: what is written cannot be undone with Git, so you are asked before each run writes; the analyzed revision is recorded as unknown; and every file in the folder is listed, whatever .gitignore says.</>
+            )}
           </Line>
         )}
         {found.configured ? (
@@ -155,10 +197,11 @@ function Found({ found, onUse }: { found: InspectProjectResponse; onUse: (path: 
         <Line icon="file">
           <span className="font-medium">From then on writes only under <code className="code">.speckeeper/</code> and <code className="code">{specs}</code>,</span> and only when you start a run or decide something in the Inbox.
         </Line>
-        <Line icon="lock"><span className="font-medium">Never commits, never stages, never changes your code.</span> Committing the specs is yours to do.</Line>
-        <Line icon="send"><span className="font-medium">Sends nothing anywhere by being tracked.</span> Code goes to the model only when you start a run and approve the list of files it shows you.</Line>
+        <Line icon="lock"><span className="font-medium">{repository === "none" ? "Never commits, never stages, never changes your code." : "After that first commit, never commits, never stages, never changes your code."}</span> Committing the specs is yours to do.</Line>
+        <Line icon="send"><span className="font-medium">{repository === "github" ? "Sends the first commit to your private GitHub repository, and nothing else." : "Sends nothing anywhere by being tracked."}</span> Code goes to the model only when you start a run and approve the list of files it shows you.</Line>
       </ul>
 
+      {found.repository !== null ? <MakeRepository plan={found.repository} choice={repository} onChoice={setRepository} /> : null}
       {found.claudeCode !== null ? <Connect claude={found.claudeCode} connect={connect} onConnect={setConnect} /> : null}
 
       <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">

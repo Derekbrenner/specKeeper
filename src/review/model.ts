@@ -1,8 +1,9 @@
 import { activeRules, allocateLocalId, examplesFor, formatAddress, isLocalId, parseLocalId, projectSize } from "../documents/index.ts";
 import type { SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
-import { inspectEvidence, ruleProvenance, spentIds } from "../evidence/index.ts";
+import { inspectEvidence, ruleProvenance } from "../evidence/index.ts";
 import type { EvidenceFile, EvidenceMap, RuleEvidence } from "../evidence/index.ts";
 import type { ReviewMode } from "../project/index.ts";
+import { projectLocalIds } from "../write/plan.ts";
 import type { ConfirmCandidate, ConfirmSignal, DisputedRule, ReviewModel, ReviewRule } from "./schema.ts";
 import type { SyncState } from "./sync-state.ts";
 
@@ -77,6 +78,9 @@ export function buildReview(input: ReviewInput): ReviewModel {
   const disputed = rules.filter((r) => r.rule.label === "disputed");
   const observed = rules.filter((r) => r.rule.label === "observed");
   const isRegression = (r: AddressedRule): boolean => r.entry?.dispute?.status === "regression";
+  // A proposed rule is numbered as the write path would number it, across the project (ADDR-04).
+  const usedIds = disputed.length > 0 ? projectLocalIds(set, evidence) : new Set<string>();
+  const describe = (r: AddressedRule): DisputedRule => disputedRule(r, usedIds);
   const handEdited = observed.map(reviewRule).filter((r) => r.provenance === "hand-edited");
 
   const documents = set.documents.map((doc) => {
@@ -100,8 +104,8 @@ export function buildReview(input: ReviewInput): ReviewModel {
     projectId: input.projectId,
     specRoot: input.specRoot,
     reviewMode,
-    disputes: disputed.filter((r) => !isRegression(r)).map(disputedRule),
-    regressions: disputed.filter(isRegression).map(disputedRule),
+    disputes: disputed.filter((r) => !isRegression(r)).map(describe),
+    regressions: disputed.filter(isRegression).map(describe),
     worthConfirming: worthConfirming(observed, input.publicInterfaces),
     awaitingReview: reviewMode === "all" ? observed.map(reviewRule) : [],
     documents,
@@ -120,15 +124,14 @@ export function buildReview(input: ReviewInput): ReviewModel {
   };
 }
 
-function disputedRule(item: AddressedRule): DisputedRule {
-  const { document, documentId, ruleId, entry, file } = item;
+function disputedRule(item: AddressedRule, usedIds: ReadonlySet<string>): DisputedRule {
+  const { document, documentId, ruleId, entry } = item;
   const rule = reviewRule(item);
   const resolve = `speckeeper resolve ${rule.address}`;
   const commands = { regression: `${resolve} --regression`, intended: `${resolve} --intended`, dismiss: `${resolve} --dismiss <reason>` };
   const d = entry?.dispute;
   if (!d) return { ...rule, dispute: null, commands };
   const { prefix, number } = parseLocalId(ruleId);
-  const spent = spentIds(file);
   return {
     ...rule,
     dispute: {
@@ -142,7 +145,7 @@ function disputedRule(item: AddressedRule): DisputedRule {
       sources: d.sources,
       tests: d.tests,
       proposed: d.proposed && {
-        address: number === null ? null : formatAddress(documentId, allocateLocalId(document, prefix, spent)),
+        address: number === null ? null : formatAddress(documentId, allocateLocalId(document, prefix, usedIds)),
         text: d.proposed.text,
         example: d.proposed.example ?? null,
       },

@@ -142,7 +142,7 @@ const AddRequirementsInput = z.strictObject({
         id: z.string().max(100).optional().describe("An exact ID such as SPEED-02, instead of a prefix. Refused when it is in use or was ever used."),
         code: code.optional().describe("For basis code, needed: where the code shows the behavior. Every reference is checked: the file exists, the lines are in it, the quote is inside them."),
         tests: z.array(z.strictObject({ path, name: z.string().min(1).max(500).describe("The test's name exactly as written in the file.") })).max(MAX_REFERENCES).optional().describe("Tests that cover it. Named, never run."),
-        refines: address.optional().describe("For a rule that restates a general rule with today's exact values: the general rule's address. The two are then shown together."),
+        refines: address.optional().describe("For a rule that restates a general rule with today's exact values: the general rule's address, or its ID alone when one rule in force has it. The two are then shown together."),
         subsection: z.string().max(120).optional().describe("The sub-section of Requirements the rule goes into, by its heading without ###, such as Blast shapes: the rule is put at the end of it. When the document has none of that name, the heading is added at the end of Requirements with the description and the rule under it. Left out, the rule goes after the last rule with its prefix."),
         description: z.string().max(10_000).optional().describe("Only with subsection, and used only when the sub-section is created by this rule: one or two sentences of context that its rules share. A sub-section that exists keeps its own; change that with write_document."),
         tags: tagValues.optional().describe('Tags by dimension, such as {"feature": ["search"]}.'),
@@ -160,13 +160,13 @@ const AddRequirementsInput = z.strictObject({
 });
 
 const MoveInput = z.strictObject({
-  addresses: z.array(address).min(1).max(MAX_MOVED).describe("The rules to move, such as app.speech#SPEED-01. They may come from several documents."),
+  addresses: z.array(address).min(1).max(MAX_MOVED).describe("The rules to move, such as app.speech#SPEED-01, or by an ID only one rule in force has. They may come from several documents."),
   to: documentId.describe("The document they go to. It must exist: create it with write_document."),
   allow_dirty: DIRTY,
 });
 
 const field = (what: string) => z.string().max(MAX_FIELD_CHARS).optional().describe(what);
-const entryRules = z.array(address).max(20).optional().describe("Addresses of the rules it concerns. They must exist.");
+const entryRules = z.array(address).max(20).optional().describe("Addresses of the rules it concerns, or IDs only one rule in force has. They must exist.");
 const RecordInput = z.strictObject({
   decisions: z
     .array(
@@ -233,7 +233,7 @@ const DomainInput = z.strictObject({
           .nullable()
           .optional()
           .describe('Relations to other concepts by name, such as {"document": {"to": "document", "cardinality": "one"}}. Merged by name like state.'),
-        invariants: pointers.nullable().optional().describe("Addresses of the rules that always hold for it, such as app.product#TRUST-02. A pointer only: each rule stays in the document that owns it and must be in force. Replaces the list."),
+        invariants: pointers.nullable().optional().describe("Addresses of the rules that always hold for it, such as app.product#TRUST-02, or IDs only one rule in force has. A pointer only: each rule stays in the document that owns it and must be in force. Replaces the list."),
         summary: z.string().max(MAX_FIELD_CHARS).nullable().optional().describe("One sentence on what it is."),
         sources: code.nullable().optional().describe("The code that defines it, usually its type or schema. Checked like a rule's citations and kept beside the file as evidence, not in the YAML. Replaces what was cited; null clears it."),
         rename: slug.optional().describe("A new slug. Relations, transitions and cited code that name the old one follow."),
@@ -267,7 +267,7 @@ const DomainInput = z.strictObject({
         to: term.nullable().optional().describe("The value it ends in, declared on the axis."),
         actors: z.array(slug).max(100).nullable().optional().describe("Slugs of whoever the governing rule names as the doer: actors, and concepts that themselves act. Replaces the list."),
         touches: z.array(slug).max(100).nullable().optional().describe("Slugs of other concepts it reads or changes. Replaces the list."),
-        rules: pointers.nullable().optional().describe("Addresses of the rules that govern it, in the documents that own them, such as app.authoring#MOVE-01. Replaces the list."),
+        rules: pointers.nullable().optional().describe("Addresses of the rules that govern it, in the documents that own them, such as app.authoring#MOVE-01, or IDs only one rule in force has. Replaces the list."),
         check: term.nullable().optional().describe("The name of the function or check in the code that guards it."),
         summary: z.string().max(MAX_FIELD_CHARS).nullable().optional().describe("One sentence on what happens."),
         sources: code.nullable().optional().describe("The code that carries it out, checked and kept like a concept's sources."),
@@ -776,6 +776,7 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
       "A confirmed rule you reworded is not implemented any more: it is listed under worklist.changed and keeps the citations of the wording before as what it replaced; cite the code again with mark_implemented once it does what the rule now says. An observed rule that is reworded and left observed keeps its citations. A confirmed rule you deleted whose cited code is still there is listed under worklist.to_remove. " +
       "Every rule whose label was changed in a file is listed under rules.relabeled. You cannot confirm a rule or settle a dispute this way: when an edit took {observed} or {disputed} off a rule, the whole call is refused, nothing is adopted and no file is changed, and the rules are listed under refused. Put the marker back and call again, or ask the user to confirm (`speckeeper confirm <address>`), to settle the dispute (`speckeeper resolve <address>`) or to run `speckeeper adopt` themselves. " +
       "A confirmed rule that has no evidence and is unchanged since the last commit or run is a person's own and is not recorded as yours. " +
+      "Citations whose code only moved are repaired once the edits are adopted, without a model: repaired lists each with the place before and after, and ambiguous those whose quote is now in several files, which you cite again. " +
       "Rules listed under uncited are observed and cite no code: cite it with mark_implemented. Never edit .speckeeper/evidence/ yourself. With nothing to adopt it writes nothing.",
     input: AdoptInput,
     annotations: { ...WRITE, idempotentHint: true },
@@ -792,6 +793,9 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
         ...(report.uncited.length > 0 ? { uncited: report.uncited } : {}),
         // What the edits put on the work list: reworded decisions, and deleted ones whose code is still there (PLAN-02, PLAN-03).
         ...(report.worklist.changed.length + report.worklist.toRemove.length > 0 ? { worklist: { changed: report.worklist.changed, to_remove: report.worklist.toRemove } } : {}),
+        ...(report.repaired.length > 0 ? { repaired: report.repaired } : {}),
+        ...(report.ambiguous.length > 0 ? { ambiguous: report.ambiguous } : {}),
+        ...(report.repairNote === null ? {} : { repair_note: report.repairNote }),
         ...(report.errors.length > 0 ? { errors: report.errors } : {}),
         ...(report.message === null ? {} : { message: report.message }),
         ...(report.runId === null ? {} : { run: report.runId }),
@@ -803,8 +807,9 @@ export const AUTHORING_TOOLS: readonly ProjectTool[] = [
     title: "Check the specification",
     description:
       "Use it after writing, and before saying the work is done: returns what `speckeeper check` reports (errors and notes by file and line), and beside it advice: what the playbook expects of a documented project and is missing. " +
-      "Advice covers rules without an example, observed rules that cite nothing or only documentation, documents that name no code paths, product and behavior documents that name files or functions, no product document, no decisions recorded, and names of rules that do not exist. " +
+      "Advice covers rules without an example, observed rules that cite nothing or only documentation, documents that name no code paths, product and behavior documents that name files or functions, no product document, no decisions recorded, names of rules that do not exist, and IDs that rules in several documents share (shared-rule-id). " +
       "About the domain model it covers behavior rules with no domain document (no-domain-document), a rule that writes an alias where the concept has a canonical name (alias-in-rule), a stored state value no transition leads to (unreachable-state), transitions that name nobody who causes them (transition-without-actor), an invariants or rules pointer to a rule that was reworded (superseded-model-rule) and code cited for a concept or transition that is gone (domain-source-stale): act on each with record_domain or by rewording the rule. " +
+      "About plans not marked done it covers fully cited slices whose decisions and domain model changes nobody answered for (slice-unanswered): answer with answer_slice; and a plan that names only implemented rules (plan-built): it can be closed. " +
       "ok is false only for errors. Advice is for you to act on or to tell the user about; it is never an error. Read-only.",
     input: NoInput,
     annotations: READ,

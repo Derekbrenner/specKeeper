@@ -140,9 +140,10 @@ test("RENEW-04: a rule the code no longer follows, or that was not answered, sta
 test("RENEW-02: when the cited file is gone, the other code its document covers is sent", async () => {
   const { dir, project } = await cited();
   rmSync(join(dir, CODE));
-  edit(dir, "src/combat/beam.js", LASER_CODE);
+  // Renamed on the way: code that moved unchanged is repaired without a model (CITE-02).
+  edit(dir, "src/combat/beam.js", RENAMED);
   commitAll(dir);
-  const report = await renew(project, [holds(LASER, "src/combat/beam.js", 4, "target.health -= LASER_DAMAGE;")]);
+  const report = await renew(project, [holds(LASER, "src/combat/beam.js", 4, "target.health -= DAMAGE_PER_HIT;")]);
   assert.equal(result(report, LASER)?.result, "renewed");
   assert.equal(await statusOf(project, LASER), "implemented");
 });

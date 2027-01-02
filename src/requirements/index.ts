@@ -7,6 +7,7 @@
  * - `addRequirement`, `markImplemented`, `clearImplementation`: behind
  *   `speckeeper add`, `speckeeper implement` and the MCP tools.
  * - `tagRules`, `groupRequirements`: tags on rules and documents, and counts per tag.
+ * - `repairCitations`: citations follow code that only moved.
  * - `copyRequirements`: behind `speckeeper copy`.
  *
  * Status is worked out from evidence and the cited files (`ruleStatus`); it
@@ -28,8 +29,8 @@ export type {
   RequirementsInput,
   RequirementsModel,
 } from "./model.ts";
-export { citedPaths, coveredPaths, loadRequirement, loadRequirements, readWorkingTree } from "./load.ts";
-export type { LoadRequirementsOptions, RequirementDetail } from "./load.ts";
+export { citedPaths, coveredPaths, findRequirement, loadRequirement, loadRequirements, readWorkingTree } from "./load.ts";
+export type { LoadRequirementsOptions, LostQuote, RequirementDetail } from "./load.ts";
 export {
   AddRequirementSchema,
   AddressSchema,
@@ -52,6 +53,8 @@ export {
 export type { AddRequirementInput, ClearImplementationInput, CodeReference, MarkImplementedInput, MarkUncitedInput, RemoveRequirementInput, RewordRequirementInput, TagRulesInput, TestReferenceInput } from "./schema.ts";
 export { addRequirement, checkCitations, clearImplementation, defaultPrefix, documentPathFor, markImplemented } from "./actions.ts";
 export type { Acting, AddRequirementReport, CheckedCitations, CitationProblem, ImplementReport, RequirementActionOptions } from "./actions.ts";
+export { formatRepairs, repairBeside, repairCitations } from "./repair.ts";
+export type { AmbiguousCitation, CarriedRepairs, CitationRepair, RepairOptions, RepairReport } from "./repair.ts";
 export { dismissRemoval, removeRequirement, rewordRequirement } from "./planning.ts";
 export type { RemoveReport, RewordReport } from "./planning.ts";
 export { markUncited } from "./mark.ts";

@@ -11,7 +11,7 @@
  * cites code and a disputed rule. Unmarking skips a rule that cites code:
  * a citation is taken back one rule at a time, with `implement --clear`.
  */
-import { formatAddress, loadSpecSet, parseAddress } from "../documents/index.ts";
+import { formatAddress, loadSpecSet, parseAddress, parseRuleReference, resolveRule } from "../documents/index.ts";
 import { digestText, isMarkedUncited, loadEvidence } from "../evidence/index.ts";
 import type { Implementation, RuleEvidence } from "../evidence/index.ts";
 import { headCommit, openRepository } from "../git/index.ts";
@@ -34,6 +34,8 @@ export interface MarkUncitedReport {
   readonly outcome: "marked" | "unmarked" | "refused";
   /** The rules whose mark was set or taken back (for a dry run, would be). */
   readonly changed: readonly string[];
+  /** One sentence for each rule whose address is not the one given (ADDR-02). */
+  readonly taken: readonly string[];
   /** Rules that were named or matched and left as they are, and why. */
   readonly skipped: readonly { readonly address: string; readonly reason: string }[];
   readonly message: string | null;
@@ -47,7 +49,8 @@ export interface MarkUncitedReport {
  */
 export async function markUncited(project: Project, input: MarkUncitedInput, filter: RequirementsFilter = {}, options: RequirementActionOptions = {}): Promise<MarkUncitedReport> {
   const acting = options.acting ?? { via: "cli", tool: "implement" };
-  const report = (summary: WriteSummary, more: Partial<MarkUncitedReport>): MarkUncitedReport => ({ command: "implement", ok: false, outcome: "refused", changed: [], skipped: [], message: null, write: summary, ...more });
+  const taken: string[] = [];
+  const report = (summary: WriteSummary, more: Partial<MarkUncitedReport>): MarkUncitedReport => ({ command: "implement", ok: false, outcome: "refused", changed: [], skipped: [], message: null, write: summary, ...more, taken });
   const nothing = (): Promise<WriteSummary> => applyAsRun(project, { documents: [] }, { command: acting.tool, dryRun: true });
   const parsed = MarkUncitedSchema.safeParse(input);
   if (!parsed.success) return report(await nothing(), { message: describeInput(parsed.error) });
@@ -56,7 +59,17 @@ export async function markUncited(project: Project, input: MarkUncitedInput, fil
   const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
   // No cited file is read: who is selected depends on the record alone.
   const model = buildRequirements({ projectId: project.id, exclude: project.exclude, tagDimensions: project.tagDimensions, set, evidence, readSource: null, filter });
-  const named = targets.map((t) => parseAddress(t)!);
+  const named: { documentId: string; localId: string | null }[] = [];
+  for (const target of targets) {
+    if (parseRuleReference(target) === null) {
+      named.push(parseAddress(target)!);
+      continue;
+    }
+    const found = resolveRule(set, target);
+    if (!found.ok) return report(await nothing(), { message: found.candidates.length > 0 ? found.message : `no rule in force has the address ${target}` });
+    if (found.taken !== null) taken.push(found.taken);
+    named.push({ documentId: found.document.id!, localId: found.rule.id! });
+  }
   const unknown = named.find((t) => !model.requirements.some((r) => r.documentId === t.documentId && (t.localId === null || r.ruleId === t.localId)) && !addressedRules(set, evidence).some((r) => r.documentId === t.documentId && (t.localId === null || r.ruleId === t.localId)));
   if (unknown) return report(await nothing(), { message: unknown.localId === null ? `no document with rules in force has the ID ${unknown.documentId}` : `no rule in force has the address ${formatAddress(unknown.documentId, unknown.localId)}` });
   const selected = model.requirements.filter((r) => named.length === 0 || named.some((t) => r.documentId === t.documentId && (t.localId === null || r.ruleId === t.localId)));

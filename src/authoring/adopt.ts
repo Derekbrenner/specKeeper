@@ -41,7 +41,8 @@ import { digestText, loadEvidence, ruleProvenance, supplant } from "../evidence/
 import type { Entry, EvidenceMap, RemovedRule, RuleEvidence } from "../evidence/index.ts";
 import { UNKNOWN_REVISION, fileStates, headCommit, openRepository, readBlobs } from "../git/index.ts";
 import type { Project } from "../project/index.ts";
-import { AddressSchema, checkCode, readWorkingTree } from "../requirements/index.ts";
+import { AddressSchema, checkCode, readWorkingTree, repairBeside } from "../requirements/index.ts";
+import type { CarriedRepairs } from "../requirements/index.ts";
 import { withRun } from "../runs/index.ts";
 import { noteOwnWrites, ownRules, ownWrites, sameAsOwn } from "../write/own.ts";
 import type { OwnRule } from "../write/own.ts";
@@ -71,7 +72,8 @@ export interface LabelChange {
   readonly to: string;
 }
 
-export interface AdoptReport {
+/** With the citations repaired once the edits were adopted (CITE-03). */
+export interface AdoptReport extends CarriedRepairs {
   /** False when a document has errors, a file could not be written, or something is left unreconciled. */
   readonly ok: boolean;
   /** True when nothing had changed outside a run: nothing was written and no run recorded. */
@@ -179,7 +181,7 @@ function compare(set: SpecSet, evidence: EvidenceMap): { orphans: Orphan[]; unre
 
 export async function adoptEdits(project: Project, input: AdoptInput = {}, options: AuthoringOptions = {}): Promise<AdoptReport> {
   const acting = actingOf(options, "adopt");
-  const empty: AdoptReport = { ok: false, clean: false, documents: { new: [], edited: [], removed: [] }, rules: { new: [], allocated: [], moved: [], reworded: [], removed: [], relabeled: [] }, refused: [], unreconciled: [], worklist: { changed: [], toRemove: [] }, errors: [], uncited: [], message: null, runId: null };
+  const empty: AdoptReport = { ok: false, clean: false, documents: { new: [], edited: [], removed: [] }, rules: { new: [], allocated: [], moved: [], reworded: [], removed: [], relabeled: [] }, refused: [], unreconciled: [], worklist: { changed: [], toRemove: [] }, errors: [], uncited: [], repaired: [], ambiguous: [], repairNote: null, message: null, runId: null };
   const parsed = AdoptSchema.safeParse(input);
   if (!parsed.success) return { ...empty, message: describeIssues(parsed.error) };
   const carry = new Map((parsed.data.carry ?? []).map((c) => [c.from, c.to]));
@@ -308,7 +310,7 @@ export async function adoptEdits(project: Project, input: AdoptInput = {}, optio
   const entered: Entry = { via: acting.via, tool: acting.tool, time, ...(acting.client === undefined ? {} : { client: acting.client }) };
   const writeOptions = { actor: "person" as const, allowDirty: true, yes: true };
 
-  return withRun(project, { command: acting.tool, args: [...carry].map(([from, to]) => `--carry=${from}=${to}`), lock: options.lock, now: options.now }, async (run) => {
+  const adopted = await withRun(project, { command: acting.tool, args: [...carry].map(([from, to]) => `--carry=${from}=${to}`), lock: options.lock, now: options.now }, async (run) => {
     const summaries: WriteSummary[] = [];
     // First the IDs: evidence is recorded by ID, so every rule needs its own.
     if (bare.length > 0) {
@@ -489,6 +491,7 @@ export async function adoptEdits(project: Project, input: AdoptInput = {}, optio
       return activeRules(d).filter((r) => r.id !== null && r.label === "observed" && (file?.ok ? (file.file.rules[r.id]?.sources ?? []) : []).length === 0).map((r) => formatAddress(d.id!, r.id!));
     });
     const report: AdoptReport = {
+      ...empty,
       ok: errors.length === 0 && failed.length === 0 && unreconciled.length === 0,
       clean: false,
       documents: { new: fresh, edited, removed: gone },
@@ -511,4 +514,7 @@ export async function adoptEdits(project: Project, input: AdoptInput = {}, optio
     if (unreconciled.length > 0) run.finish("succeeded", report.message);
     return report;
   });
+  // A run of its own, after the adoption is recorded: it cannot make that fail.
+  const { repaired, ambiguous, repairNote } = await repairBeside(project, { yes: true, lock: options.lock, now: options.now });
+  return { ...adopted, repaired, ambiguous, repairNote };
 }

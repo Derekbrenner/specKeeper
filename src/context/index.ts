@@ -517,6 +517,25 @@ function touchedDomain(
   };
 }
 
+/**
+ * What the domain model says about a group of rules, such as a slice's
+ * (BUILD-08): the slugs of the concepts and transitions that cite code in the
+ * files these rules cite, and the addresses of those rules that name no
+ * concept, in their text or an example. All empty without a domain model.
+ */
+export function domainOfRules(set: SpecSet, evidence: EvidenceMap, addresses: readonly string[]): { readonly concepts: readonly string[]; readonly transitions: readonly string[]; readonly rulesWithoutConcept: readonly string[] } {
+  if (!set.domain) return { concepts: [], transitions: [], rulesWithoutConcept: [] };
+  const wanted = new Set(addresses);
+  const rules = addressedRules(set, evidence).filter((item) => wanted.has(formatAddress(item.documentId, item.ruleId)));
+  const files = [...new Set(rules.flatMap((item) => (evidenceInForce(item.rule, item.entry)?.sources ?? []).map((s) => s.path)))];
+  const { domain } = selectContext({ exclude: [] }, set, evidence, { paths: files.map((path) => ({ path, tree: false })), text: null });
+  const citing = (entries: readonly { readonly slug: string; readonly touchedBy: readonly DomainTouch[] }[]): string[] => entries.filter((e) => e.touchedBy.includes("path")).map((e) => e.slug);
+  const { vocabulary } = set.domain;
+  const mentions = mentionAddresses(rules, vocabulary);
+  const naming = new Set(vocabulary.entries.flatMap((e) => (e.type === "concept" ? (mentions.get(e.slug) ?? []) : [])));
+  return { concepts: citing(domain?.concepts ?? []), transitions: citing(domain?.transitions ?? []), rulesWithoutConcept: rules.map((item) => formatAddress(item.documentId, item.ruleId)).filter((a) => !naming.has(a)) };
+}
+
 /** A path outside the project, which no document can cover. */
 export class OutsideProjectError extends Error {}
 

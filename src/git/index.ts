@@ -30,8 +30,8 @@ const REDIRECTING = /^GIT_(DIR|WORK_TREE|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_O
 /** Before every command: no lock taken for a mere look, no pager, no pattern in a path, no helper process. */
 export const FIXED = ["--no-optional-locks", "--no-pager", "--literal-pathspecs", "-c", "core.fsmonitor=false"];
 
-export function gitEnv(): NodeJS.ProcessEnv {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !REDIRECTING.test(k)));
+export function gitEnv(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env = Object.fromEntries(Object.entries(source).filter(([k]) => !REDIRECTING.test(k)));
   // No lazy fetch: in a partial clone a missing object stays missing instead of going to the network.
   return { ...env, LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1" };
 }
@@ -338,6 +338,31 @@ export async function oneCommit(repo: GitRepository, id: string): Promise<Branch
 /** What one commit did to one file against its first parent, as `fileDiff` gives it. */
 export async function commitDiff(repo: GitRepository, commit: string, path: string): Promise<string> {
   const out = await git(repo, [...DIFF_CONFIG, "show", "--no-show-signature", "--format=", ...PLAIN_DIFF, "-U3", "--diff-merges=first-parent", commit, "--", path]);
+  const at = out.search(/^@@ /m);
+  return at < 0 ? "" : out.slice(at);
+}
+
+// ---------------------------------------------------------------------------
+// The working tree against a commit, for citations (CITE-02, CITE-04). Still read-only.
+// ---------------------------------------------------------------------------
+
+/**
+ * The files below the project root that are added, changed or renamed in the
+ * working tree since a commit, by the path they have now, and the untracked
+ * ones Git does not ignore. Null stands for a repository without a commit:
+ * every file is then new.
+ */
+export async function changedSince(repo: GitRepository, commit: string | null): Promise<string[]> {
+  const [changed, untracked] = await Promise.all([
+    commit === null ? git(repo, ["ls-files", "-z", "--cached"]) : git(repo, [...DIFF_CONFIG, "diff", ...PLAIN_DIFF, "-z", "--name-only", "--diff-filter=d", commit, "--"]),
+    git(repo, ["ls-files", "-z", "--others", "--exclude-standard"]),
+  ]);
+  return [...new Set([...changed.split("\0"), ...untracked.split("\0")])].filter((p) => p !== "").sort();
+}
+
+/** What became of one file between a commit and the working tree, as `fileDiff` gives it but without context lines. */
+export async function workingTreeDiff(repo: GitRepository, commit: string, path: string): Promise<string> {
+  const out = await git(repo, [...DIFF_CONFIG, "diff", ...PLAIN_DIFF, "-U0", commit, "--", path]);
   const at = out.search(/^@@ /m);
   return at < 0 ? "" : out.slice(at);
 }

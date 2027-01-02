@@ -42,6 +42,7 @@ import { worldCommand } from "./world.ts";
 import { serveCommand } from "../server/command.ts";
 import { claudeConnector } from "../connect/index.ts";
 import { noteProject } from "../projects/track.ts";
+import { repositoryCreator } from "../repository/index.ts";
 import { viewCommand } from "../viewer/command.ts";
 
 /** Add a command here to make it available. */
@@ -117,6 +118,7 @@ const processIo: CliIo = {
   stderr: (text) => void process.stderr.write(text),
   claudeCode: claudeConnector(),
   track: noteProject,
+  repositories: repositoryCreator(),
   ...(process.stdin.isTTY && process.stderr.isTTY ? { ask: askOnTerminal } : {}),
 };
 

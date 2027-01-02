@@ -22,7 +22,7 @@ import { Document as YamlDocument, isMap, isScalar, isSeq, parseDocument as pars
 import type { Node as YamlNode, Pair, Scalar, YAMLMap } from "yaml";
 import { actorFields, conceptFields, leanActor, leanConcept, leanTransition, mentionAddresses, pointerInForce, transitionFields } from "../context/index.ts";
 import type { ActorFields, ConceptFields, DomainDetail, LeanActor, LeanConcept, LeanTransition, TransitionFields } from "../context/index.ts";
-import { MODEL_SECTION, ModelSchema, buildSpecSet, estimateTokens, findMentions, formatAddress, loadSpecSet, resolveName } from "../documents/index.ts";
+import { MODEL_SECTION, ModelSchema, buildSpecSet, estimateTokens, findMentions, formatAddress, loadSpecSet, resolveName, resolveRule } from "../documents/index.ts";
 import type { Concept, Diagnostic, DiagnosticCode, Relation, SetDomain, SpecDocument, SpecSet, VocabularyEntry } from "../documents/index.ts";
 import { applyOperation, createDocument } from "../edits/index.ts";
 import type { EditOperation, NewDocument } from "../edits/index.ts";
@@ -1213,9 +1213,24 @@ export async function recordDomain(project: Project, input: RecordDomainInput, o
     else result(isDeepStrictEqual(old, next) && given.sources === undefined ? "unchanged" : "updated");
   };
 
+  /**
+   * Pointers as the model keeps them: each by the address taken for it
+   * (ADDR-01 to ADDR-03). One at which nothing is found stays as given, and
+   * the model's own check says so with its line (ONT-03).
+   */
+  const taken: string[] = [];
+  const pointers = (owner: string, given: readonly string[] | null | undefined): string[] | null | undefined =>
+    given == null ? given : [...new Set(given.map((ref) => {
+      const rule = resolveRule(set, ref);
+      if (!rule.ok && (rule.candidates.length > 0 || !ref.includes("#"))) problems.push(`${owner}: ${rule.message}`);
+      if (rule.ok && rule.taken !== null) taken.push(`${owner}: ${rule.taken}`);
+      return rule.ok ? rule.address : ref;
+    }))];
+
   for (const c of data.concepts ?? []) {
     apply("concept", c, (entry) => {
-      for (const key of ["kind", "name", "aliases", "identity", "invariants", "summary"] as const) setField(entry, key, c[key]);
+      for (const key of ["kind", "name", "aliases", "identity", "summary"] as const) setField(entry, key, c[key]);
+      setField(entry, "invariants", pointers(`concept ${c.slug}`, c.invariants));
       mergeField(entry, "state", c.state);
       mergeField(entry, "derived", c.derived);
       mergeField(entry, "relations", c.relations);
@@ -1228,7 +1243,8 @@ export async function recordDomain(project: Project, input: RecordDomainInput, o
   }
   for (const t of data.transitions ?? []) {
     apply("transition", t, (entry) => {
-      for (const key of ["concept", "axis", "to", "actors", "touches", "rules", "check", "summary"] as const) setField(entry, key, t[key]);
+      for (const key of ["concept", "axis", "to", "actors", "touches", "check", "summary"] as const) setField(entry, key, t[key]);
+      setField(entry, "rules", pointers(`transition ${t.slug}`, t.rules));
       setField(entry, "from", Array.isArray(t.from) && t.from.length === 1 ? t.from[0] : t.from);
     }, "concept");
   }
@@ -1289,7 +1305,7 @@ export async function recordDomain(project: Project, input: RecordDomainInput, o
     if (d.path === path ? MODEL_CODES.has(d.code) : d.code === "unknown-concept-reference" && !known.has(key(d))) problems.push(`${d.path === path ? "" : `${d.path} `}line ${d.line}: ${d.message}`);
   }
   if (problems.length > 0) return refused();
-  const notes = next.diagnostics.filter((d) => d.path === path && d.code === "superseded-model-rule" && !known.has(key(d))).map((d) => d.message);
+  const notes = [...taken, ...next.diagnostics.filter((d) => d.path === path && d.code === "superseded-model-rule" && !known.has(key(d))).map((d) => d.message)];
 
   // What changes: the Markdown, the evidence, both or neither.
   const evidenceFile = evidencePath(id);

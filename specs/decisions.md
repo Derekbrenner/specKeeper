@@ -48,6 +48,14 @@ README draft 0.8 proposed Claude through the Anthropic API. This replaced it dur
 - **Change it in:** src/server/registry.ts and src/server/projects.ts; reading for the CLI and the agent server is src/projects/index.ts, adding is src/projects/track.ts. The folder is keeper.implementation#HOME-01.
 - **Rules:** keeper.workspace#UI-10, keeper.workspace#UI-11, keeper.workspace#UI-20, keeper.agents#MCP-11, keeper.agents#MCP-12
 
+### A folder without Git goes to a private GitHub repository
+
+- **Choice today:** The page that adds a project offers both steps ticked: `git init` with a first commit, and a private GitHub repository through the developer's own `gh` login. On the command line both are flags, and the agent tool has neither.
+- **Why:** The owner asked for it to happen without extra work. The page shows what will be committed and sent before the button is pressed; a command and an agent show nothing first, so there it has to be asked for.
+- **Depends on it:** Undo, revisions and ignored files, which all need Git. `gh` has to be installed and signed in for the GitHub half only.
+- **Change it in:** src/repository/index.ts, and src/web/src/pages/AddProject.tsx for what is ticked.
+- **Rules:** keeper.workspace#UI-21, keeper.apply#APP-08, keeper.product#LOCAL-02
+
 ### Where the workspace's secret lives
 
 - **Choice today:** One secret per installation, in an owner-only file beside the registry. The browser receives it once in the link `serve` opens and keeps it as a cookie for a year. `serve --rotate-secret` replaces it.
@@ -125,7 +133,7 @@ It must contain:
 - **Why:** The owner sees it as documentation catching up with code, which needs no review step. Observed rules only describe what the code does, and a contradiction with a confirmed rule becomes a dispute instead of a rewrite.
 - **Depends on it:** Observed rules change on main unreviewed. Local copies of main fall behind by upkeep's commits, so upkeep fast-forwards them when safe. A protected main has to allow the push.
 - **Change it in:** `src/upkeep/run.ts` and `src/git/upkeep.ts`. The rules are in keeper.upkeep.
-- **Rules:** keeper.upkeep#UPKEEP-01, keeper.upkeep#UPKEEP-04, keeper.upkeep#UPKEEP-08, keeper.product#FLOW-01, keeper.apply#APP-01
+- **Rules:** keeper.upkeep#UPKEEP-01, keeper.upkeep#UPKEEP-04, keeper.upkeep#UPKEEP-08, keeper.product#FLOW-01, keeper.apply#APP-08
 
 ### Upkeep runs on the developer's machine first
 
@@ -286,6 +294,54 @@ It must contain:
 - **Change it in:** recordDomain in src/authoring/domain.ts
 - **Rules:** keeper.format#ONT-02, keeper.authoring#ONT-01
 
+### Forgiving rule addresses
+
+- **Choice today:** A bare rule ID, or an address with the wrong or an unknown document, is taken as the only rule in force with that ID and the result names the address taken; an exact address of an archived rule still means that rule; an ID in force in several documents is refused with the candidates.
+- **Why:** Agents kept naming the right ID under the wrong document and had whole calls refused; nothing is guessed when two rules could be meant. The strict `resolveAddress` stays for the checks, which must find dangling pointers.
+- **Depends on it:** Every command and agent tool that takes one rule's address, and the pointers of decisions and the domain model.
+- **Change it in:** `resolveRule` in src/documents/set.ts
+- **Rules:** keeper.requirements#ADDR-01, keeper.requirements#ADDR-02, keeper.requirements#ADDR-03
+
+### Rule numbers count across the project
+
+- **Choice today:** A number allocated for a prefix comes after the highest any document used with it, worked out under the write lock; IDs that exist are not renumbered, an ID asked for by name is unaffected, and a moved rule keeps its ID unless the target used it. A document skipped in a write of several leaves a gap.
+- **Why:** So that a new ID is unique in the project and can be given bare, without breaking the addresses plans and decisions already use.
+- **Depends on it:** add, reword, check --fix, adopt, sync, document and resolve; audit still renumbers a moved rule per document.
+- **Change it in:** `usedIds` in src/write/apply.ts and src/edits/apply.ts
+- **Rules:** keeper.requirements#ADDR-04
+
+### Whoever builds a rule may change it
+
+- **Choice today:** A subagent may reword or add rules of its own slice and record decisions; a rule found wrong while building is changed in the spec before the code, recorded with its reason and reported at the end, and nobody is waited for. Removing a rule stays with the person.
+- **Why:** The owner decided on 2027-01-01 that SpecKeeper is agent-managed and that subagents make the choices where they meet them; waiting for an answer stalled slices.
+- **Depends on it:** The spec-build skill and its subagent brief; the main agent's slice review, which reads every such change.
+- **Change it in:** .claude/skills/spec-build/SKILL.md
+- **Rules:** keeper.workflow#BUILD-04, keeper.workflow#BUILD-10
+
+### What a repaired citation records
+
+- **Choice today:** All cited lines when the whole block moved unchanged, otherwise only the quote's lines; the commit becomes HEAD when every cited file is committed, otherwise unknown, and stays as it was while another quote of the same rule is still gone
+- **Why:** The workspace shows cited lines as they were at the recorded commit, so lines and commit must belong together; the old commit is kept only while it is needed to look up a quote that is gone
+- **Depends on it:** The code excerpts in the workspace, the files searched for a quote that is gone, and the removed change shown for a stale citation
+- **Change it in:** src/requirements/repair.ts, planRepairs and wholeBlock
+- **Rules:** keeper.citations#CITE-01, keeper.citations#CITE-02, keeper.citations#CITE-04
+
+### Repair is a run of its own
+
+- **Choice today:** The repair beside citing, adopting, renewing or check --fix is recorded as a separate run named repair (upkeep for upkeep's renewal), after the action itself is written, or before the model is asked; a failure is a note
+- **Why:** A repair that cannot be written must not fail or undo the action it rides on
+- **Depends on it:** The run list, and the keys repaired, ambiguous and repairNote of each result
+- **Change it in:** src/requirements/repair.ts, repairBeside
+- **Rules:** keeper.citations#CITE-03
+
+### Where slice answers are kept
+
+- **Choice today:** One committed file, `.speckeeper/slice-answers.json`, by the plan's file name and the slice's number, written as one run. A later answer replaces the earlier one; an answer given before the slice is fully cited counts once it is. A slice without a number is never asked about.
+- **Why:** A plan's file stays a snapshot nobody writes to, and a clone has to know what was answered. The number is what a person and an agent both name a slice by.
+- **Depends on it:** Renaming a plan's file or renumbering its slices detaches the answers. Two branches that both answer can conflict in the file; it is then named as unreadable and never written over.
+- **Change it in:** `src/plans/answers.ts`
+- **Rules:** keeper.workflow#BUILD-09, keeper.workflow#BUILD-07
+
 ## Open questions
 
 ### Uncommitted spec edits and a person's own commands
@@ -340,7 +396,7 @@ It must contain:
 
 - **Question:** Which rule gives way: writing only under the spec root and `.speckeeper/`, or `init` adding `.speckeeper/local/` to .gitignore?
 - **Today:** `init` writes .gitignore at the project root. The two rules contradict each other as written.
-- **Rules:** keeper.apply#APP-01, keeper.document#NEW-01
+- **Rules:** keeper.apply#APP-08, keeper.document#NEW-01
 
 ### Order of the rules worth confirming
 

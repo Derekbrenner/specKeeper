@@ -22,6 +22,7 @@ import Fastify from "fastify";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
 import type { ClaudeConnector } from "../connect/index.ts";
+import type { RepositoryCreator } from "../repository/index.ts";
 import { createAutomaticSync } from "./automatic.ts";
 import type { AutomaticController } from "./automatic.ts";
 import { registerInbox } from "./inbox.ts";
@@ -82,6 +83,8 @@ export interface AppOptions {
   readonly openTerminal?: OpenTerminal | null;
   /** Connects Claude Code when a project is added. Default null: the user's setup is neither looked at nor changed. */
   readonly claudeCode?: ClaudeConnector | null;
+  /** Makes a folder without Git a repository when its project is added. Default null: none is made and GitHub is not asked. */
+  readonly repositories?: RepositoryCreator | null;
   /** Opens the file dialog, for choosing a session export. Default: the system's, where there is one. Null: there is none. */
   readonly chooseFile?: ChooseFile | null;
   /**
@@ -236,7 +239,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
 
   // --- Projects ------------------------------------------------------------
 
-  registerProjects(app, host, { chooseFolder: options.chooseFolder === undefined ? systemFolderDialog() : options.chooseFolder, openTerminal: options.openTerminal === undefined ? systemTerminal() : options.openTerminal, claudeCode: options.claudeCode ?? null });
+  registerProjects(app, host, { chooseFolder: options.chooseFolder === undefined ? systemFolderDialog() : options.chooseFolder, openTerminal: options.openTerminal === undefined ? systemTerminal() : options.openTerminal, claudeCode: options.claudeCode ?? null, repositories: options.repositories ?? null });
 
   // --- Reader --------------------------------------------------------------
 

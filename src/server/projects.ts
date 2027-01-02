@@ -20,6 +20,7 @@ import type { ServerResponse } from "node:http";
 import { isAbsolute, join } from "node:path";
 import type { ClaudeConnector, Connection } from "../connect/index.ts";
 import { openRepository } from "../git/index.ts";
+import type { RepositoryCreator } from "../repository/index.ts";
 import { CONFIG_PATH, ConfigError, DEFAULT_SPEC_ROOT, loadProject } from "../project/index.ts";
 import { initProject } from "../project/init.ts";
 import { inspectFolder } from "../projects/track.ts";
@@ -282,10 +283,10 @@ export function systemTerminal(platform: NodeJS.Platform = process.platform): Op
 // --- Setting up -------------------------------------------------------------------
 
 /** `speckeeper init` in a folder, for a route: what the person can do something about is a 409 with the reason. */
-export async function setUp(path: string): Promise<Pick<AddProjectResponse, "created" | "filesWritten" | "warnings" | "claudeCode">> {
+export async function setUp(path: string): Promise<Pick<AddProjectResponse, "created" | "filesWritten" | "warnings" | "claudeCode" | "repository">> {
   try {
     const init = await initProject(path);
-    return { created: init.created, filesWritten: [...init.filesWritten], warnings: [...init.warnings], claudeCode: null };
+    return { created: init.created, filesWritten: [...init.filesWritten], warnings: [...init.warnings], claudeCode: null, repository: null };
   } catch (e) {
     if (e instanceof LockHeldError || e instanceof ConfigError) throw new HttpError(409, "failed", e.message);
     throw new HttpError(409, "failed", `the folder could not be set up: ${e instanceof Error ? e.message : String(e)}`);
@@ -296,7 +297,7 @@ const copied = (c: Connection): ClaudeCode => ({ found: c.found, parts: c.parts.
 
 // --- Routes -----------------------------------------------------------------------
 
-export function registerProjects(app: FastifyInstance, host: ProjectHost, options: { readonly chooseFolder: ChooseFolder | null; readonly openTerminal: OpenTerminal | null; readonly claudeCode: ClaudeConnector | null }): void {
+export function registerProjects(app: FastifyInstance, host: ProjectHost, options: { readonly chooseFolder: ChooseFolder | null; readonly openTerminal: OpenTerminal | null; readonly claudeCode: ClaudeConnector | null; readonly repositories: RepositoryCreator | null }): void {
   const { registry } = host;
 
   read(app, API.projects, ProjectListResponseSchema, async () => {
@@ -339,7 +340,13 @@ export function registerProjects(app: FastifyInstance, host: ProjectHost, option
   mutation(app, API.inspectProject, { body: ProjectPathRequestSchema, response: InspectProjectResponseSchema }, async (body) => {
     try {
       const found = await inspectFolder(registry, body.path);
-      return found.ok && options.claudeCode !== null ? { ...found, claudeCode: copied(options.claudeCode.inspect(found.path)) } : found;
+      if (!found.ok) return found;
+      const plan = found.git || options.repositories === null ? null : await options.repositories.inspect(found.path);
+      return {
+        ...found,
+        claudeCode: options.claudeCode === null ? null : copied(options.claudeCode.inspect(found.path)),
+        repository: plan === null ? null : { ...plan, ignores: [...plan.ignores] },
+      };
     } catch (e) {
       return registryFailure(e);
     }
@@ -352,9 +359,11 @@ export function registerProjects(app: FastifyInstance, host: ProjectHost, option
       // Set up first: a folder that cannot be set up is not tracked.
       const init = await setUp(found.path);
       const entry = registry.add(found.path);
+      // After the set-up, so that the first commit holds it. The project is tracked whether or not this works.
+      const made = body.repository !== "none" && !found.git && options.repositories !== null ? await options.repositories.create(found.path, { github: body.repository === "github" }) : null;
       // Last, and only when the page asked for it: the project is tracked whether or not this works.
       const claudeCode = body.connect && options.claudeCode !== null ? copied(await options.claudeCode.connect(found.path)) : null;
-      return { ok: true as const, id: entry.id, path: entry.path, name: entry.name, ...init, claudeCode };
+      return { ok: true as const, id: entry.id, path: entry.path, name: entry.name, ...init, claudeCode, repository: made === null ? null : { ...made, notes: [...made.notes] } };
     } catch (e) {
       return registryFailure(e);
     }

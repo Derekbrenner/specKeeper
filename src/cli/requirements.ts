@@ -1,8 +1,8 @@
 import { realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
-import { formatTags } from "../documents/index.ts";
-import { STATUS_TAGS, coveredPaths, groupRequirements, isKnownStatus, loadRequirements, statusPhrase, tagFilters } from "../requirements/index.ts";
-import type { CitedCode, GroupCounts, Requirement, RequirementGroups, RequirementsFilter, RequirementsModel } from "../requirements/index.ts";
+import { formatTags, parseRuleReference } from "../documents/index.ts";
+import { STATUS_TAGS, coveredPaths, findRequirement, groupRequirements, isKnownStatus, loadRequirements, statusPhrase, tagFilters } from "../requirements/index.ts";
+import type { CitedCode, GroupCounts, LostQuote, Requirement, RequirementDetail, RequirementGroups, RequirementsFilter, RequirementsModel } from "../requirements/index.ts";
 import { describeCitation } from "../sessions/index.ts";
 import { EXIT_OK, UsageError } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
@@ -21,6 +21,15 @@ export interface RequirementsReport extends RequirementsModel {
 /** What `speckeeper requirements --group-by <tag> --json` prints: the same, with counts per value in place of the list. */
 export interface RequirementsGroupReport extends Omit<RequirementsReport, "requirements" | "toRemove"> {
   readonly groupedBy: RequirementGroups;
+}
+
+/** What `speckeeper requirements <address> --json` prints. */
+export interface RequirementReport {
+  readonly command: "requirements";
+  readonly ok: true;
+  readonly requirement: RequirementDetail;
+  /** A sentence naming the address, when it is not the one given (ADDR-02); null when it is. */
+  readonly taken: string | null;
 }
 
 const codeAt = (c: CitedCode): string => `${c.path}:${c.lines[0]}-${c.lines[1]}${c.state === "moved" ? `, now at lines ${c.now![0]}-${c.now![1]}` : c.state === "missing" ? ", no longer there" : c.state === "unread" ? ", not read" : ""}`;
@@ -48,6 +57,31 @@ function where(r: Requirement): string[] {
   return lines;
 }
 
+function ruleLines(r: Requirement): string[] {
+  return [
+    `- ${r.address} [${r.label}; ${statusPhrase(r.status, r.marked)}${r.change === null ? "" : `, ${r.change}`}] ${r.text}`,
+    ...r.examples.map((example) => `    Example: ${example}`),
+    ...(Object.keys(r.tags).length > 0 ? [`    Tags: ${formatTags(r.tags)}`] : []),
+    ...where(r),
+  ];
+}
+
+/** The change that removed a cited quote (CITE-04). */
+function lostLines({ cited, change, note }: LostQuote): string[] {
+  if (change === null) return [`    The quote cited at ${cited} is gone: ${note}.`];
+  return [
+    `    The change since ${change.commit.slice(0, 12)} that removed the quote cited at ${cited}${note === null ? "" : `; ${note}`}:`,
+    ...change.removed.map((l) => `      -${l}`),
+    ...change.added.map((l) => `      +${l}`),
+    ...(change.cut ? ["      (the change is longer; this is the part around the quote)"] : []),
+  ];
+}
+
+/** One rule in full. */
+export function formatRequirement({ requirement, taken }: RequirementReport): string {
+  return printable([`${requirement.documentId} (${requirement.path})`, ...ruleLines(requirement), ...requirement.lost.flatMap(lostLines), ...(taken === null ? [] : [`Note: ${taken}.`])].join("\n") + "\n");
+}
+
 export function formatRequirements(report: RequirementsReport): string {
   const { counts } = report;
   const known = STATUS_TAGS.map((s) => s.tag as string);
@@ -66,10 +100,7 @@ export function formatRequirements(report: RequirementsReport): string {
       document = r.documentId;
       lines.push("", `${r.documentId} (${r.path})`);
     }
-    lines.push(`- ${r.address} [${r.label}; ${statusPhrase(r.status, r.marked)}${r.change === null ? "" : `, ${r.change}`}] ${r.text}`);
-    for (const example of r.examples) lines.push(`    Example: ${example}`);
-    if (Object.keys(r.tags).length > 0) lines.push(`    Tags: ${formatTags(r.tags)}`);
-    lines.push(...where(r));
+    lines.push(...ruleLines(r));
   }
   if (report.requirements.length === 0) lines.push("", "No requirements match.");
   if (report.toRemove.length > 0) {
@@ -129,12 +160,23 @@ function projectPath(root: string, cwd: string, given: string): string {
 
 async function run(args: readonly string[], io: CliIo): Promise<number> {
   const many = { type: "string", multiple: true, default: [] as string[] } as const;
-  const { values } = parseFlags({
+  const { values, positionals } = parseFlags({
     args: [...args],
     options: { json: { type: "boolean", default: false }, status: many, label: many, origin: many, document: many, path: many, text: { type: "string" }, tag: many, untagged: many, "group-by": { type: "string" }, "no-check": { type: "boolean", default: false } },
-    allowPositionals: false,
+    allowPositionals: true,
     strict: true,
   });
+  if (positionals.length > 0) {
+    const [given] = positionals;
+    if (positionals.length > 1 || !parseRuleReference(given!)) throw new UsageError("name one rule, such as combat.weapons#LASER-01, or LASER-01 alone when one rule in force has that ID");
+    const { json, ...filters } = values;
+    if (Object.values(filters).some((v) => (Array.isArray(v) ? v.length > 0 : v !== undefined && v !== false))) throw new UsageError("filters apply to the list, not to one rule");
+    const found = await findRequirement(await resolveProject(io.cwd), given!);
+    if (!found.ok) throw new Error(found.message);
+    const one: RequirementReport = { command: "requirements", ok: true, requirement: found.requirement, taken: found.taken };
+    io.stdout(json ? JSON.stringify(one, null, 2) + "\n" : formatRequirement(one));
+    return EXIT_OK;
+  }
   const unknown = values.status.find((s) => !isKnownStatus(s));
   if (unknown !== undefined) throw new UsageError(`--status ${unknown}: the statuses are ${STATUS_TAGS.map((s) => s.tag).join(", ")}`);
   const badLabel = values.label.find((l) => !["confirmed", "observed", "disputed"].includes(l));
@@ -164,7 +206,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
 
 export const requirementsCommand: Command = {
   name: "requirements",
-  usage: "speckeeper requirements [--status unimplemented|implemented|verified|stale]... [--label <label>]... [--origin <origin>]... [--document <id>]... [--path <path>]... [--text <words>] [--tag <key>=<value>]... [--untagged <key>]... [--group-by <key>] [--no-check] [--json]",
-  summary: "every rule with its implementation status; --status unimplemented lists what is left to build, --origin agent what agents added, --group-by feature counts them per feature",
+  usage: "speckeeper requirements [--status unimplemented|implemented|verified|stale]... [--label <label>]... [--origin <origin>]... [--document <id>]... [--path <path>]... [--text <words>] [--tag <key>=<value>]... [--untagged <key>]... [--group-by <key>] [--no-check] [--json]\n  speckeeper requirements <address> [--json]",
+  summary: "every rule with its implementation status; --status unimplemented lists what is left to build, --origin agent what agents added, --group-by feature counts them per feature. With an address, one rule in full, with the change that removed a quote that is gone",
   run,
 };

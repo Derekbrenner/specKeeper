@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { checkProject } from "../src/authoring/index.ts";
 import { plansCommand } from "../src/cli/plans.ts";
 import { resolveProject } from "../src/cli/project.ts";
 import { TOOLS } from "../src/mcp/index.ts";
@@ -150,7 +151,7 @@ test("the command and the agent tool give the same plans and progress, and chang
   assert.match(list.out, /^2026-12-29-overheat\n  Lasers overheat\n  approved; written 2026-12-29; 2 of 3 rules implemented\n/);
   assert.match(list.out, /notes\n  notes\n  no status; no date; no rules named\n  Problem: It has no title/);
   const one = await plans(dir, "2026-12-29-overheat");
-  assert.match(one.out, /1\. Heat\n  - combat\.weapons#LASER-01 \[confirmed; implemented, test created \(not run\)\] [\s\S]*OVERHEAT-01 \[confirmed; not implemented\] A laser overheats[\s\S]*  Files: `src[\s\S]*2\. Hits/);
+  assert.match(one.out, /1\. Heat \(1 of 2 implemented\)\n  - combat\.weapons#LASER-01 \[confirmed; implemented, test created \(not run\)\] [\s\S]*OVERHEAT-01 \[confirmed; not implemented\] A laser overheats[\s\S]*  Files: `src[\s\S]*2\. Hits \(2 of 2 implemented\)\n  Unanswered: /);
   assert.match((await plans(dir, "notes")).out, /\nJust some notes\.\n$/);
   assert.equal((await plans(dir, "plans/2026-12-29-overheat.md")).out, one.out);
   await assert.rejects(plans(dir, "nope"), /there is no plan "nope"/);
@@ -169,8 +170,30 @@ test("the command and the agent tool give the same plans and progress, and chang
   assert.equal((await call({ cursor: "1" }))["plans"][0].name, "notes");
   const detail = (await call({ plan: "2026-12-29-overheat" }))["plan"];
   assert.deepEqual(detail.slices.map((s: any) => s.rules.map((r: any) => [r.address, r.status])), [[[LASER, "verified"], [OVERHEAT, "unimplemented"]], [[HIT, "verified"], [LASER, "verified"]]]);
+  assert.deepEqual([detail.unanswered_slices, detail.slices.map((s: any) => [s.implemented, s.total, s.answer])], [1, [[1, 2, null], [2, 2, "unanswered"]]]);
   assert.equal((await call({ plan: "notes" }))["plan"].text, "Just some notes.\n");
   await assert.rejects(call({ plan: "../notes" }), /there is no plan/);
   assert.deepEqual(tree(dir), before);
   assert.ok(before[SPEC]);
+});
+
+test("VIEW-06: each slice shows how many of its rules are implemented, and the check advises on a built plan that is not done", async () => {
+  const path = "plans/2026-12-29-overheat.md";
+  const dir = await project({ [path]: plan({ slices: SLICES }) });
+  const project_ = await resolveProject(dir);
+  const counts = async () => (await loadPlan(project_, "2026-12-29-overheat"))!.plan.slices.map((s) => [s.implemented, s.total]);
+  const built = async () => (await checkProject(project_)).advice.filter((a) => a.code === "plan-built");
+  assert.deepEqual([await counts(), await built()], [[[1, 2], [2, 2]], []]);
+
+  put(dir, { "src/heat.ts": "export const OVERHEAT_SHOTS = 5;\n" });
+  assert.equal((await run(dir, "implement", OVERHEAT, "--code", "src/heat.ts:1-1", "--quote", "OVERHEAT_SHOTS = 5")).code, 0);
+  assert.deepEqual(await counts(), [[2, 2], [2, 2]]);
+  const [advice, ...more] = await built();
+  assert.deepEqual([advice!.subject, more], [path, []]);
+  assert.match(advice!.message, /all 3 rules it names are implemented and it is still approved: it can be closed once its slices are answered for/);
+  assert.match((await plans(dir, "2026-12-29-overheat")).out, /1\. Heat \(2 of 2 implemented\)\n  Unanswered:/);
+
+  // Marked done it is never advised about, whatever is unanswered.
+  put(dir, { [path]: plan({ head: "Status: done 2026-12-30\nWritten: 2026-12-29", slices: SLICES }) });
+  assert.deepEqual((await checkProject(project_)).advice.filter((a) => a.code === "plan-built" || a.code === "slice-unanswered"), []);
 });

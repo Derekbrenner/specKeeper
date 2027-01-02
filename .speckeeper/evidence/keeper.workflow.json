@@ -109,33 +109,53 @@
     "BUILD-04": {
       "origin": "hand",
       "commit": "unknown",
-      "time": "2026-12-29T18:22:14.029Z",
+      "time": "2027-01-02T07:30:43.842Z",
       "model": null,
-      "digest": "sha256:7d03e64927c42f9cad0842e34ae2778c1a642e946adf73a1d831656a81abd708",
+      "digest": "sha256:101014c90589bab96404f621eb024ef42c4927849bcb8330bd7258c884e983c3",
       "sources": [
         {
           "path": ".claude/skills/spec-build/SKILL.md",
           "lines": [
-            64,
-            64
+            71,
+            71
           ],
-          "quote": "Once they agree, change the spec before the code"
+          "quote": "Nobody is waited for. Whoever is building the rule, you or a subagent in its own slice, changes the spec before the code"
         }
       ],
-      "tests": [],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "BUILD-04, BUILD-10 to BUILD-12: the building skill lets whoever builds a rule change it, keeps the domain model with the main agent, asks for an answer per slice and commits each accepted slice"
+        }
+      ],
       "entered": {
         "via": "agent",
-        "tool": "mcp.add_requirements",
-        "time": "2026-12-29T18:22:14.029Z",
-        "client": "claude-code 2.1.358",
-        "note": "Owner asked to capture the spec, plan, build flow agreed in conversation"
+        "tool": "mcp.adopt_edits",
+        "time": "2027-01-02T07:30:43.842Z",
+        "client": "claude-code 2.1.358"
       },
       "implemented": {
         "commit": null,
         "by": "agent",
         "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T18:29:31.662Z",
+        "time": "2027-01-02T07:44:36.334Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "BUILD-04",
+        "text": "When building shows that a rule is wrong, the agent asks the person before the rule changes, changes the spec before the code, and goes on meanwhile only with slices the rule does not affect.",
+        "sources": [
+          {
+            "path": ".claude/skills/spec-build/SKILL.md",
+            "lines": [
+              64,
+              64
+            ],
+            "quote": "Once they agree, change the spec before the code"
+          }
+        ],
+        "tests": [],
+        "time": "2027-01-02T07:30:43.842Z"
       }
     },
     "BUILD-05": {
@@ -199,6 +219,268 @@
         "by": "agent",
         "tool": "mcp.mark_implemented",
         "time": "2026-12-29T18:29:31.929Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-07": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.989Z",
+      "model": null,
+      "digest": "sha256:3f1a941575c2c22d7167be7571801b42b5806da15812589554d052114ceaff58",
+      "sources": [
+        {
+          "path": "src/plans/answers.ts",
+          "lines": [
+            206,
+            221
+          ],
+          "quote": "open: [\"decisions\", \"domain\"],"
+        },
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            448,
+            449
+          ],
+          "quote": "const slices = options.dryRun ? NO_SLICES : await slicesBeside(project, name);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/slice-answers.test.ts",
+          "name": "BUILD-07: citing the last open rule of a slice says that it is fully cited and what is still to be answered"
+        },
+        {
+          "path": "test/slice-answers.test.ts",
+          "name": "BUILD-07: a plan that is done, a rule no slice names and a project without plans ask nothing; a failure is a note"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a prompt at the end of each slice, a maintained domain model, plan progress advice and subagents that may change rules (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:08:32.939Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-08": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.989Z",
+      "model": null,
+      "digest": "sha256:e4db7443dda53aa8d62c1b5aadf95c8d3b4cba13cb58e09ffd12d59ffadd4553",
+      "sources": [
+        {
+          "path": "src/context/index.ts",
+          "lines": [
+            526,
+            537
+          ],
+          "quote": "return { concepts: citing(domain?.concepts ?? []), transitions: citing(domain?.transitions ?? []), rulesWithoutConcept: rules.map((item) => formatAddress(item.documentId, item.ruleId)).filter((a) => !naming.has(a)) };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/slice-answers.test.ts",
+          "name": "BUILD-08: the result names the concepts and transitions that cite the slice's files, and its rules that name no concept"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a prompt at the end of each slice, a maintained domain model, plan progress advice and subagents that may change rules (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:08:33.151Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-09": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.989Z",
+      "model": null,
+      "digest": "sha256:eee9c7968ec834a107089b4bdc68c5511bb01aa85671d8f7d01b69181f577cb6",
+      "sources": [
+        {
+          "path": "src/plans/answers.ts",
+          "lines": [
+            149,
+            149
+          ],
+          "quote": "async () => keep(project, plan.name, number, answer)"
+        },
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            176,
+            177
+          ],
+          "quote": "implemented === total ? \"unanswered\" : null"
+        },
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            230,
+            234
+          ],
+          "quote": "code: \"slice-unanswered\", subject: plan.path"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/slice-answers.test.ts",
+          "name": "BUILD-09: an answer is kept in a committed file as one run, and the plans and the check show a slice as unanswered until then"
+        },
+        {
+          "path": "test/slice-answers.test.ts",
+          "name": "BUILD-09: a slice with open rules is answered with a note; only an unknown plan or slice is refused"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a prompt at the end of each slice, a maintained domain model, plan progress advice and subagents that may change rules (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:08:33.374Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-10": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.989Z",
+      "model": null,
+      "digest": "sha256:d2e3b4b7c920998096a3a80f69023307a69620579dbea4a9c22105ec151e969e",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            48,
+            48
+          ],
+          "quote": "Never change a rule outside your slice, never remove one, and leave the domain model to me."
+        },
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            60,
+            60
+          ],
+          "quote": "Read every rule the slice reworded or added and every decision it recorded."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "BUILD-04, BUILD-10 to BUILD-12: the building skill lets whoever builds a rule change it, keeps the domain model with the main agent, asks for an answer per slice and commits each accepted slice"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a prompt at the end of each slice, a maintained domain model, plan progress advice and subagents that may change rules (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T07:44:36.529Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-11": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.989Z",
+      "model": null,
+      "digest": "sha256:b05a60f17cc80323d3587f7b688dc85d7a14050aec1a166dac955faa620d67ca",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            61,
+            61
+          ],
+          "quote": "it is the main agent's job in every slice, not something to catch up on at the end"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "BUILD-04, BUILD-10 to BUILD-12: the building skill lets whoever builds a rule change it, keeps the domain model with the main agent, asks for an answer per slice and commits each accepted slice"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a prompt at the end of each slice, a maintained domain model, plan progress advice and subagents that may change rules (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T07:44:36.713Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "BUILD-12": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.989Z",
+      "model": null,
+      "digest": "sha256:ea3f88f45b81402eb54e5e491aef535d7d5eea2a3fabe29c777d23690df1bb23",
+      "sources": [
+        {
+          "path": ".claude/skills/spec-build/SKILL.md",
+          "lines": [
+            67,
+            67
+          ],
+          "quote": "Commit the slice's code together with its spec and evidence files, and nothing that is not the slice's, unless the user said not to commit."
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/mcp-authoring.test.ts",
+          "name": "BUILD-04, BUILD-10 to BUILD-12: the building skill lets whoever builds a rule change it, keeps the domain model with the main agent, asks for an answer per slice and commits each accepted slice"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a prompt at the end of each slice, a maintained domain model, plan progress advice and subagents that may change rules (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T07:44:36.896Z",
         "client": "claude-code 2.1.358"
       }
     },
@@ -800,6 +1082,51 @@
         "by": "agent",
         "tool": "mcp.mark_implemented",
         "time": "2026-12-29T18:37:00.252Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "VIEW-06": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.989Z",
+      "model": null,
+      "digest": "sha256:6be890aecaa9cc6acb7aa7bd89fbe9c58ab651043b22efb4a716b6a63338b0aa",
+      "sources": [
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            235,
+            238
+          ],
+          "quote": "if (total > 0 && implemented === total) {"
+        },
+        {
+          "path": "src/plans/load.ts",
+          "lines": [
+            175,
+            177
+          ],
+          "quote": "const { implemented, total } = progressOf(rules);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/plans.test.ts",
+          "name": "VIEW-06: each slice shows how many of its rules are implemented, and the check advises on a built plan that is not done"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.989Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for a prompt at the end of each slice, a maintained domain model, plan progress advice and subagents that may change rules (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:08:33.581Z",
         "client": "claude-code 2.1.358"
       }
     }

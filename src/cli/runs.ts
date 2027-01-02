@@ -1,4 +1,4 @@
-import { parseAddress } from "../documents/index.ts";
+import { loadSpecSet, parseAddress, parseRuleReference, resolveRule } from "../documents/index.ts";
 import { RUN_ID_PATTERN, RUN_OUTCOMES, RUN_TRIGGERS, getRun, listRuns } from "../runs/index.ts";
 import type { RunCounts, RunDetail, RunOutcome, RunPage, RunSummary, RunTrigger, RunUsage } from "../runs/index.ts";
 import { EXIT_OK, UsageError } from "./io.ts";
@@ -142,17 +142,22 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   const outcomes = values.outcome;
   if (outcomes?.some((o) => !(RUN_OUTCOMES as readonly string[]).includes(o))) throw new UsageError(`--outcome must be one of ${RUN_OUTCOMES.join(", ")}`);
   if (values.trigger !== undefined && !(RUN_TRIGGERS as readonly string[]).includes(values.trigger)) throw new UsageError(`--trigger must be one of ${RUN_TRIGGERS.join(", ")}`);
-  if (values.rule !== undefined && !parseAddress(values.rule)?.localId) throw new UsageError(`"${values.rule}" is not a rule's address; write it as combat.weapons#LASER-01`);
-  const page = await listRuns(await resolveProject(io.cwd), {
+  // An address is looked for as it is given: old runs name rules that are gone. A bare ID stands for the rule in force that has it (ADDR-01).
+  if (values.rule !== undefined && !parseRuleReference(values.rule)) throw new UsageError(`"${values.rule}" is not a rule's address; write it as combat.weapons#LASER-01`);
+  const project = await resolveProject(io.cwd);
+  const bare = values.rule !== undefined && !parseAddress(values.rule)?.localId ? resolveRule(await loadSpecSet(project), values.rule) : null;
+  if (bare?.ok === false) throw new Error(bare.message);
+  const taken = bare?.taken ?? null;
+  const page = await listRuns(project, {
     limit,
     before: values.before,
     command: values.command,
     outcomes: outcomes as RunOutcome[] | undefined,
     trigger: values.trigger as RunTrigger | undefined,
     document: values.document,
-    rule: values.rule,
+    rule: bare?.address ?? values.rule,
   });
-  print({ command: "runs", ok: true, ...page }, () => formatRuns(page));
+  print({ command: "runs", ok: true, ...page, ...(taken === null ? {} : { taken }) }, () => formatRuns(page) + (taken === null ? "" : printable(`Note: ${taken}.\n`)));
   return EXIT_OK;
 }
 

@@ -2,6 +2,170 @@
   "schema": 1,
   "document": "keeper.requirements",
   "rules": {
+    "ADDR-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.799Z",
+      "model": null,
+      "digest": "sha256:e8c5b3c3f36cf2991ed846388488f411a5a8b27dc2a274d8fd8fabd269c647b4",
+      "sources": [
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            270,
+            274
+          ],
+          "quote": "${localId} was given without its document"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/addresses.test.ts",
+          "name": "ADDR-01: a bare ID is taken as the only rule in force that has it, and the result names its address"
+        },
+        {
+          "path": "test/addresses.test.ts",
+          "name": "ADDR-01: every command that takes a rule takes its bare ID, says which address it took, and refuses a shared ID"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.799Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for rule addresses that are easy to get right, and a status name that does not overstate (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:01:48.193Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ADDR-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.799Z",
+      "model": null,
+      "digest": "sha256:7121fbfb2b53b7549785eeb81b375934ccc85fc0720cbdd1cbafae32db270cd4",
+      "sources": [
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            269,
+            274
+          ],
+          "quote": "return { ok: true, ...only, taken: `${missing === null ? `${localId} was given without its document` : missing}: ${only.address}, the only rule in force with that ID, was taken` };"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/addresses.test.ts",
+          "name": "ADDR-02: an address whose document has no such rule is taken as the only rule with that ID, and the result says so"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.799Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for rule addresses that are easy to get right, and a status name that does not overstate (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T07:43:28.612Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ADDR-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.799Z",
+      "model": null,
+      "digest": "sha256:7bcd3d970759963452bd0f79b4c3ee71864509a4b43c9e9c7159b693979aa4e0",
+      "sources": [
+        {
+          "path": "src/documents/set.ts",
+          "lines": [
+            276,
+            277
+          ],
+          "quote": "name one of ${candidates.join(\", \")}`, candidates);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/addresses.test.ts",
+          "name": "ADDR-03: an ID that rules in several documents have is refused with the candidates, and nothing is written"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.799Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for rule addresses that are easy to get right, and a status name that does not overstate (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T07:43:28.776Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "ADDR-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:30.799Z",
+      "model": null,
+      "digest": "sha256:c43293849414f91ef794405ba05003fb46f68d2961c5a21b43cd3e169b7b68ba",
+      "sources": [
+        {
+          "path": "src/write/apply.ts",
+          "lines": [
+            127,
+            129
+          ],
+          "quote": "const usedIds = new Set(allocates ? [...projectLocalIds(set, await loadEvidence(project.projectRoot)), ...added] : []);"
+        },
+        {
+          "path": "src/authoring/advice.ts",
+          "lines": [
+            131,
+            134
+          ],
+          "quote": "say(\"shared-rule-id\", null,"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/addresses.test.ts",
+          "name": "ADDR-04: a new rule is numbered after the highest ID of its prefix in the project, and the check advises once on shared IDs"
+        },
+        {
+          "path": "test/addresses.test.ts",
+          "name": "ADDR-04: reword, resolve, check --fix, adopt and several documents in one write number over the whole project"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.799Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for rule addresses that are easy to get right, and a status name that does not overstate (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T07:54:11.963Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
     "MARK-01": {
       "origin": "hand",
       "commit": "unknown",
@@ -624,35 +788,41 @@
     "REQ-01": {
       "origin": "hand",
       "commit": "unknown",
-      "time": "2026-12-29T06:30:45.666Z",
+      "time": "2027-01-02T07:30:43.842Z",
       "model": null,
-      "digest": "sha256:b06b56535f73b38e0475d2c5f315fe1aabf496c35a3e88eab196386821147077",
-      "sources": [
-        {
-          "path": "src/requirements/status.ts",
-          "lines": [
-            160,
-            183
-          ],
-          "quote": "return { status: tested ? \"verified\" : \"implemented\", code, tests, notes, marked: false };"
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/requirements.test.ts",
-          "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, verified, stale"
-        },
-        {
-          "path": "test/requirements.test.ts",
-          "name": "a citation goes stale when the code changes, shows as moved when it only shifted, and can be cleared or replaced"
-        }
-      ],
-      "implemented": {
-        "commit": null,
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:30:45.666Z",
+      "digest": "sha256:2120b40b7ab499d011eb6d2b0768d325869df7d1ddb822f6ad55df056dfc7665",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2027-01-02T07:30:43.842Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "REQ-01",
+        "text": "Give every rule in force one implementation status, worked out on each read from its evidence and the files that evidence cites, and never written in the Markdown: unimplemented (no code cited), implemented (every cited source still holds its quote), verified (implemented, and a named test exists in its file) or stale (a cited file or quote is gone). A quote that only moved within its file still counts.",
+        "sources": [
+          {
+            "path": "src/requirements/status.ts",
+            "lines": [
+              160,
+              183
+            ],
+            "quote": "return { status: tested ? \"verified\" : \"implemented\", code, tests, notes, marked: false };"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/requirements.test.ts",
+            "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, verified, stale"
+          },
+          {
+            "path": "test/requirements.test.ts",
+            "name": "a citation goes stale when the code changes, shows as moved when it only shifted, and can be cleared or replaced"
+          }
+        ],
+        "time": "2027-01-02T07:30:43.842Z"
       }
     },
     "REQ-02": {
@@ -704,39 +874,45 @@
     "REQ-03": {
       "origin": "hand",
       "commit": "unknown",
-      "time": "2026-12-29T06:30:45.966Z",
+      "time": "2027-01-02T07:30:43.842Z",
       "model": null,
-      "digest": "sha256:6b691572fcd21729e473f0ef1f1ecfea1c7394d2335035a04f0898da0b195483",
-      "sources": [
-        {
-          "path": "src/requirements/status.ts",
-          "lines": [
-            35,
-            50
-          ],
-          "quote": "return \"implemented, test created (not run)\";"
-        },
-        {
-          "path": "src/requirements/status.ts",
-          "lines": [
-            136,
-            147
-          ],
-          "quote": "return plain(content).includes(plain(name));"
-        }
-      ],
-      "tests": [
-        {
-          "path": "test/requirements.test.ts",
-          "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, verified, stale"
-        }
-      ],
-      "implemented": {
-        "commit": null,
-        "by": "agent",
-        "tool": "mcp.mark_implemented",
-        "time": "2026-12-29T06:30:45.966Z",
+      "digest": "sha256:9d9ec2c0a19a9886dd048968216f339d6dccbf3142420976e70abb4c37abdbb2",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2027-01-02T07:30:43.842Z",
         "client": "claude-code 2.1.358"
+      },
+      "replaces": {
+        "id": "REQ-03",
+        "text": "Never run tests. Verified means only that a test of that name exists in its file. Beside each rule, say that the test was created and not run.",
+        "sources": [
+          {
+            "path": "src/requirements/status.ts",
+            "lines": [
+              35,
+              50
+            ],
+            "quote": "return \"implemented, test created (not run)\";"
+          },
+          {
+            "path": "src/requirements/status.ts",
+            "lines": [
+              136,
+              147
+            ],
+            "quote": "return plain(content).includes(plain(name));"
+          }
+        ],
+        "tests": [
+          {
+            "path": "test/requirements.test.ts",
+            "name": "status is worked out from the evidence and the cited files: unimplemented, implemented, verified, stale"
+          }
+        ],
+        "time": "2027-01-02T07:30:43.842Z"
       }
     },
     "REQ-04": {
@@ -1039,6 +1215,22 @@
         "tool": "mcp.mark_implemented",
         "time": "2026-12-29T06:31:33.380Z",
         "client": "claude-code 2.1.358"
+      }
+    },
+    "REQ-11": {
+      "origin": "hand",
+      "commit": "a42ed7a54ec82c804efb702f4241145bee840d6c",
+      "time": "2027-01-02T07:30:30.799Z",
+      "model": null,
+      "digest": "sha256:7525601173f7a50ca21dc26c781728ad570f9993628fa8698fb3909584e1e016",
+      "sources": [],
+      "tests": [],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:30.799Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for rule addresses that are easy to get right, and a status name that does not overstate (2027-01-01)"
       }
     }
   }

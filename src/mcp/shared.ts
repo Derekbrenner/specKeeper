@@ -35,7 +35,7 @@ export const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint
 export const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 
 export const path = z.string().min(1).max(1000);
-export const address = z.string().max(201).describe("A rule's address: the document ID, #, and the rule's ID, such as combat.weapons#LASER-01.");
+export const address = z.string().max(201).describe("A rule's address: the document ID, #, and the rule's ID, such as combat.weapons#LASER-01. The ID alone, such as LASER-01, will do when one rule in force has it; the result names the address taken.");
 
 export const plain = (value: unknown): JsonObject => JSON.parse(JSON.stringify(value)) as JsonObject;
 

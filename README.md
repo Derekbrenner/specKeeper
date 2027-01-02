@@ -120,7 +120,10 @@ Registered once, the server works in every tracked project: the session's folder
 
 ```sh
 speckeeper projects add ../my-copy   # set the folder up and list it in the workspace; no folder means this one
+speckeeper projects add ../new-game --github   # no Git there yet? git init, first commit, private GitHub repository
 ```
+
+The Add a project page offers the same for a folder without Git, ticked from the start. GitHub needs its `gh` tool, signed in. `--git` stops at the local commit.
 
 `init`, `document`, `describe` and `copy` add the project they work on by themselves, and an agent can add one with the `add_project` tool. An open Projects page shows it within a few seconds.
 

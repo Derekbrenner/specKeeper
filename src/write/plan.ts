@@ -1,5 +1,5 @@
 import { activeRules, findRule, isBarePrefix, parseDocument, usedLocalIds } from "../documents/index.ts";
-import type { SpecDocument, SpecItem } from "../documents/index.ts";
+import type { SpecDocument, SpecItem, SpecSet } from "../documents/index.ts";
 import { applyOperation, createDocument } from "../edits/index.ts";
 import type { EditEffect, EditFailureReason, EditOperation, NewDocument } from "../edits/index.ts";
 import {
@@ -18,7 +18,7 @@ import {
   spentIds,
 } from "../evidence/index.ts";
 import { DomainEvidenceSchema } from "../evidence/index.ts";
-import type { DomainEvidence, EvidenceFile, EvidenceRepair, RejectedRule, RemovedRule, RuleEvidence } from "../evidence/index.ts";
+import type { DomainEvidence, EvidenceFile, EvidenceMap, EvidenceRepair, RejectedRule, RemovedRule, RuleEvidence } from "../evidence/index.ts";
 
 /**
  * A rule's evidence as a caller gives it. Leave `digest` out: the write path
@@ -103,6 +103,13 @@ export interface PlanContext {
   /** HEAD, or "unknown". */
   readonly commit: string;
   readonly time: string;
+  /** IDs in use or spent in the project, this document's included: what an allocated number counts on from (ADDR-04). Default: the document's own. */
+  readonly usedIds?: ReadonlySet<string> | undefined;
+}
+
+/** Every local ID the project has used, in any document: active, archived or spent. */
+export function projectLocalIds(set: SpecSet, evidence: EvidenceMap): Set<string> {
+  return new Set([...set.documents.flatMap(usedLocalIds), ...[...evidence.values()].flatMap((parsed) => (parsed.ok ? spentIds(parsed.file) : []))]);
 }
 
 export type SkipReason =
@@ -253,7 +260,7 @@ export function planDocument(
       }
     }
     const was = operation.op === "supersede" ? findRule(doc, operation.id) : undefined;
-    const result = applyOperation(bytes, operation, { path, reservedIds });
+    const result = applyOperation(bytes, operation, { path, reservedIds, ...(context.usedIds === undefined ? {} : { usedIds: context.usedIds }) });
     if (!result.ok) {
       const { reason, message, id } = result.error;
       if (named !== null && isRuleLevel(reason)) {

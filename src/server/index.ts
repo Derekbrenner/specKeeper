@@ -7,6 +7,7 @@
 import { createServer } from "node:net";
 import { realpathSync } from "node:fs";
 import type { ClaudeConnector } from "../connect/index.ts";
+import type { RepositoryCreator } from "../repository/index.ts";
 import { buildApp } from "./app.ts";
 import { DEFAULT_AUTOMATIC_INTERVAL_MS } from "./automatic.ts";
 import { ProjectHost } from "./projects.ts";
@@ -48,6 +49,8 @@ export interface ServeOptions {
   readonly chooseFolder?: ChooseFolder | null;
   /** Connects Claude Code when a project is added. Default null: the user's setup is neither looked at nor changed. */
   readonly claudeCode?: ClaudeConnector | null;
+  /** Makes a folder without Git a repository when its project is added. Default null. */
+  readonly repositories?: RepositoryCreator | null;
   /** How often automatic sync looks at HEAD, in milliseconds. Default `DEFAULT_AUTOMATIC_INTERVAL_MS`. Null: never by itself. */
   readonly automaticIntervalMs?: number | null;
 }
@@ -109,6 +112,7 @@ export async function startServer(options: ServeOptions = {}): Promise<RunningSe
     launchProject: projectId,
     env: options.env,
     claudeCode: options.claudeCode ?? null,
+    repositories: options.repositories ?? null,
     automatic: { intervalMs: options.automaticIntervalMs === undefined ? DEFAULT_AUTOMATIC_INTERVAL_MS : options.automaticIntervalMs },
     ...(options.chooseFolder === undefined ? {} : { chooseFolder: options.chooseFolder }),
   });

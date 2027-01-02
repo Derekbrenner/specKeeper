@@ -1523,6 +1523,60 @@
         "tool": "implement",
         "time": "2027-01-01T02:37:02.221Z"
       }
+    },
+    "UI-21": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-01T22:47:38.686Z",
+      "model": null,
+      "digest": "sha256:12517354be310b600b790290f62adb1397e6ecf8b89ba70b78993aec25cf18fd",
+      "sources": [
+        {
+          "path": "src/repository/index.ts",
+          "lines": [
+            144,
+            195
+          ],
+          "quote": "create: async (folder, options)"
+        },
+        {
+          "path": "src/server/projects.ts",
+          "lines": [
+            362,
+            363
+          ],
+          "quote": "const made = body.repository"
+        },
+        {
+          "path": "src/web/src/pages/AddProject.tsx",
+          "lines": [
+            72,
+            108
+          ],
+          "quote": "function MakeRepository"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/repository.test.ts",
+          "name": "UI-21: the folder is committed without its secrets and pushed to a private repository"
+        },
+        {
+          "path": "test/repository.test.ts",
+          "name": "UI-21: the page offers it for a folder without Git only, and it happens only when asked"
+        }
+      ],
+      "entered": {
+        "via": "cli",
+        "tool": "add",
+        "time": "2027-01-01T22:47:38.686Z"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "person",
+        "tool": "implement",
+        "time": "2027-01-01T22:50:05.759Z"
+      }
     }
   }
 }

@@ -1,5 +1,6 @@
-import { parseAddress } from "../documents/index.ts";
-import { STATUS_TAGS, clearImplementation, isKnownStatus, markImplemented, markUncited, statusPhrase, tagFilters } from "../requirements/index.ts";
+import { parseAddress, parseRuleReference } from "../documents/index.ts";
+import { formatSlices } from "../plans/index.ts";
+import { STATUS_TAGS, clearImplementation, formatRepairs, isKnownStatus, markImplemented, markUncited, statusPhrase, tagFilters } from "../requirements/index.ts";
 import type { ImplementReport, MarkUncitedReport } from "../requirements/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
 import { EXIT_FAILED, EXIT_OK, UsageError } from "./io.ts";
@@ -22,6 +23,8 @@ export function formatImplementReport(report: ImplementReport): string {
     for (const t of report.tests) lines.push(`  Test, not run: ${t.path} "${t.name}"`);
     if (report.codeState) lines.push(report.codeState.committed ? `  The cited code is committed at ${report.codeState.commit!.slice(0, 12)}.` : "  The cited code is in the working tree, not committed.");
   }
+  if (report.taken !== null) lines.push(`Note: ${report.taken}.`);
+  lines.push(...formatRepairs(report, dry), ...formatSlices(report));
   return printable(lines.map((l) => `${l}\n`).join("") + formatWriteSummary(report.write));
 }
 
@@ -34,6 +37,7 @@ export function formatMarkReport(report: MarkUncitedReport): string {
     lines.push(`${dry ? "Would mark" : "Marked"} ${plural(report.changed.length, "rule")} ${what}:`, ...report.changed.map((a) => `  ${a}`));
   }
   if (report.skipped.length > 0 && !(report.outcome === "refused" && report.skipped.length === 1)) lines.push(`Left as ${report.skipped.length === 1 ? "it is" : "they are"}:`, ...report.skipped.map((s) => `  ${s.address}: ${s.reason}`));
+  lines.push(...report.taken.map((t) => `Note: ${t}.`));
   return printable(lines.map((l) => `${l}\n`).join("") + formatWriteSummary(report.write));
 }
 
@@ -69,7 +73,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     // Without a citation: one rule, whole documents, or everything a filter keeps (MARK-01).
     if (values.mark && values.unmark) throw new UsageError("give --mark or --unmark, not both");
     if (values.clear || values.code.length + values.quote.length + values.test.length > 0) throw new UsageError("--mark and --unmark cite nothing: they take no --code, --quote, --test or --clear");
-    for (const target of positionals) if (!parseAddress(target)) throw new UsageError(`"${target}" is neither a rule's address, such as combat.weapons#LASER-01, nor a document ID, such as combat.weapons`);
+    for (const target of positionals) if (!parseAddress(target) && !parseRuleReference(target)) throw new UsageError(`"${target}" is neither a rule's address, such as combat.weapons#LASER-01 or LASER-01 alone, nor a document ID, such as combat.weapons`);
     if (positionals.length === 0 && !filtering) throw new UsageError("name rules or documents, give a filter such as --tag feature=combat, or say --all");
     const unknown = values.status.find((s) => !isKnownStatus(s));
     if (unknown !== undefined) throw new UsageError(`--status ${unknown}: the statuses are ${STATUS_TAGS.map((s) => s.tag).join(", ")}`);
@@ -85,7 +89,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   }
   if (filtering) throw new UsageError("--status, --label, --origin, --tag, --untagged, --text and --all go with --mark or --unmark");
   const [address, ...rest] = positionals;
-  if (address === undefined || rest.length > 0 || !parseAddress(address)?.localId) throw new UsageError("name one rule, such as combat.weapons#LASER-01");
+  if (address === undefined || rest.length > 0 || !parseRuleReference(address)) throw new UsageError("name one rule, such as combat.weapons#LASER-01, or LASER-01 alone when one rule in force has that ID");
   const project = await resolveProject(io.cwd);
   const note = values.note === undefined ? {} : { note: values.note };
   let report: ImplementReport;

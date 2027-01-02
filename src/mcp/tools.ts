@@ -18,7 +18,7 @@ import type { PathInput } from "../context/index.ts";
 import { MAX_TAG_KEY_CHARS, MAX_TAG_VALUE_CHARS, TAG_KEY_PATTERN } from "../documents/index.ts";
 import { relativePathProblem } from "../project/index.ts";
 import type { Project } from "../project/index.ts";
-import { PLANS_DIR, loadPlan, loadPlans } from "../plans/index.ts";
+import { ANSWER_VALUES, MAX_ANSWER_NOTE_CHARS, PLANS_DIR, answerSlice, loadPlan, loadPlans } from "../plans/index.ts";
 import type { PlanSummary } from "../plans/index.ts";
 import { knownProjects, projectOverviews, realPath } from "../projects/index.ts";
 import { CannotTrackError, trackFolder } from "../projects/track.ts";
@@ -36,13 +36,13 @@ import {
   addRequirement,
   coveredPaths,
   groupRequirements,
-  loadRequirement,
   loadRequirements,
   markImplemented,
   markUncited,
   tagFilters,
   tagRules,
 } from "../requirements/index.ts";
+import { findRequirement } from "../requirements/load.ts";
 import type { CitedCode, RemovedRequirement, Requirement, RequirementsFilter } from "../requirements/index.ts";
 import { LockHeldError } from "../write/index.ts";
 import { AUTHORING_TOOLS, contextDomain, contextRule, domainDetail } from "./authoring.ts";
@@ -92,7 +92,7 @@ const SummaryInput = z.strictObject({
 });
 
 const TagInput = z.strictObject({
-  targets: z.array(z.string().max(201)).min(1).max(MAX_TAG_TARGETS).describe("What to tag: requirements by address, such as combat.weapons#LASER-01, and documents by ID, such as combat.weapons. A document's tags are defaults for all its requirements."),
+  targets: z.array(z.string().max(201)).min(1).max(MAX_TAG_TARGETS).describe("What to tag: requirements by address, such as combat.weapons#LASER-01, or by an ID only one rule in force has, and documents by ID, such as combat.weapons. A document's tags are defaults for all its requirements."),
   set: tagValuesInput.optional().describe('Values by dimension, such as {"feature": ["lasers"]}. They replace all values the target has in that dimension, so to add one, give the present ones too.'),
   remove: z.array(dimension).max(50).optional().describe("Dimensions the target is to have no value in, even when its document has a default there."),
   inherit: z.array(dimension).max(50).optional().describe("For requirements only: dimensions in which the document's default is to apply again."),
@@ -115,6 +115,14 @@ const PlansInput = z.strictObject({
   cursor: z.string().max(20).regex(/^\d+$/).optional().describe("The next_cursor of the previous page, to get the one after it."),
 });
 
+const AnswerInput = z.strictObject({
+  plan: z.string().min(1).max(300).describe("The plan's name, as slice_complete and list_plans give it: the file's name without .md, such as 2026-01-31-search."),
+  slice: z.int().min(0).max(999_999).describe("The slice's number, as in its heading."),
+  decisions: z.enum(ANSWER_VALUES).describe("recorded: the decisions made while building the slice are recorded with record_decisions. none: you looked and there were none."),
+  domain: z.enum(ANSWER_VALUES).describe("recorded: what the slice changed in the domain model is recorded with record_domain. none: you looked and nothing changed."),
+  note: z.string().min(1).max(MAX_ANSWER_NOTE_CHARS).optional().describe("Anything worth keeping about the answer, in a line."),
+});
+
 const text = (what: string) => z.string().max(MAX_TEXT_CHARS).describe(what);
 const AddInput = z.strictObject({
   document: z.string().max(100).describe("The ID of the document to add to, such as combat.weapons: lower case words joined by dots. If no document has this ID one is created, at specs/combat/weapons.md for this example. Use list_requirements or get_context first to find the document that already covers the subject."),
@@ -130,7 +138,7 @@ const AddInput = z.strictObject({
 });
 
 const MarkInput = z.strictObject({
-  address: address.optional().describe("The rule to cite code for, such as combat.weapons#LASER-01. Required unless uncited is given."),
+  address: address.optional().describe("The rule to cite code for, such as combat.weapons#LASER-01, or LASER-01 alone when one rule in force has that ID; the result names the address taken. Required unless uncited is given."),
   uncited: z
     .enum(["mark", "unmark"])
     .optional()
@@ -138,7 +146,7 @@ const MarkInput = z.strictObject({
       "Only when the user asked for it: mark rules implemented without citing code (mark), or take such marks back (unmark). Names the rules with address, targets, or all, narrowed by tags, label, status and query. No code or tests go with it. " +
         "A rule marked this way shows as implemented with the note that no code is cited, and never as stale, because nothing is compared with the code. Rules that cite code already are left alone, by mark and by unmark.",
     ),
-  targets: z.array(z.string().max(201)).max(MAX_TAG_TARGETS).optional().describe("With uncited: rules by address and whole documents by ID, such as combat.weapons."),
+  targets: z.array(z.string().max(201)).max(MAX_TAG_TARGETS).optional().describe("With uncited: rules by address, or by an ID only one rule in force has, and whole documents by ID, such as combat.weapons."),
   all: z.boolean().optional().describe("With uncited and no address or targets: every rule the filters keep."),
   tags: tagValuesInput.optional().describe('With uncited: keep rules with one of these values in each dimension named, such as {"feature": ["combat"]}.'),
   label: z.array(z.enum(["confirmed", "observed", "disputed"])).max(3).optional().describe("With uncited: keep rules with one of these trust labels."),
@@ -202,7 +210,7 @@ function compactRemoved(r: RemovedRequirement): JsonObject {
 }
 
 const planFacts = (p: PlanSummary): JsonObject =>
-  plain({ name: p.name, path: p.path, title: p.title, status: p.status, written: p.written, ...(p.finished === null ? {} : { finished: p.finished }), slices: p.sliceCount, rules: p.progress, ...(p.problems.length > 0 ? { problems: p.problems } : {}) });
+  plain({ name: p.name, path: p.path, title: p.title, status: p.status, written: p.written, ...(p.finished === null ? {} : { finished: p.finished }), slices: p.sliceCount, unanswered_slices: p.unanswered, rules: p.progress, ...(p.problems.length > 0 ? { problems: p.problems } : {}) });
 
 /** One page may be about this long as JSON, so that it fits in an agent's context. */
 const MAX_PAGE_CHARS = 40_000;
@@ -309,13 +317,13 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
     name: "get_requirement",
     title: "Get one requirement",
     description:
-      "Returns one requirement in full by its address: label, status, text, examples, every cited source with whether its quote is still there, the tests named for it, who added it and how, and whether the cited code is committed or only in the working tree. Read-only.",
+      "Returns one requirement in full by its address: label, status, text, examples, every cited source with whether its quote is still there, the tests named for it, who added it and how, and whether the cited code is committed or only in the working tree. For a cited quote that is gone, lost shows the change that removed it, as the lines before and after. Read-only.",
     input: GetInput,
     annotations: READ,
     call: async (input: z.infer<typeof GetInput>, context) => {
-      const requirement = await loadRequirement(await project(context, false), input.address);
-      if (requirement === null) throw new ToolError("not-found", `no rule in force has the address ${JSON.stringify(input.address)}; list_requirements shows the addresses there are`);
-      return plain({ requirement });
+      const found = await findRequirement(await project(context, false), input.address);
+      if (!found.ok) throw new ToolError("not-found", found.candidates.length > 0 ? found.message : `${found.message}; list_requirements shows the addresses there are`);
+      return plain({ requirement: found.requirement, ...(found.taken === null ? {} : { taken: found.taken }) });
     },
   },
   {
@@ -358,6 +366,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
     description:
       `Lists the plans in the project's ${PLANS_DIR}/ folder, newest first: title, status (draft, approved or done), date, and how many of the rules each names are implemented. With plan, returns that plan's slices in order, each with its rules, their wording, label and implementation status, and the slice's files, approach and tests. ` +
       "A plan says how and in what order rules are built. It is not a rule itself, and nobody maintains it once it is done. The counts are worked out from the specification at every call: implemented counts rules with code cited that is still there, stale and missing (replaced, retired or unknown) rules are counted apart. " +
+      "Each slice has implemented of total, and answer: null while a rule of it is not implemented, unanswered once all are and nobody has said whether its decisions and domain model changes were recorded (answer_slice does), and otherwise the answer given; unanswered_slices counts them. " +
       "What is not as a plan should be is in problems. Read-only: to build a plan, mark each rule with mark_implemented and leave the plan's file to say what was planned.",
     input: PlansInput,
     annotations: READ,
@@ -373,6 +382,9 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
             slices: plan.slices.map((s) => ({
               number: s.number,
               title: s.title,
+              implemented: s.implemented,
+              total: s.total,
+              answer: s.answer,
               rules: s.rules.map((r) => (r.state === "in-force" ? { address: r.address, label: r.label, status: r.status, text: r.text } : { address: r.address, status: null, no_longer_in_force: r.problem, ...(r.supersededBy === null ? {} : { superseded_by: r.supersededBy }) })),
               details: s.details.map((d) => (d.name === null ? d.text : `${d.name}: ${d.text}`)),
             })),
@@ -470,6 +482,8 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       "With code only the status becomes implemented. With at least one test it becomes verified, which means a test was created, never that it passes: no test is run. " +
       "Calling it again replaces the citations, which is how a wrong one is corrected. It cannot clear them; the user does that with `speckeeper implement <address> --clear`. " +
       "An observed rule that cites no code yet, such as one typed into the file, can be cited too. Otherwise refused for an observed rule (the user confirms it first) and for a disputed rule (the user settles the dispute first). Only the evidence file changes; the specification text does not. " +
+      "Citations of other rules whose code only moved are repaired with it, without a model: repaired lists each with the place before and after, and ambiguous those whose quote is now in several files, which you cite again. " +
+      "When it was the last open rule of a slice of a plan that is not done, slice_complete says so: what is still to be answered (decisions, domain), the concepts and transitions that cite code in the files the slice's rules cite, and under rules_without_concept the slice's rules that name no concept. Do what its next says, and answer with answer_slice. " +
       "When the user asks to mark rules implemented without citations, pass uncited: \"mark\" with address, targets (rules or whole documents) or all, and filters; uncited: \"unmark\" takes such marks back. Never do that unasked: it records the user's word, not a check. Citing code later for a rule marked so replaces the mark.",
     input: MarkInput,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -495,6 +509,7 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
           status: marked.outcome === "marked" ? "implemented" : "unimplemented",
           status_means: marked.outcome === "marked" ? "implemented on the user's word: no code is cited and nothing is compared with the code" : "not implemented: the mark was taken back",
           changed: [...marked.changed],
+          ...(marked.taken.length > 0 ? { taken: marked.taken } : {}),
           ...(skipped.length > 0 ? { skipped } : {}),
         });
       }
@@ -513,18 +528,42 @@ const PROJECT_TOOLS: readonly ProjectTool[] = [
       if (!report.ok) {
         throw new ToolError(report.problems.length > 0 ? "invalid-input" : report.write.filesSkipped.length > 0 ? "failed" : "refused", report.message ?? "nothing was recorded", {
           problems: report.problems.map((p) => ({ reference: p.reference, kind: p.kind, reason: p.reason })),
+          ...(report.taken === null ? {} : { taken: report.taken }),
         });
       }
       return plain({
         ok: true,
         address: report.address,
+        ...(report.taken === null ? {} : { taken: report.taken }),
         outcome: report.outcome,
         status: report.status,
         status_means: report.status === "verified" ? "the code is cited and a named test exists; whether the test passes is not known" : "the code is cited; no test is named",
         code: report.code.map((c) => `${c.path}:${c.lines[0]}-${c.lines[1]}`),
         tests: report.tests.map((t) => `${t.path} "${t.name}"`),
         code_state: report.codeState?.committed ? `committed at ${report.codeState.commit}` : "in the working tree, not committed",
+        ...(report.repaired.length > 0 ? { repaired: report.repaired } : {}),
+        ...(report.ambiguous.length > 0 ? { ambiguous: report.ambiguous } : {}),
+        ...(report.repairNote === null ? {} : { repair_note: report.repairNote }),
+        // Nothing is kept between calls, so the calls `next` asks for need the project too.
+        ...(report.slice_complete.length > 0 ? { slice_complete: report.slice_complete.map((s) => (context.selected.isDefault ? s : { ...s, next: `${s.next} Pass project: ${JSON.stringify(context.selected.id ?? context.selected.path)} in each of these calls.` })) } : {}),
+        ...(report.slice_note === null ? {} : { slice_note: report.slice_note }),
       });
+    },
+  },
+  {
+    name: "answer_slice",
+    title: "Answer for a finished slice",
+    description:
+      "Answers the two questions a plan's slice leaves open once all its rules are cited, as slice_complete in the result of mark_implemented asks them: whether the decisions made while building it, and what it changed in the domain model, were recorded or there were none. " +
+      "Call it after recording them with record_decisions and record_domain; it records neither itself and does not check. Answer none only after looking. Until then list_plans and check_spec show the slice as unanswered, and nothing is refused meanwhile. " +
+      "The answer is kept in .speckeeper/slice-answers.json, which is committed with the slice; the plan's file is not changed. Answering again replaces the answer. A slice with open rules can be answered too: notes says so. Refused only when there is no such plan or slice.",
+    input: AnswerInput,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    call: async (input: z.infer<typeof AnswerInput>, context) => {
+      const found = await project(context, true);
+      const report = await answerSlice(found, input, { acting: { via: "agent", tool: "mcp.answer_slice", client: context.client ?? undefined }, now: context.now, lock: writing(context, found).lock });
+      if (!report.ok) throw new ToolError("not-found", `${report.message}; list_plans shows the plans, and with plan the slices of one`);
+      return plain({ ok: true, plan: report.plan, slice: report.slice, title: report.title, answer: report.answer, ...(report.replaced === null ? {} : { replaced: report.replaced }), ...(report.notes.length > 0 ? { notes: report.notes } : {}) });
     },
   },
 ];

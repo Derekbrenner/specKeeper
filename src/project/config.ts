@@ -2,7 +2,7 @@ import { TomlError, parse as parseToml } from "smol-toml";
 import { z } from "zod";
 import { DOCUMENT_ID_PATTERN, TagKeySchema, TagValueSchema } from "../documents/index.ts";
 
-/** The one directory besides the spec root the tool writes to (APP-01). */
+/** The one directory besides the spec root the tool writes to (APP-08). */
 export const STATE_DIR = ".speckeeper";
 export const CONFIG_PATH = `${STATE_DIR}/project.toml`;
 export const EVIDENCE_DIR = `${STATE_DIR}/evidence`;

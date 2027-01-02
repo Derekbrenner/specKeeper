@@ -7,7 +7,7 @@ import { parseFlags } from "./write.ts";
 /**
  * `speckeeper book`: the combined view of the project's specs (DOC-10), on
  * stdout. It writes no file: the tool writes only under the spec root and
- * `.speckeeper/` (APP-01), and the copy belongs outside both. Redirect it to
+ * `.speckeeper/` (APP-08), and the copy belongs outside both. Redirect it to
  * where it is to be kept, for example `speckeeper book > Project-spec.md`.
  * Reads the documents once and calls no model.
  */

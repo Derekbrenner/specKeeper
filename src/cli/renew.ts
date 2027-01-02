@@ -1,6 +1,7 @@
 import { formatPreview } from "../model/index.ts";
 import { RENEW_MODEL, renewCitations } from "../pipeline/renew.ts";
 import type { RenewReport, RenewResultKind } from "../pipeline/renew.ts";
+import { formatRepairs } from "../requirements/index.ts";
 import { EXIT_FAILED, EXIT_OK } from "./io.ts";
 import type { CliIo, Command } from "./io.ts";
 import { resolveProject } from "./project.ts";
@@ -15,9 +16,10 @@ const TITLES: readonly (readonly [RenewResultKind, string])[] = [
   ["not-looked-at", "Still stale, not looked at"],
 ];
 
-export function formatRenewReport(report: RenewReport): string {
-  if (report.outcome === "nothing-stale") return "No citation is stale. Nothing was sent to a model.\n";
-  const lines: string[] = [];
+export function formatRenewReport(report: RenewReport, dryRun = false): string {
+  // First, because the repair comes first: what it found is not asked about (CITE-03).
+  const lines: string[] = formatRepairs(report, dryRun);
+  if (report.outcome === "nothing-stale") return printable([...lines, "No citation is stale. Nothing was sent to a model."].join("\n") + "\n");
   if (report.outcome === "offline" || report.outcome === "declined") lines.push(`Nothing was sent to a model: ${report.reason}.`, "Stale:", ...report.results.map((r) => `  ${r.address}`));
   else {
     if (report.outcome === "dry-run") lines.push("Dry run: nothing was written.");
@@ -70,7 +72,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
   } finally {
     process.removeListener("SIGINT", interrupt);
   }
-  io.stdout(json ? JSON.stringify(report, null, 2) + "\n" : formatRenewReport(report));
+  io.stdout(json ? JSON.stringify(report, null, 2) + "\n" : formatRenewReport(report, values["dry-run"]));
   return report.ok ? EXIT_OK : EXIT_FAILED;
 }
 

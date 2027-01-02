@@ -3,7 +3,7 @@
  * each on a stated basis, and moved between documents with everything that
  * belongs to them. Each call is one recorded run.
  */
-import { activeRules, examplesFor, formatAddress, loadSpecSet, nextLocalId, parseAddress, parseLocalId, resolveAddress, tagsFor, usedLocalIds } from "../documents/index.ts";
+import { activeRules, examplesFor, formatAddress, loadSpecSet, nextLocalId, parseLocalId, resolveRule, tagsFor, usedLocalIds } from "../documents/index.ts";
 import type { DocumentKind, SpecDocument, SpecItem, Tags } from "../documents/index.ts";
 import { loadEvidence, spentIds } from "../evidence/index.ts";
 import type { Entry, RuleEvidence } from "../evidence/index.ts";
@@ -14,6 +14,7 @@ import { checkCitations, defaultPrefix, documentPathFor } from "../requirements/
 import { dimensionNote, valueProblem } from "../requirements/tags.ts";
 import { applyAsRun } from "../runs/index.ts";
 import { writeFailed } from "../write/index.ts";
+import { projectLocalIds } from "../write/plan.ts";
 import type { ChangeStep, DocumentChange, EvidenceDraft, WriteSummary } from "../write/index.ts";
 import { REFINES, actingOf, describeIssues, runOptions } from "./common.ts";
 import type { AuthoringOptions } from "./common.ts";
@@ -110,9 +111,12 @@ export async function addRequirements(project: Project, input: AddRequirementsIn
     if (r.id !== undefined && takenIds.has(r.id)) problems.push(`[${r.id}] is already used in ${id}; an ID is never reused. Give a prefix instead and the next free ID is allocated`);
     const tags: Record<string, string[]> = { ...(r.tags as Record<string, string[]> | undefined) };
     if (r.refines !== undefined) {
-      const target = resolveAddress(set, parseAddress(r.refines)!);
-      if (!target.ok || !target.rule) problems.push(`refines names ${r.refines}, which is no rule in force; add the general rule first`);
-      else tags[REFINES] = [r.refines];
+      const target = resolveRule(set, r.refines);
+      if (!target.ok) problems.push(target.candidates.length > 0 ? `refines: ${target.message}` : `refines names ${r.refines}, which is no rule in force; add the general rule first`);
+      else {
+        tags[REFINES] = [target.address];
+        if (target.taken !== null) notes.add(`refines: ${target.taken}`);
+      }
     }
     for (const [key, values] of Object.entries(tags)) {
       for (const v of values) {
@@ -177,7 +181,7 @@ export interface MoveRequirementsReport {
   readonly moved: readonly { readonly from: string; readonly to: string }[];
   /** Per address, why it cannot be moved. Nothing is moved while there is one. */
   readonly problems: readonly { readonly address: string; readonly reason: string }[];
-  /** Places that still name an old address in their text, to correct by hand or with the prose tools. */
+  /** An address taken instead of the one given, and places that still name an old address in their text, to correct by hand or with the prose tools. */
   readonly notes: readonly string[];
   readonly message: string | null;
   readonly write: WriteSummary;
@@ -202,7 +206,6 @@ export async function moveRequirements(project: Project, input: MoveRequirements
   const nothing = (): Promise<WriteSummary> => applyAsRun(project, { documents: [] }, { command: acting.tool, dryRun: true });
   const parsed = MoveRequirementsSchema.safeParse(input);
   if (!parsed.success) return report(await nothing(), { message: describeIssues(parsed.error) });
-  const addresses = [...new Set(parsed.data.addresses)];
 
   const [set, evidence] = await Promise.all([loadSpecSet(project), loadEvidence(project.projectRoot)]);
   const targets = set.byId.get(parsed.data.to) ?? [];
@@ -211,15 +214,21 @@ export async function moveRequirements(project: Project, input: MoveRequirements
   const target = targets[0]!;
   const targetEvidence = evidence.get(target.id!);
   if (targetEvidence && !targetEvidence.ok) return report(await nothing(), { message: `the evidence of ${target.id} cannot be read: ${targetEvidence.message}; run \`speckeeper check\`` });
+  const spokenFor = projectLocalIds(set, evidence);
   const used = new Set([...usedLocalIds(target), ...(targetEvidence?.ok ? spentIds(targetEvidence.file) : [])]);
 
   const problems: { address: string; reason: string }[] = [];
   const moves: { from: string; to: string; source: SpecDocument; rule: SpecItem; id: string; entry: RuleEvidence | null }[] = [];
-  for (const address of addresses) {
-    const found = resolveAddress(set, parseAddress(address)!);
+  const addresses = new Set<string>();
+  const taken: string[] = [];
+  for (const given of parsed.data.addresses) {
+    const found = resolveRule(set, given);
+    const address = found.ok ? found.address : given;
+    if (addresses.has(address)) continue;
+    addresses.add(address);
+    if (found.ok && found.taken !== null) taken.push(found.taken);
     const refuse = (reason: string): void => void problems.push({ address, reason });
-    if (!found.ok) refuse(found.reason === "unknown-document" ? "no document has that ID" : found.reason === "ambiguous-document" ? "several files use that document ID" : "the document has no such rule");
-    else if (!found.rule) refuse("name one rule");
+    if (!found.ok) refuse(found.candidates.length > 0 ? found.message : found.reason === "unknown-document" ? "no document has that ID" : found.reason === "ambiguous-document" ? "several files use that document ID" : given.includes("#") ? "the document has no such rule" : "no rule in force has that ID");
     else if (found.document === target) refuse(`it is in ${target.id} already`);
     else if (found.rule.section === "history" || found.rule.label === "retired" || found.rule.label === "superseded") refuse("the rule is archived");
     else if (found.rule.label === "disputed") refuse("the rule is disputed; a person settles the dispute first, with `speckeeper resolve`");
@@ -231,8 +240,9 @@ export async function moveRequirements(project: Project, input: MoveRequirements
         continue;
       }
       const old = found.rule.id!;
-      const id = used.has(old) ? nextLocalId(parseLocalId(old).prefix, used) : old;
+      const id = used.has(old) ? nextLocalId(parseLocalId(old).prefix, spokenFor) : old;
       used.add(id);
+      spokenFor.add(id);
       moves.push({ from: address, to: formatAddress(target.id!, id), source: found.document, rule: found.rule, id, entry: file?.ok ? (file.file.rules[old] ?? null) : null });
     }
   }
@@ -270,7 +280,7 @@ export async function moveRequirements(project: Project, input: MoveRequirements
   if (blocked.length > 0 || planned.rules.added.length !== moves.length || (planned.rules.cut ?? []).length !== moves.length) {
     return report(planned, { message: `nothing was moved: ${blocked.join("; ") || "the documents could not be changed as planned"}` });
   }
-  if (options.dryRun) return report(planned, { ok: true, moved: moves.map(({ from, to }) => ({ from, to })) });
+  if (options.dryRun) return report(planned, { ok: true, moved: moves.map(({ from, to }) => ({ from, to })), notes: taken });
 
   const summary = await applyAsRun(project, { documents }, {
     ...write,
@@ -283,5 +293,5 @@ export async function moveRequirements(project: Project, input: MoveRequirements
   const notes = done.flatMap(({ from, to }) =>
     after.documents.filter((d) => Buffer.from(d.bytes).toString("utf8").includes(from)).map((d) => `${d.id ?? d.path} still names ${from} in its text; it is ${to} now`),
   );
-  return report(summary, { ok: message === null && !writeFailed(summary), moved: done, notes, message });
+  return report(summary, { ok: message === null && !writeFailed(summary), moved: done, notes: [...taken, ...notes], message });
 }

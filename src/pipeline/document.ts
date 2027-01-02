@@ -450,7 +450,7 @@ export async function readRaw(project: { readonly projectRoot: string; readonly 
 /**
  * Why the model's choice for a new document cannot be used; null when it can.
  * The rule: the path is a Markdown file under the spec root that the write
- * path would accept (APP-01) and that does not exist, and the ID is free.
+ * path would accept (APP-08) and that does not exist, and the ID is free.
  * `paths` is never the model's to choose: the plan's globs are written.
  */
 function newTargetProblem(project: Project, set: SpecSet, taken: { readonly ids: Set<string>; readonly paths: Set<string> }, id: string, path: string): string | null {

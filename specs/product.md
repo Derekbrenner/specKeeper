@@ -14,7 +14,6 @@ paths:
 Keep a project's specification true to its code. The model does the writing. The developer decides only what the model cannot. A future engineer or agent can tell, for every rule, whether it records observed behavior or a human decision.
 
 ## Requirements
-- [LOCAL-01] Support one developer through a local browser workspace and a CLI over the same files. The workspace is the main place to see activity and review. The core flows need no database, hook or network access beyond the configured model provider. Upkeep, which is opt-in, also reaches the project's Git remote.
 - [ENTRY-01] Offer three independent starting points. Document an existing codebase. Write a new spec by hand or with any agent. Keep specs current from commits.
 - [GIT-01] Treat commits as the primary evidence of change. Treat session transcripts as optional supporting evidence attached to commits. A session alone never adds a rule.
 - [FLOW-01] Never block the developer. Install no hooks and require no approvals. Make no commits and write changes to the working tree for review with ordinary Git tools, except in upkeep: once a person has turned it on, it commits and pushes spec updates to the branch it follows. Ask for attention only for disputes and a short confirmation list.
@@ -24,9 +23,9 @@ Keep a project's specification true to its code. The model does the writing. The
 - [BOOK-01] Present one coherent project specification from one or more source documents. Support both a small single-file project and a growing feature hierarchy.
 - [VALUE-01] Measure the share of generated rules a human later rewrites or deletes, disputes per 100 commits and the share judged real, behavior changes missed in a labeled sample, minutes of attention per week and provider cost per commit. Report counts and denominators.
 - [TRUST-02] Label every rule as observed, confirmed or disputed and keep its source. The model may write and rewrite observed rules without review. Only a human act creates or changes a confirmed rule. An agent adding a requirement the person asked for counts as that person's act: the rule is confirmed at once, with no separate approval, and is recorded as entered by the agent, because the tool cannot check that the person asked. No agent tool confirms an observed rule, rewords or removes a confirmed one or settles a dispute. An observed rule describes behavior and never counts as intent.
+- [LOCAL-02] Support one developer through a local browser workspace and a CLI over the same files. The workspace is the main place to see activity and review. The core flows need no database, hook or network access beyond the configured model provider. Upkeep, which is opt-in, also reaches the project's Git remote, and adding a folder without Git can create a private GitHub repository.
 
 ## Examples
-- [LOCAL-01] Confirming LASER-01 from the CLI and from the browser gives the same file, byte for byte. `check`, `status`, `confirm` and `context` start no model and need no network.
 - [ENTRY-01] `document src/combat` on an existing repository, a hand-written `[SHIELD]` rule passed through `check --fix`, and `sync` after a commit each work in a project that has never used the other two.
 - [GIT-01] A session that matches the commit that added src/combat confirms LASER-01. A session that discusses shields, with no shield code committed, changes no file.
 - [FLOW-01] After `document src/combat --yes`, HEAD is unchanged and nothing is staged. The new spec file shows in `git status` and no command waits for an approval.
@@ -35,6 +34,7 @@ Keep a project's specification true to its code. The model does the writing. The
 - [READ-01] `speckeeper context src/combat/weapons.ts`, and the agent tool `get_context` for the same path, return three rules, one marked confirmed and two observed.
 - [BOOK-01] `speckeeper book` prints this project's documents as one text with the product intent first. A project with a single spec file prints that one document the same way.
 - [TRUST-02] Asked for an overheat rule, an agent adds OVERHEAT-01 through `add_requirement`: it is confirmed, unimplemented and listed by `speckeeper requirements --origin agent`. The same agent has no tool that confirms observed AUTOCANNON-01.
+- [LOCAL-02] Confirming LASER-01 from the CLI and from the browser gives the same file, byte for byte. `check`, `status`, `confirm` and `context` start no model and need no network.
 
 ## Boundaries
 Exclude remote collaboration, prompt orchestration, a login-time background service and a database from the first three gates. Exclude automated project regeneration. Use the rebuild exercise as an evaluation only.
@@ -71,3 +71,5 @@ Code shows what a program does. It cannot show which behavior was chosen and whi
 
 ## History
 - [TRUST-01] {superseded TRUST-02} Label every rule as observed, confirmed or disputed and keep its source. The model may write and rewrite observed rules without review. Only a human act creates or changes a confirmed rule. An observed rule describes behavior and never counts as intent.
+- [LOCAL-01] {superseded LOCAL-02} Support one developer through a local browser workspace and a CLI over the same files. The workspace is the main place to see activity and review. The core flows need no database, hook or network access beyond the configured model provider. Upkeep, which is opt-in, also reaches the project's Git remote.
+- [LOCAL-01] Confirming LASER-01 from the CLI and from the browser gives the same file, byte for byte. `check`, `status`, `confirm` and `context` start no model and need no network.

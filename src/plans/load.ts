@@ -10,6 +10,8 @@ import { readInside } from "../evidence/index.ts";
 import type { Project } from "../project/index.ts";
 import { loadRequirements, statusPhrase } from "../requirements/index.ts";
 import type { Requirement, RequirementLabel, RequirementStatus } from "../requirements/index.ts";
+import { readAnswers } from "./answers.ts";
+import type { SliceAnswer, SliceAnswers } from "./answers.ts";
 import { parsePlan } from "./parse.ts";
 import type { ParsedPlan, PlanDetail, PlanStatus } from "./parse.ts";
 
@@ -42,6 +44,16 @@ export interface PlanSlice {
   readonly title: string;
   readonly rules: readonly PlanRule[];
   readonly details: readonly PlanDetail[];
+  /** How many of its distinct rules are implemented, of how many (VIEW-06). */
+  readonly implemented: number;
+  readonly total: number;
+  /**
+   * What was answered for its decisions and domain model (BUILD-09), also
+   * ahead of its last citation. Without an answer: `unanswered` when every
+   * rule it names is implemented, and null while one is not, or when it has
+   * no number to be answered by.
+   */
+  readonly answer: SliceAnswer | "unanswered" | null;
 }
 
 /** Over the distinct rules a plan names. The four counts add up to `total`. */
@@ -65,6 +77,8 @@ export interface PlanSummary {
   readonly written: string | null;
   readonly finished: string | null;
   readonly sliceCount: number;
+  /** How many slices are fully cited and not answered for (BUILD-09). */
+  readonly unanswered: number;
   readonly progress: PlanProgress;
   readonly problems: readonly string[];
 }
@@ -154,9 +168,14 @@ export function progressOf(rules: readonly PlanRule[]): PlanProgress {
   return { total: distinct.length, implemented, stale, missing, unimplemented: distinct.length - implemented - stale - missing };
 }
 
-function assemble(read: ReadPlan, find: FindRule): Plan {
+function assemble(read: ReadPlan, find: FindRule, answers: SliceAnswers): Plan {
   const { parsed } = read;
-  const slices = parsed.slices.map(({ addresses, ...slice }) => ({ ...slice, rules: addresses.map(find) }));
+  const slices = parsed.slices.map(({ addresses, ...slice }): PlanSlice => {
+    const rules = addresses.map(find);
+    const { implemented, total } = progressOf(rules);
+    const given = slice.number === null ? null : answers.of(read.name, slice.number);
+    return { ...slice, rules, implemented, total, answer: given ?? (slice.number !== null && total > 0 && implemented === total ? "unanswered" : null) };
+  });
   const rules = slices.flatMap((s) => s.rules);
   return {
     name: read.name,
@@ -166,6 +185,7 @@ function assemble(read: ReadPlan, find: FindRule): Plan {
     written: parsed.written,
     finished: parsed.finished,
     sliceCount: slices.length,
+    unanswered: slices.filter((s) => s.answer === "unanswered").length,
     progress: progressOf(rules),
     problems: [...parsed.problems, ...new Set(rules.flatMap((r) => (r.problem === null ? [] : [r.problem])))],
     slices,
@@ -180,10 +200,21 @@ const unnamed: FindRule = (address) => {
 
 /** Reads the requirements once for all the plans given; not at all when none names a rule. */
 async function joined(project: Project, read: readonly ReadPlan[]): Promise<{ plans: Plan[]; notes: readonly string[] }> {
-  if (!read.some((p) => p.parsed.slices.some((s) => s.addresses.length > 0))) return { plans: read.map((p) => assemble(p, unnamed)), notes: [] };
+  if (read.length === 0) return { plans: [], notes: [] };
+  const answers = readAnswers(project);
+  const notes = answers.problem === null ? [] : [answers.problem];
+  if (!read.some((p) => p.parsed.slices.some((s) => s.addresses.length > 0))) return { plans: read.map((p) => assemble(p, unnamed, answers)), notes };
   const [model, set] = await Promise.all([loadRequirements(project), loadSpecSet(project)]);
   const find = finder(model.requirements, set);
-  return { plans: read.map((p) => assemble(p, find)), notes: model.notes };
+  return { plans: read.map((p) => assemble(p, find, answers)), notes: [...notes, ...model.notes] };
+}
+
+/** The plans not marked done, in full, by name; with an address only those that name it. The specification is read only when there is one. */
+export async function openPlans(project: Project, address?: string): Promise<{ readonly plans: readonly Plan[]; readonly notes: readonly string[] }> {
+  const { files, notes } = await planFiles(project.projectRoot);
+  const read = (await Promise.all(files.map((file) => readPlan(project.projectRoot, file)))).filter(({ parsed }) => parsed.status !== "done" && (address === undefined || parsed.slices.some((s) => s.addresses.includes(address))));
+  const found = await joined(project, read);
+  return { plans: found.plans, notes: [...notes, ...found.notes] };
 }
 
 /** Every plan with its progress, newest first. A project without plans gives an empty list. */

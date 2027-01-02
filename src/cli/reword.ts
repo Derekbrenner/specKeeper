@@ -1,4 +1,4 @@
-import { parseAddress } from "../documents/index.ts";
+import { parseRuleReference } from "../documents/index.ts";
 import { rewordRequirement } from "../requirements/index.ts";
 import type { RewordReport } from "../requirements/index.ts";
 import { formatWriteSummary } from "../write/index.ts";
@@ -21,6 +21,7 @@ export function formatRewordReport(report: RewordReport): string {
       if (report.replaced.code.length === 0) lines.push("  The wording before cited no code.");
     }
   }
+  if (report.taken !== null) lines.push(`Note: ${report.taken}.`);
   return printable(lines.map((l) => `${l}\n`).join("") + formatWriteSummary(report.write));
 }
 
@@ -33,7 +34,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
     strict: true,
   });
   const [address, ...rest] = positionals;
-  if (address === undefined || rest.length > 0 || !parseAddress(address)?.localId) throw new UsageError("name one rule, such as combat.weapons#LASER-01");
+  if (address === undefined || rest.length > 0 || !parseRuleReference(address)) throw new UsageError("name one rule, such as combat.weapons#LASER-01, or LASER-01 alone when one rule in force has that ID");
   if (values.text === undefined) throw new UsageError("give the new wording with --text");
   const { allowDirty: _, ...options } = writeOptions(io, values);
   const report = await rewordRequirement(

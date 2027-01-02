@@ -1,4 +1,6 @@
 import { resolve } from "node:path";
+import { openRepository } from "../git/index.ts";
+import type { RepositoryResult } from "../repository/index.ts";
 import { projectOverviews, knownProjects } from "../projects/index.ts";
 import type { ProjectOverview } from "../projects/index.ts";
 import { CannotTrackError, cleanPath, trackFolder } from "../projects/track.ts";
@@ -14,8 +16,16 @@ function line(p: ProjectOverview): string {
   return head + totals + (p.problem === null ? "" : `  ${p.state}: ${p.problem}\n`);
 }
 
+function repositoryLines(made: RepositoryResult): string[] {
+  return [
+    ...(made.commit !== null ? [`Made it a Git repository, first commit ${made.commit.slice(0, 7)}.`] : made.initialized ? ["Made it a Git repository."] : []),
+    ...(made.github?.pushed ? [`Pushed to ${made.github.url}, a private repository.`] : []),
+    ...made.notes,
+  ];
+}
+
 /** `speckeeper projects add`: sets a folder up and tracks it, as adding it in the workspace does (UI-20). Claude Code is left alone: that is `init`. */
-async function add(folder: string, io: CliIo, json: boolean): Promise<number> {
+async function add(folder: string, io: CliIo, json: boolean, repository: "none" | "git" | "github"): Promise<number> {
   let result;
   try {
     result = await trackFolder(resolve(io.cwd, cleanPath(folder)));
@@ -23,24 +33,29 @@ async function add(folder: string, io: CliIo, json: boolean): Promise<number> {
     throw e instanceof CannotTrackError ? new UsageError(e.message) : e;
   }
   const { entry, added, created, filesWritten, warnings } = result;
+  const wanted = repository !== "none" && (await openRepository(entry.path)) === null;
+  const made = wanted && io.repositories ? await io.repositories.create(entry.path, { github: repository === "github" }) : null;
+  const code = made !== null && made.problem !== null ? EXIT_FAILED : EXIT_OK;
   if (json) {
-    io.stdout(JSON.stringify({ command: "projects add", ok: true, project: { id: entry.id, name: entry.name, path: entry.path }, added, created, filesWritten, warnings }, null, 2) + "\n");
-    return EXIT_OK;
+    io.stdout(JSON.stringify({ command: "projects add", ok: true, project: { id: entry.id, name: entry.name, path: entry.path }, added, created, filesWritten, warnings, repository: made }, null, 2) + "\n");
+    return code;
   }
+  if (made !== null && made.problem !== null) io.stderr(printable(`speckeeper: ${made.problem}\n`));
   for (const warning of warnings) io.stderr(printable(`speckeeper: ${warning}\n`));
-  const lines = [`${added ? "Added" : "Already on the list:"} ${entry.name} (id ${entry.id}), ${entry.path}`, ...(filesWritten.length > 0 ? ["Files written:", ...filesWritten.map((f) => `  ${f}`)] : []), "See it in the workspace: speckeeper serve"];
+  const lines = [`${added ? "Added" : "Already on the list:"} ${entry.name} (id ${entry.id}), ${entry.path}`, ...(filesWritten.length > 0 ? ["Files written:", ...filesWritten.map((f) => `  ${f}`)] : []), ...(made !== null ? repositoryLines(made) : repository !== "none" ? ["It is in a Git repository already, which was left as it is."] : []), "See it in the workspace: speckeeper serve"];
   io.stdout(printable(`${lines.join("\n")}\n`));
-  return EXIT_OK;
+  return code;
 }
 
 /** `speckeeper projects`: the projects tracked in the workspace, and this folder's. Without `add` it reads only. */
 async function run(args: readonly string[], io: CliIo): Promise<number> {
-  const { values, positionals } = parseFlags({ args: [...args], options: { json: { type: "boolean", default: false } }, allowPositionals: true, strict: true });
+  const { values, positionals } = parseFlags({ args: [...args], options: { json: { type: "boolean", default: false }, git: { type: "boolean", default: false }, github: { type: "boolean", default: false } }, allowPositionals: true, strict: true });
   if (positionals.length > 0) {
     const [action, folder = ".", ...more] = positionals;
     if (action !== "add" || more.length > 0) throw new UsageError(action === "add" ? "name one folder to add" : `unknown action "${action}"; projects takes add, or nothing to list them`);
-    return add(folder, io, values.json);
+    return add(folder, io, values.json, values.github ? "github" : values.git ? "git" : "none");
   }
+  if (values.git || values.github) throw new UsageError("--git and --github go with projects add");
   const known = knownProjects({ cwd: io.cwd });
   const projects = await projectOverviews(known.projects);
   if (values.json) {
@@ -54,7 +69,7 @@ async function run(args: readonly string[], io: CliIo): Promise<number> {
 
 export const projectsCommand: Command = {
   name: "projects",
-  usage: "speckeeper projects [add [folder]] [--json]",
-  summary: "list the tracked projects, with their rules by label and status and their open disputes; add sets up a folder, this one by default, and adds it to the list",
+  usage: "speckeeper projects [add [folder] [--git | --github]] [--json]",
+  summary: "list the tracked projects, with their rules by label and status and their open disputes; add sets up a folder, this one by default, and adds it to the list; for a folder without Git, --git makes it a repository with a first commit and --github also creates a private GitHub repository and pushes to it",
   run,
 };

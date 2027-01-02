@@ -2,6 +2,189 @@
   "schema": 1,
   "document": "keeper.citations",
   "rules": {
+    "CITE-01": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:08.536Z",
+      "model": null,
+      "digest": "sha256:431708f0e3141c865bd69d492b7e9b1027a7ff1787a2ea5dcedbd6ff3e2412cc",
+      "sources": [
+        {
+          "path": "src/requirements/repair.ts",
+          "lines": [
+            164,
+            166
+          ],
+          "quote": "if (file.ok) moves.push({ entry, index, path: c.path, lines: c.now!, text: file.text });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/citation-repair.test.ts",
+          "name": "CITE-01: a quote that moved in its file gets the lines it is at now, and nothing but evidence is written"
+        },
+        {
+          "path": "test/citation-repair.test.ts",
+          "name": "CITE-01, CITE-02: code the domain model cites is repaired like a rule's"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:08.536Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citations that repair themselves when code only moved (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:01:47.361Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CITE-02": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T08:01:24.970Z",
+      "model": null,
+      "digest": "sha256:ea6d92559d64405cd43ebee229c0136a0f6b2dd28b4ad38df27c139230868bd0",
+      "sources": [
+        {
+          "path": "src/requirements/repair.ts",
+          "lines": [
+            167,
+            171
+          ],
+          "quote": "if (holders.length === 1) moves.push({ entry, index, ...holders[0]! });"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/citation-repair.test.ts",
+          "name": "CITE-02: a quote that went to one changed file is cited there; in several it stays stale with the files named"
+        },
+        {
+          "path": "test/citation-repair.test.ts",
+          "name": "CITE-02: excluded and ignored files, specs and SpecKeeper's own state are no place code moved to, and an unknown commit counts from HEAD"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.adopt_edits",
+        "time": "2027-01-02T08:01:24.970Z",
+        "client": "claude-code 2.1.358"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:01:47.569Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CITE-03": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:08.536Z",
+      "model": null,
+      "digest": "sha256:d885cc15182639bb8cc448c4f30ddf3812acf52f447c7bcce478a9eabe0fbc82",
+      "sources": [
+        {
+          "path": "src/requirements/actions.ts",
+          "lines": [
+            445,
+            445
+          ],
+          "quote": "await repairBeside(project, { dryRun: options.dryRun, yes: options.yes, confirm: options.confirm, lock: options.lock, now: options.now });"
+        },
+        {
+          "path": "src/authoring/adopt.ts",
+          "lines": [
+            518,
+            518
+          ],
+          "quote": "await repairBeside(project, { yes: true, lock: options.lock, now: options.now });"
+        },
+        {
+          "path": "src/pipeline/renew.ts",
+          "lines": [
+            210,
+            210
+          ],
+          "quote": "const repair: RepairReport = await repairBeside(project, {"
+        },
+        {
+          "path": "src/cli/check.ts",
+          "lines": [
+            143,
+            143
+          ],
+          "quote": "await repairBeside(location, options);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/citation-repair.test.ts",
+          "name": "CITE-03: citing code, adopting edits, renewing and check --fix repair citations and list them"
+        },
+        {
+          "path": "test/citation-repair.test.ts",
+          "name": "CITE-03: a repair that cannot be made is a note and does not fail what it rides on"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:08.536Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citations that repair themselves when code only moved (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:01:47.779Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
+    "CITE-04": {
+      "origin": "hand",
+      "commit": "unknown",
+      "time": "2027-01-02T07:30:08.536Z",
+      "model": null,
+      "digest": "sha256:1d6d5f38daa8fdddd01c38aff27765d3b57a47661e00075e029721907e411774",
+      "sources": [
+        {
+          "path": "src/requirements/load.ts",
+          "lines": [
+            179,
+            179
+          ],
+          "quote": "const change = changeOf(await workingTreeDiff(repository, commit, c.path), held);"
+        }
+      ],
+      "tests": [
+        {
+          "path": "test/citation-repair.test.ts",
+          "name": "CITE-04: the full view of a rule with a stale citation shows the change that removed the quote"
+        }
+      ],
+      "entered": {
+        "via": "agent",
+        "tool": "mcp.add_requirements",
+        "time": "2027-01-02T07:30:08.536Z",
+        "client": "claude-code 2.1.358",
+        "note": "Owner asked for citations that repair themselves when code only moved (2027-01-01)"
+      },
+      "implemented": {
+        "commit": null,
+        "by": "agent",
+        "tool": "mcp.mark_implemented",
+        "time": "2027-01-02T08:01:47.985Z",
+        "client": "claude-code 2.1.358"
+      }
+    },
     "RENEW-01": {
       "origin": "hand",
       "commit": "unknown",

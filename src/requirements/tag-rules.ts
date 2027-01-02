@@ -4,7 +4,7 @@
  * planning metadata, so any rule in force can be tagged whatever its label,
  * and tagging changes neither its label nor its evidence.
  */
-import { formatAddress, loadSpecSet, parseAddress, resolveAddress, tagsFor } from "../documents/index.ts";
+import { formatAddress, loadSpecSet, parseRuleReference, resolveRule, tagsFor } from "../documents/index.ts";
 import type { SpecDocument, Tags } from "../documents/index.ts";
 import { applyOperations } from "../edits/index.ts";
 import type { EditOperation } from "../edits/index.ts";
@@ -18,7 +18,7 @@ import type { TagRulesInput } from "./schema.ts";
 import { dimensionNote, valueProblem } from "./tags.ts";
 
 export interface TagResult {
-  /** The target as given: a rule's address, or a document's ID. */
+  /** A rule's address, the one taken for what was given (ADDR-02), or a document's ID. */
   readonly target: string;
   /** For a dry run, what would happen. */
   readonly outcome: "tagged" | "unchanged" | "refused";
@@ -74,16 +74,21 @@ export async function tagRules(project: Project, input: TagRulesInput, options: 
   }
 
   const specs = await loadSpecSet(project);
-  const targets = [...new Set(parsed.data.targets)].map((target) => {
-    const address = parseAddress(target)!;
-    const found = resolveAddress(specs, address);
-    const problem = found.ok
-      ? specs.readOnlyPaths.has(found.document.path) ? `${found.document.path} has errors and cannot be written; run \`speckeeper check\`` : null
-      : found.reason === "unknown-document" ? `no document has the ID ${address.documentId}`
-      : found.reason === "ambiguous-document" ? `several files use the document ID ${address.documentId}; run \`speckeeper check\``
-      : `no rule [${address.localId}] in ${address.documentId}`;
-    return { target, address, document: found.ok ? found.document : null, problem };
-  });
+  const targets = new Map<string, { target: string; localId: string | null; document: SpecDocument | null; problem: string | null }>();
+  for (const given of parsed.data.targets) {
+    const rule = parseRuleReference(given) === null ? null : resolveRule(specs, given);
+    const holders = rule === null ? (specs.byId.get(given) ?? []) : [];
+    const document = rule === null ? (holders.length === 1 ? holders[0]! : null) : rule.ok ? rule.document : null;
+    const target = rule?.ok ? rule.address : given;
+    if (targets.has(target)) continue;
+    if (rule?.ok && rule.taken !== null) notes.push(rule.taken);
+    const problem =
+      document !== null ? (specs.readOnlyPaths.has(document.path) ? `${document.path} has errors and cannot be written; run \`speckeeper check\`` : null)
+      : rule?.ok === false ? rule.message
+      : holders.length === 0 ? `no document has the ID ${given}`
+      : `several files use the document ID ${given}; run \`speckeeper check\``;
+    targets.set(target, { target, localId: rule?.ok ? rule.rule.id : null, document, problem });
+  }
 
   // The edits are made in memory first: that finds every refusal before anything is written, and says what each target ends up with.
   const operation = (id: string | null): EditOperation => ({
@@ -95,10 +100,10 @@ export async function tagRules(project: Project, input: TagRulesInput, options: 
   });
   const after = new Map<string, SpecDocument>();
   const steps = new Map<string, { operation: EditOperation }[]>();
-  const results = targets.map(({ target, address, document, problem }): TagResult => {
+  const results = [...targets.values()].map(({ target, localId, document, problem }): TagResult => {
     const refused = (message: string): TagResult => ({ target, outcome: "refused", tags: {}, message });
     if (document === null || problem !== null) return refused(problem!);
-    const op = operation(address.localId);
+    const op = operation(localId);
     const edited = applyOperations((after.get(document.path) ?? document).bytes, [op], { path: document.path });
     if (!edited.ok) return refused(edited.error.message);
     after.set(document.path, edited.document);
@@ -119,7 +124,7 @@ export async function tagRules(project: Project, input: TagRulesInput, options: 
       now: options.now,
       observe: options.observe,
       command: acting.tool,
-      args: [...targets.map((t) => t.target), ...tagArgs(set), ...(remove ?? []).flatMap((k) => ["--remove", k]), ...(inherit ?? []).flatMap((k) => ["--inherit", k])],
+      args: [...targets.keys(), ...tagArgs(set), ...(remove ?? []).flatMap((k) => ["--remove", k]), ...(inherit ?? []).flatMap((k) => ["--inherit", k])],
       actor: "person",
       allowDirty: options.allowDirty ?? true,
       ...(options.ownWritesAreClean ? { ownWritesAreClean: true } : {}),
@@ -128,14 +133,14 @@ export async function tagRules(project: Project, input: TagRulesInput, options: 
       },
     },
   );
-  const final = targets.map(({ target, address, document }, i): TagResult => {
+  const final = [...targets.values()].map(({ target, localId, document }, i): TagResult => {
     const result = results[i]!;
     const { path } = document!;
     const file = result.outcome === "tagged" ? summary.filesSkipped.find((f) => f.path === path) : undefined;
     const rule = summary.rules.skipped.find((s) => formatAddress(s.documentId, s.ruleId) === target);
     const why = file ? `${file.path}: ${file.message}` : rule ? rule.message : summary.outcome === "declined" && result.outcome === "tagged" ? "the change was not confirmed: this folder is not in a Git repository, so it needs --yes" : null;
     if (why !== null) return { target, outcome: "refused", tags: {}, message: why };
-    return { ...result, tags: tagsFor(after.get(path)!, address.localId) };
+    return { ...result, tags: tagsFor(after.get(path)!, localId) };
   });
   return { command: "tag", ok: !writeFailed(summary) && final.every((r) => r.outcome !== "refused"), results: final, message: null, notes, write: summary };
 }
